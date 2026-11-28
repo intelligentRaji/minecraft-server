@@ -71,7 +71,7 @@ When patching or rebuilding an existing `.jar` without changing its filename (so
 ### Step 6: Promote to Production & Synchronize Google Drive (Final Step)
 Never edit `deploy/prod/` directly. After changes are verified on `dev` and merged to `main` (for code/config changes):
 1. **Promote to `prod` (User Confirmation Required for Server Restarts):**
-   * **For `server-client` or `server-only` changes:** Obtain explicit user confirmation, check `list` and run `save-all` via `minecraft-rcon --env prod` if players may be online, promote mods with `make prod-promote-mods`, and apply runtime/restart via `make prod-update`. Verify `make prod-logs` reports `Done (...s)!`.
+   * **For `server-client` or `server-only` changes:** Obtain explicit user confirmation, check `list` and run `save-all` via `minecraft-rcon --env prod` if players may be online, promote mods with `make prod-promote-mods`, and apply runtime/restart via `make prod-update`. Verify `make logs ENV=prod` reports `Done (...s)!`.
    * **For `client-only` changes:** With user approval, run `make prod-update-client` (`python3 scripts/sync_prod.py --promote-mods --categories client-only --reload`).
 2. **Synchronize with Google Drive (`--env prod`):**
    * **Adding / Updating Mods:** Ask the user:
@@ -85,5 +85,5 @@ Upon user approval, activate the **`minecraft-gdrive-sync`** skill (`--env prod`
 ---
 
 ### Step 7: Troubleshooting Startup Errors
-1. **Missing Dependency Range:** Check logs (`make logs` on `dev`, `make prod-logs` on `prod`) for `Missing or unsupported mandatory dependencies: Mod ID: '<id>'`. Query and download the missing library using Steps 1–3.
+1. **Missing Dependency Range:** Check logs (`make logs` on `dev`, `make logs ENV=prod` on `prod`) for `Missing or unsupported mandatory dependencies: Mod ID: '<id>'`. Query and download the missing library using Steps 1–3.
 2. **Headless Crash:** If a `NoClassDefFoundError` or rendering error appears, ensure no client-side UI mods were placed into `server-client/` or `server-only/`. Move them to `client-only/`, then run `make restart` on `dev` (or user-confirmed `make prod-update` on `prod`) to prune them from `data/mods/`.
