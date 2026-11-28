@@ -15,12 +15,37 @@ import urllib.request
 from pathlib import Path
 
 SERVER_ROOT = Path(__file__).resolve().parent
-MODPACK_DIR = (
-    Path(os.environ["MODPACK_DIR"])
-    if "MODPACK_DIR" in os.environ
-    else (SERVER_ROOT / "modpack" if (SERVER_ROOT / "modpack").is_dir() else SERVER_ROOT.parent / "modpack")
-)
-DATA_MODS_DIR = SERVER_ROOT / "data" / "mods"
+
+
+def resolve_modpack_dir(server_root: Path) -> Path:
+    """Resolve the modpack directory for container, prod, host dev, or legacy layouts."""
+    env_modpack = os.environ.get("MODPACK_DIR", "").strip()
+    if env_modpack:
+        return Path(env_modpack)
+    if (server_root / "modpack").is_dir():
+        return server_root / "modpack"
+    if server_root.name == "server" and (
+        (server_root.parent / "deploy" / "dev" / "modpack").is_dir()
+        or not (server_root.parent / "modpack").is_dir()
+    ):
+        return server_root.parent / "deploy" / "dev" / "modpack"
+    return server_root.parent / "modpack"
+
+
+def resolve_data_mods_dir(server_root: Path) -> Path:
+    """Resolve the runtime data/mods directory for container, prod, or host dev layouts."""
+    env_data = os.environ.get("MC_DATA_DIR", "").strip()
+    if env_data:
+        return Path(env_data) / "mods"
+    if (server_root / "data").is_dir():
+        return server_root / "data" / "mods"
+    if server_root.name == "server":
+        return server_root.parent / "deploy" / "dev" / "data" / "mods"
+    return server_root / "data" / "mods"
+
+
+MODPACK_DIR = resolve_modpack_dir(SERVER_ROOT)
+DATA_MODS_DIR = resolve_data_mods_dir(SERVER_ROOT)
 SERVER_CATEGORIES = ("server-client", "server-only")
 HASH_CHUNK_SIZE = 1024 * 1024
 HTTP_TIMEOUT_SECONDS = 5.0

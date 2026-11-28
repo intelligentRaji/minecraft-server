@@ -7,7 +7,7 @@ description: >-
 
 # Minecraft Role Management Runbook
 
-Step-by-step procedure for assigning or revoking player roles by nickname on the Docker Forge 1.20.1 server (`mc-forge-server`).
+Step-by-step procedure for assigning or revoking player roles by nickname on the Docker Forge 1.20.1 servers (`mc-forge-dev` via `--env dev`, default; `mc-forge-server` via `--env prod`).
 
 ---
 
@@ -25,16 +25,16 @@ Step-by-step procedure for assigning or revoking player roles by nickname on the
 ---
 
 ### Step 1: Resolve Player Identity
-Run `resolve_player.py` to get the player's exact `name` and offline `uuid` from `server/data/usercache.json`:
+Run `resolve_player.py` to get the player's exact `name` and offline `uuid` from `$MC_DEV_DIR/data/usercache.json` (`--env dev`, defaulting to `deploy/dev/data/`) or `$MC_PROD_DIR/data/usercache.json` (`--env prod`, defaulting to `deploy/prod/data/`):
 
 ```bash
-python3 .agents/plugins/minecraft-manager/skills/minecraft-role-manager/scripts/resolve_player.py <nickname>
+python3 .agents/plugins/minecraft-manager/skills/minecraft-role-manager/scripts/resolve_player.py [--env dev|prod] <nickname>
 ```
 
 ---
 
 ### Step 2: Apply Role via RCON
-Activate the **`minecraft-rcon`** skill to execute the appropriate commands on `mc-forge-server` using the resolved `name` and `uuid` (falling back to `name` if `uuid` is `null`):
+Activate the **`minecraft-rcon`** skill (`--env dev` or `--env prod`) to execute the appropriate commands using the resolved `name` and `uuid` (falling back to `name` if `uuid` is `null`):
 
 - **Assign `owner`, `admin`, or `moderator`:**
   1. `team join <role> <name>`

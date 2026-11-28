@@ -25,13 +25,14 @@ from _bridge import (  # noqa: E402
     apply_static_files,
     check_table_keys,
     is_strict_int,
+    resolve_data_dir,
     run_sync_cli,
     validate_static_configs,
 )
 
 SERVER_ROOT = MOD_DIR.parent.parent
 CONFIGS_DIR = MOD_DIR / "configs"
-DATA_DIR = SERVER_ROOT / "data"
+DATA_DIR = resolve_data_dir(SERVER_ROOT)
 
 CONFIG_REL_PATH = "config/serilum/doubledoors.json"
 

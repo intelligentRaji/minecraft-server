@@ -79,6 +79,42 @@ class SyncModsTests(unittest.TestCase):
         mock_reload.assert_called_once_with("http://modsync-api:8080", "admin-secret")
         self.assertTrue((self.data_mods_dir / "new.jar").is_file())
 
+    def test_resolve_modpack_and_data_mods_dirs(self) -> None:
+        server_dir = self.root / "repo" / "server"
+        server_dir.mkdir(parents=True)
+
+        with patch.dict("os.environ", {}, clear=True):
+            # No legacy server/data or root modpack -> deploy/dev layout
+            expected_dev_modpack = server_dir.parent / "deploy" / "dev" / "modpack"
+            self.assertEqual(sync_mods.resolve_modpack_dir(server_dir), expected_dev_modpack)
+            self.assertEqual(
+                sync_mods.resolve_data_mods_dir(server_dir), server_dir.parent / "deploy" / "dev" / "data" / "mods"
+            )
+
+            # Legacy root modpack/ exists while deploy/dev/modpack absent -> root modpack/
+            (server_dir.parent / "modpack").mkdir()
+            self.assertEqual(sync_mods.resolve_modpack_dir(server_dir), server_dir.parent / "modpack")
+
+            # Once deploy/dev/modpack exists, it takes precedence over legacy root modpack/
+            expected_dev_modpack.mkdir(parents=True)
+            self.assertEqual(sync_mods.resolve_modpack_dir(server_dir), expected_dev_modpack)
+
+            # Container / prod layout with local modpack/ and data/
+            (server_dir / "modpack").mkdir()
+            (server_dir / "data").mkdir()
+            self.assertEqual(sync_mods.resolve_modpack_dir(server_dir), server_dir / "modpack")
+            self.assertEqual(sync_mods.resolve_data_mods_dir(server_dir), server_dir / "data" / "mods")
+
+        with patch.dict(
+            "os.environ",
+            {
+                "MODPACK_DIR": str(self.root / "env-modpack"),
+                "MC_DATA_DIR": str(self.root / "env-data"),
+            },
+        ):
+            self.assertEqual(sync_mods.resolve_modpack_dir(server_dir), self.root / "env-modpack")
+            self.assertEqual(sync_mods.resolve_data_mods_dir(server_dir), self.root / "env-data" / "mods")
+
 
 if __name__ == "__main__":
     unittest.main()

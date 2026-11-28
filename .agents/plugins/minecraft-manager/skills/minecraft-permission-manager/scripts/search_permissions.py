@@ -1,42 +1,51 @@
 #!/usr/bin/env python3
-"""Search discovered Paradigm/LuckPerms permission nodes in server/data/config/paradigm/discovered_permissions.json."""
+"""Search discovered Paradigm/LuckPerms permission nodes in dev or prod discovered_permissions.json."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 
-def find_server_root(start: Path) -> Path:
-    """Walk upward from start to locate the server directory."""
+def find_repo_root(start: Path) -> Path:
+    """Walk upward from start to locate the repo root."""
     for candidate in (start, *start.parents):
-        if (candidate / "docker-compose.yml").is_file() and (candidate / "server" / "mods").is_dir():
-            return candidate / "server"
-        if (candidate / "sync_mod_configurations.py").is_file() and (candidate / "mods").is_dir():
+        if (candidate / "pyproject.toml").is_file() and (candidate / "server" / "mods").is_dir():
             return candidate
-    raise RuntimeError(f"Could not locate server directory above {start}")
+    raise RuntimeError(f"Could not locate repo root above {start}")
 
 
-PERMS_FILE = (
-    find_server_root(Path(__file__).resolve().parent)
-    / "data"
-    / "config"
-    / "paradigm"
-    / "discovered_permissions.json"
-)
+REPO_ROOT = find_repo_root(Path(__file__).resolve().parent)
 
 
-def search_nodes(query: str, limit: int) -> list[tuple[str, str]]:
+def get_perms_file(env: str = "dev") -> Path:
+    """Return discovered_permissions.json path for the target environment."""
+    if env == "dev":
+        dev_env = os.environ.get("MC_DEV_DIR", "").strip()
+        dev_dir = Path(dev_env) if dev_env else REPO_ROOT / "deploy" / "dev"
+        data_dir = dev_dir / "data"
+    elif env == "prod":
+        prod_env = os.environ.get("MC_PROD_DIR", "").strip()
+        prod_dir = Path(prod_env) if prod_env else REPO_ROOT / "deploy" / "prod"
+        data_dir = prod_dir / "data"
+    else:
+        raise ValueError(f"Unknown env '{env}' (expected 'dev' or 'prod').")
+    return data_dir / "config" / "paradigm" / "discovered_permissions.json"
+
+
+def search_nodes(query: str, limit: int, env: str = "dev") -> list[tuple[str, str]]:
     """Return matching (node, description) pairs sorted by node name."""
-    if not PERMS_FILE.is_file():
-        raise RuntimeError(f"Missing {PERMS_FILE} (has Paradigm started at least once?)")
+    perms_file = get_perms_file(env)
+    if not perms_file.is_file():
+        raise RuntimeError(f"Missing {perms_file} (has Paradigm started at least once?)")
 
-    data = json.loads(PERMS_FILE.read_text(encoding="utf-8"))
+    data = json.loads(perms_file.read_text(encoding="utf-8"))
     nodes = data.get("nodes", {})
     if not isinstance(nodes, dict):
-        raise RuntimeError(f"Unexpected structure in {PERMS_FILE}: 'nodes' must be an object")
+        raise RuntimeError(f"Unexpected structure in {perms_file}: 'nodes' must be an object")
 
     needle = query.lower()
     matches: list[tuple[str, str]] = []
@@ -56,11 +65,17 @@ def main() -> int:
     )
     parser.add_argument("query", help="Substring to match against permission node names (e.g. 'kick', 'command.tp')")
     parser.add_argument("--limit", type=int, default=50, help="Max results to print (default: 50)")
+    parser.add_argument(
+        "--env",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Target environment: dev ($MC_DEV_DIR/data, default deploy/dev/data) or prod ($MC_PROD_DIR/data)",
+    )
     args = parser.parse_args()
 
     try:
-        matches = search_nodes(args.query, args.limit)
-    except (RuntimeError, json.JSONDecodeError, OSError) as exc:
+        matches = search_nodes(args.query, args.limit, env=args.env)
+    except (RuntimeError, ValueError, json.JSONDecodeError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 

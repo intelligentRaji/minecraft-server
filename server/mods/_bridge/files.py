@@ -30,6 +30,18 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def resolve_data_dir(server_root: Path) -> Path:
+    """Resolve the Minecraft runtime data directory for container or host dev/prod layouts."""
+    env_dir = os.environ.get("MC_DATA_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    if (server_root / "data").is_dir():
+        return server_root / "data"
+    if server_root.name == "server":
+        return server_root.parent / "deploy" / "dev" / "data"
+    return server_root / "data"
+
+
 def check_forbidden_entries(
     configs_dir: Path,
     forbidden_names: Iterable[str] = (),

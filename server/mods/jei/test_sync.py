@@ -69,12 +69,13 @@ class JeiSyncTest(unittest.TestCase):
         shutil.copytree(MOD_DIR / "configs", self.configs_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
 
+        self._orig_data_dir = self.sync.DATA_DIR
         self.sync.CONFIGS_DIR = self.configs_dir
         self.sync.DATA_DIR = self.data_dir
 
     def tearDown(self) -> None:
         self.sync.CONFIGS_DIR = MOD_DIR / "configs"
-        self.sync.DATA_DIR = MOD_DIR.parent.parent / "data"
+        self.sync.DATA_DIR = self._orig_data_dir
         self.tmp_dir.cleanup()
 
     def _default_path(self) -> Path:

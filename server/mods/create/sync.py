@@ -26,13 +26,14 @@ from _bridge import (  # noqa: E402
     apply_static_files,
     is_finite_number,
     is_strict_int,
+    resolve_data_dir,
     run_sync_cli,
     validate_static_configs,
 )
 
 REPO_ROOT = MODS_DIR.parent
 CONFIGS_DIR = MOD_DIR / "configs"
-DATA_DIR = REPO_ROOT / "data"
+DATA_DIR = resolve_data_dir(REPO_ROOT)
 
 STATIC_FILES: dict[str, tuple[str, ...]] = {
     "config/create-common.toml": ("config", "create-common.toml"),

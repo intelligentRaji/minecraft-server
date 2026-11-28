@@ -1,5 +1,11 @@
 # Root Minecraft runtime server data and worlds
 /server/data/
+/deploy/dev/*
+!/deploy/dev/docker-compose.yml
+!/deploy/dev/.env.example
+/deploy/prod/*
+!/deploy/prod/docker-compose.prod.yml
+!/deploy/prod/.env.example
 
 # Mod binaries
 *.jar
@@ -16,6 +22,7 @@
 
 # WireGuard private keys and client config
 /wireguard/
+/deploy/wireguard/config/
 
 # Python bytecode, virtualenvs, test & build caches
 __pycache__/

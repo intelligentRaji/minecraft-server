@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import stat
 import sys
 import tempfile
@@ -15,6 +16,7 @@ if str(MODS_DIR) not in sys.path:
 from _bridge.files import (  # noqa: E402
     apply_static_files,
     check_forbidden_entries,
+    resolve_data_dir,
     sync_static_file,
 )
 
@@ -74,6 +76,34 @@ class BridgeFilesTest(unittest.TestCase):
         self.assertEqual(apply_static_files(static_files, data_dir, loaded, dry_run=False), (2, 0))
         self.assertTrue((data_dir / "config" / "settings.toml").exists())
         self.assertEqual(apply_static_files(static_files, data_dir, loaded, dry_run=False), (0, 2))
+
+    def test_resolve_data_dir_precedence(self) -> None:
+        orig_env = os.environ.pop("MC_DATA_DIR", None)
+        try:
+            repo_dir = self.root / "repo"
+            server_dir = repo_dir / "server"
+            server_dir.mkdir(parents=True)
+            # 3. No data/ dir under server/ -> deploy/dev/data
+            self.assertEqual(resolve_data_dir(server_dir), repo_dir / "deploy" / "dev" / "data")
+
+            # 2. Existing data/ dir wins over dev fallback (e.g., container /data)
+            (server_dir / "data").mkdir()
+            self.assertEqual(resolve_data_dir(server_dir), server_dir / "data")
+
+            # 4. Non-'server' root falls back to <root>/data
+            other_dir = self.root / "runtime"
+            other_dir.mkdir()
+            self.assertEqual(resolve_data_dir(other_dir), other_dir / "data")
+
+            # 1. MC_DATA_DIR env var overrides everything
+            custom_data = self.root / "custom-data"
+            os.environ["MC_DATA_DIR"] = str(custom_data)
+            self.assertEqual(resolve_data_dir(server_dir), custom_data)
+        finally:
+            if orig_env is None:
+                os.environ.pop("MC_DATA_DIR", None)
+            else:
+                os.environ["MC_DATA_DIR"] = orig_env
 
 
 if __name__ == "__main__":

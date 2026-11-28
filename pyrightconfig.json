@@ -6,6 +6,8 @@
     "**/__pycache__",
     "**/.*",
     "server/data",
+    "deploy/dev/data",
+    "deploy/prod",
     "client/build",
     "client/dist",
     "**/.venv"
@@ -36,6 +38,12 @@
     },
     {
       "root": "ci",
+      "extraPaths": [
+        "."
+      ]
+    },
+    {
+      "root": "scripts",
       "extraPaths": [
         "."
       ]

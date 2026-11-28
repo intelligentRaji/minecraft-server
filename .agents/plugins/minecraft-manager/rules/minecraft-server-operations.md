@@ -6,13 +6,18 @@ description: Declarative invariants for Minecraft server operations, permissions
 # Minecraft Server Operations & Plugin Architecture
 
 ### Zero-Downtime & Restart Discipline
-- **Live Changes First:** Never restart or stop `mc-forge-server` for live-capable changes (LuckPerms groups/permissions, scoreboard teams, `op`/`deop`, gamerules, or whitelist updates).
-- **When Restarts Are Valid:** Only restart `mc` when server mods (`modpack/server-only/` or `modpack/server-client/` synced to `server/data/mods/`) or startup-only configs (`server.properties`, `docker-compose.yml`, non-reloadable mod configs) change.
-- **Core `server.properties` Source of Truth:** Edit `server.properties` keys via environment variables in `docker-compose.yml` or `.env` (`itzg/minecraft-server` regenerates `server/data/server.properties` on startup—never edit `server/data/server.properties` directly).
+- **Live Changes First:** Never restart or stop `mc-forge-server` (`prod`) or `mc-forge-dev` (`dev`) for live-capable changes (LuckPerms groups/permissions, scoreboard teams, `op`/`deop`, gamerules, or whitelist updates).
+- **When Restarts Are Valid:** Only restart `mc` when server mods (`deploy/dev/modpack/` or `deploy/prod/modpack/` `server-only/` / `server-client/` synced to `data/mods/`) or startup-only configs (`server.properties`, `deploy/dev/docker-compose.yml`, `deploy/prod/docker-compose.prod.yml`, non-reloadable mod configs) change.
+- **Core `server.properties` Source of Truth:** Edit `server.properties` keys via environment variables in `deploy/dev/docker-compose.yml` / `deploy/dev/.env` (dev) or `deploy/prod/docker-compose.prod.yml` (prod; user-managed `deploy/prod/.env`). `itzg/minecraft-server` regenerates `server.properties` on startup—never edit `deploy/dev/data/server.properties` or `deploy/prod/data/server.properties` directly.
 
-### Disruptive Action Guardrails
-- **Explicit Confirmation:** Obtain user confirmation before running `stop`, `kick`, `ban`, `whitelist off`, or restarting/stopping `mc-forge-server`.
-- **Pre-Check:** When players may be online, check `list` and run `save-all` via `minecraft-rcon` before any planned container restart.
+### Production Isolation & Secret Guardrails
+- **Never Edit `deploy/prod/` Directly:** Production runtime files (`deploy/prod/runtime/`), modpack jars (`deploy/prod/modpack/`), and state (`deploy/prod/data/`) are managed solely via `scripts/sync_prod.py` / `make prod-*` targets.
+- **Never Read `.env` Secret Files:** Do not inspect or read `deploy/prod/.env`, `deploy/dev/.env`, or `.env` secret values.
+
+### Environment-Scoped Restarts & Disruptive Action Guardrails
+- **Dev (`mc-forge-dev`) Autonomous Restarts Allowed:** Agents may autonomously run `make up`, `make restart`, `make reload`, `make logs`, and `make status` on `dev` (`mc-forge-dev`) when validating mod or configuration changes.
+- **Prod (`mc-forge-server`) Explicit Confirmation:** Obtain user confirmation before running `stop`, `kick`, `ban`, `whitelist off`, or restarting/stopping/updating `mc-forge-server` (`make prod-restart`, `make prod-down`, `make prod-update`).
+- **Prod Pre-Check:** When players may be online on `prod`, check `list` and run `save-all` via `minecraft-rcon` (`--env prod`) before any planned container restart or update.
 
 ### Skill & Script Decoupling
 - **Single-Domain Scripts:** Keep each skill's scripts focused strictly on its own domain (e.g., data lookup or single-purpose execution).
