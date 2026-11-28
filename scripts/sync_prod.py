@@ -451,7 +451,7 @@ def promote_mods(
             resp_body = trigger_prod_reload(prod_dir, reload_url=reload_url)
             print(f"Reloaded modsync-api: {resp_body or 'ok'}")
     elif "client-only" in changed_categories:
-        print("Client-only mods changed; run 'make reload ENV=prod' to refresh modsync-api without restarting mc.")
+        print("Client-only mods changed; run 'make prod-reload' to refresh modsync-api without restarting mc.")
 
     if changed_categories:
         print(

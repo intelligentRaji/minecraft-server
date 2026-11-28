@@ -16,4 +16,4 @@ description: Declarative invariants and constraints for Minecraft mod management
 
 ### State Consistency & Health Verification
 - **Zero Drift Across All Targets:** On `dev`, `deploy/dev/data/mods/` and dev `modsync-api` must match `deploy/dev/modpack/`. On `prod`, `deploy/prod/modpack/`, `deploy/prod/data/mods/`, prod `modsync-api` (via `scripts/sync_prod.py` / `make prod-update`), and the Google Drive backup (`minecraft-server/mods/` via `sync_mods_drive.py --env prod`) must remain synchronized. Never edit `deploy/prod/` directly.
-- **Boot Validation:** Any modification affecting server mods requires verifying container logs (`make logs` on `dev`, `make logs ENV=prod` on `prod`) to confirm the server starts cleanly and reports ready state (`[DedicatedServer]: Done`) without dependency or runtime errors.
+- **Boot Validation:** Any modification affecting server mods requires verifying container logs (`make dev-logs` on `dev`, `make prod-logs` on `prod`) to confirm the server starts cleanly and reports ready state (`[DedicatedServer]: Done`) without dependency or runtime errors.

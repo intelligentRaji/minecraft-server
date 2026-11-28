@@ -34,17 +34,17 @@ Repeat for any required dependencies reported in Step 1.
 ---
 
 ### Step 3: Apply Changes & Verify on `dev` (`mc-forge-dev`)
-* **For `server-client` or `server-only` mod changes:** You may autonomously run `make sync-dry` to preview and `make restart` to restart `mc-forge-dev` (syncing `deploy/dev/data/mods/` and dev `modsync-api`). Verify logs report ready:
+* **For `server-client` or `server-only` mod changes:** You may autonomously run `make dev-sync-dry` to preview and `make dev-restart` to restart `mc-forge-dev` (syncing `deploy/dev/data/mods/` and dev `modsync-api`). Verify logs report ready:
 
 ```bash
-make logs
+make dev-logs
 ```
 Confirm the server reports:
 ```text
 [Server thread/INFO] [minecraft/DedicatedServer]: Done (...s)! For help, type "help"
 ```
 If the newly installed mods generated new configuration files in `deploy/dev/data/config/` or `deploy/dev/data/world/serverconfig/`, activate **`minecraft-mod-harness-manager`** in Step 4 to create their `server/mods/<slug>/` vertical slices.
-* **For `client-only` mod changes (no `mc` restart needed):** Run `make reload` so dev `modsync-api` refreshes `/api/manifest`.
+* **For `client-only` mod changes (no `mc` restart needed):** Run `make dev-reload` so dev `modsync-api` refreshes `/api/manifest`.
 
 ---
 
@@ -63,15 +63,15 @@ When patching or rebuilding an existing `.jar` without changing its filename (so
 
 1. **Back up & Update `deploy/dev/modpack/`:** Keep a backup copy outside `deploy/dev/modpack/` (e.g., scratch/backups), write the patched `.jar` to `deploy/dev/modpack/<category>/<mod>.jar` (never edit only `deploy/dev/data/mods/`, which is overwritten on startup), and verify bytecode/unit tests.
 2. **Apply on `dev` & Refresh `modsync-api`:**
-   * **For `server-client` or `server-only`:** Run `python3 server/sync_mods.py --skip-api` (when stopped) or `make restart` (when running) so `deploy/dev/data/mods/` and dev `modsync-api` stay in sync, then verify `make logs` reports `Done (...s)!`. Because `modsync-api` tracks mods by SHA-256, `modsync-client` players automatically download the patched jar on next sync/reconnect.
-   * **For `client-only`:** Run `make reload` so dev `modsync-api` updates the SHA-256 in `/api/manifest`.
+   * **For `server-client` or `server-only`:** Run `python3 server/sync_mods.py --skip-api` (when stopped) or `make dev-restart` (when running) so `deploy/dev/data/mods/` and dev `modsync-api` stay in sync, then verify `make dev-logs` reports `Done (...s)!`. Because `modsync-api` tracks mods by SHA-256, `modsync-client` players automatically download the patched jar on next sync/reconnect.
+   * **For `client-only`:** Run `make dev-reload` so dev `modsync-api` updates the SHA-256 in `/api/manifest`.
 
 ---
 
 ### Step 6: Promote to Production & Synchronize Google Drive (Final Step)
 Never edit `deploy/prod/` directly. After changes are verified on `dev` and merged to `main` (for code/config changes):
 1. **Promote to `prod` (User Confirmation Required for Server Restarts):**
-   * **For `server-client` or `server-only` changes:** Obtain explicit user confirmation, check `list` and run `save-all` via `minecraft-rcon --env prod` if players may be online, promote mods with `make prod-promote-mods`, and apply runtime/restart via `make prod-update`. Verify `make logs ENV=prod` reports `Done (...s)!`.
+   * **For `server-client` or `server-only` changes:** Obtain explicit user confirmation, check `list` and run `save-all` via `minecraft-rcon --env prod` if players may be online, promote mods with `make prod-promote-mods`, and apply runtime/restart via `make prod-update`. Verify `make prod-logs` reports `Done (...s)!`.
    * **For `client-only` changes:** With user approval, run `make prod-update-client` (`python3 scripts/sync_prod.py --promote-mods --categories client-only --reload`).
 2. **Synchronize with Google Drive (`--env prod`):**
    * **Adding / Updating Mods:** Ask the user:
@@ -85,5 +85,5 @@ Upon user approval, activate the **`minecraft-gdrive-sync`** skill (`--env prod`
 ---
 
 ### Step 7: Troubleshooting Startup Errors
-1. **Missing Dependency Range:** Check logs (`make logs` on `dev`, `make logs ENV=prod` on `prod`) for `Missing or unsupported mandatory dependencies: Mod ID: '<id>'`. Query and download the missing library using Steps 1–3.
-2. **Headless Crash:** If a `NoClassDefFoundError` or rendering error appears, ensure no client-side UI mods were placed into `server-client/` or `server-only/`. Move them to `client-only/`, then run `make restart` on `dev` (or user-confirmed `make prod-update` on `prod`) to prune them from `data/mods/`.
+1. **Missing Dependency Range:** Check logs (`make dev-logs` on `dev`, `make prod-logs` on `prod`) for `Missing or unsupported mandatory dependencies: Mod ID: '<id>'`. Query and download the missing library using Steps 1–3.
+2. **Headless Crash:** If a `NoClassDefFoundError` or rendering error appears, ensure no client-side UI mods were placed into `server-client/` or `server-only/`. Move them to `client-only/`, then run `make dev-restart` on `dev` (or user-confirmed `make prod-update` on `prod`) to prune them from `data/mods/`.

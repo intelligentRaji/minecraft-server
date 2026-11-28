@@ -21,7 +21,7 @@ Before reading, editing, or answering questions about an onboarded mod under `se
    - `server/mods/<slug>/AGENTS.md` *(rules, invariants, excluded files/keys)*
    - `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` *(schemas, formatting, placeholders)*
 2. Edit static configs in `server/mods/<slug>/configs/`. Never edit static configs directly inside `deploy/dev/data/` or `deploy/prod/`. If the change alters an invariant or tracked file/key enforced by `server/mods/<slug>/sync.py`, also follow **Step 3**.
-3. Run `python3 -m unittest server/mods/<slug>/test_sync.py -v` and `python3 server/mods/<slug>/sync.py --dry-run`. Validate on `dev` with `make restart` (`mc-forge-dev`), and inform the user if a `prod` update (`make prod-update` for `mc-forge-server`) is required after merging to `main`.
+3. Run `python3 -m unittest server/mods/<slug>/test_sync.py -v` and `python3 server/mods/<slug>/sync.py --dry-run`. Validate on `dev` with `make dev-restart` (`mc-forge-dev`), and inform the user if a `prod` update (`make prod-update` for `mc-forge-server`) is required after merging to `main`.
 
 ---
 
@@ -38,7 +38,7 @@ For long-term maintainability, every structural or rule-level change to `server/
 - **New or removed config files** (e.g., after a mod update): Update `STATIC_FILES` / mixed-file mappings and `FORBIDDEN_NAMES` in `server/mods/<slug>/sync.py`.
 - **New static vs. runtime-state keys:** Update key-level merge lists so live server state in `deploy/dev/data/` (and `deploy/prod/data/`) continues to be preserved.
 - **New invariants or schema expectations:** Add pre-flight validation checks in `server/mods/<slug>/sync.py` with self-explanatory error messages stating *why* the rule exists, and cover them with unit tests in `server/mods/<slug>/test_sync.py`.
-- **Verify:** Run `python3 -m unittest server/mods/<slug>/test_sync.py -v` and `python3 server/mods/<slug>/sync.py --dry-run` after updating, validate on `dev` (`make restart`), and inform the user if a `prod` update (`make prod-update`) is required after merging to `main`.
+- **Verify:** Run `python3 -m unittest server/mods/<slug>/test_sync.py -v` and `python3 server/mods/<slug>/sync.py --dry-run` after updating, validate on `dev` (`make dev-restart`), and inform the user if a `prod` update (`make prod-update`) is required after merging to `main`.
 
 ---
 

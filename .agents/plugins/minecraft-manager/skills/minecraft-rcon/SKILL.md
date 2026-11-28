@@ -14,7 +14,7 @@ Shared procedure and helper script for running live server commands on the Docke
 
 ## Quick Usage
 
-Ensure the target server is running (`make status` for `dev`, `make status ENV=prod` for `prod`), then use [rcon.py](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/skills/minecraft-rcon/scripts/rcon.py):
+Ensure the target server is running (`make dev-status` for `dev`, `make prod-status` for `prod`), then use [rcon.py](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/skills/minecraft-rcon/scripts/rcon.py):
 
 ```bash
 # Preview without executing (defaults to --env dev -> mc-forge-dev):
@@ -51,6 +51,6 @@ python3 .agents/plugins/minecraft-manager/skills/minecraft-rcon/scripts/rcon.py 
 - **Environment Flag (`--env dev|prod`):** Defaults to `dev` (`mc-forge-dev`). Pass `--env prod` when targeting the live production server (`mc-forge-server`).
 - **LuckPerms stdout on Forge 1.20.1:** `lp` commands execute asynchronously and return empty stdout over `rcon-cli`. To verify LuckPerms state, run `lp export <name>` and inspect `$MC_DEV_DIR/data/config/luckperms/<name>.json.gz` (`dev`, defaulting to `deploy/dev/data/`) or `$MC_PROD_DIR/data/config/luckperms/<name>.json.gz` (`prod`, defaulting to `deploy/prod/data/`), then remove the temporary export afterward.
 - **Offline-mode player UUIDs:** Because the server runs in offline mode, LuckPerms cannot look up Mojang UUIDs for players who have not joined since LuckPerms was installed. Resolve the player's UUID from `deploy/dev/data/usercache.json` (`dev`) or `$MC_PROD_DIR/data/usercache.json` (`prod`) via `minecraft-role-manager` when targeting offline players.
-- **Connection refused on port `25575`:** If `mc-forge-dev` or `mc-forge-server` just restarted, wait for `make status` / `make status ENV=prod` to report `healthy` before retrying RCON.
-- **Docker socket in sandboxed runs:** If `make status` or `rcon.py` fails with `dial unix /var/run/docker.sock: connect: no such file or directory`, `/var/run/docker.sock` is likely blocked by sandbox isolation rather than Docker being stopped. Try sandboxed first, then re-run outside the sandbox with user approval if blocked.
+- **Connection refused on port `25575`:** If `mc-forge-dev` or `mc-forge-server` just restarted, wait for `make dev-status` / `make prod-status` to report `healthy` before retrying RCON.
+- **Docker socket in sandboxed runs:** If `make dev-status` or `rcon.py` fails with `dial unix /var/run/docker.sock: connect: no such file or directory`, `/var/run/docker.sock` is likely blocked by sandbox isolation rather than Docker being stopped. Try sandboxed first, then re-run outside the sandbox with user approval if blocked.
 - **Safety guardrails:** On `prod`, confirm with the user before running disruptive commands (`stop`, `kick`, `ban`, `pardon`, `whitelist off`, `difficulty`, or `gamerule` changes).

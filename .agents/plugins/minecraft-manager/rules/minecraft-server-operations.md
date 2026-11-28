@@ -15,8 +15,8 @@ description: Declarative invariants for Minecraft server operations, permissions
 - **Never Read `.env` Secret Files:** Do not inspect or read `deploy/prod/.env`, `deploy/dev/.env`, or `.env` secret values.
 
 ### Environment-Scoped Restarts & Disruptive Action Guardrails
-- **Dev (`mc-forge-dev`) Autonomous Restarts Allowed:** Agents may autonomously run `make up`, `make restart`, `make reload`, `make logs`, and `make status` on `dev` (`mc-forge-dev`) when validating mod or configuration changes.
-- **Prod (`mc-forge-server`) Explicit Confirmation:** Obtain user confirmation before running `stop`, `kick`, `ban`, `whitelist off`, or restarting/stopping/updating `mc-forge-server` (`make restart ENV=prod`, `make down ENV=prod`, `make prod-update`).
+- **Dev (`mc-forge-dev`) Autonomous Restarts Allowed:** Agents may autonomously run `make dev-up`, `make dev-restart`, `make dev-reload`, `make dev-logs`, and `make dev-status` on `dev` (`mc-forge-dev`) when validating mod or configuration changes.
+- **Prod (`mc-forge-server`) Explicit Confirmation:** Obtain user confirmation before running `stop`, `kick`, `ban`, `whitelist off`, or restarting/stopping/updating `mc-forge-server` (`make prod-restart`, `make prod-down`, `make prod-update`).
 - **Prod Pre-Check:** When players may be online on `prod`, check `list` and run `save-all` via `minecraft-rcon` (`--env prod`) before any planned container restart or update.
 
 ### Skill & Script Decoupling

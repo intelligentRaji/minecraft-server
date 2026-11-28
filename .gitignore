@@ -1,9 +1,11 @@
 # Root Minecraft runtime server data and worlds
 /server/data/
 /deploy/dev/*
+!/deploy/dev/Makefile
 !/deploy/dev/docker-compose.yml
 !/deploy/dev/.env.example
 /deploy/prod/*
+!/deploy/prod/Makefile
 !/deploy/prod/docker-compose.prod.yml
 !/deploy/prod/.env.example
 
