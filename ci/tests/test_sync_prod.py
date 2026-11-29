@@ -80,7 +80,7 @@ class SyncProdTests(unittest.TestCase):
         self._write_repo_file("pyproject.toml", "[project]\nname = 'test'\n")
         self._write_repo_file("README.md", "# excluded\n")
         self._write_repo_file("docker-compose.dev.yml", "name: dev\n")
-        self._write_repo_file("deploy/prod/docker-compose.prod.yml", "name: minecraft-server\n")
+        self._write_repo_file("docker-compose.yml", "name: minecraft-server\n")
         self._write_repo_file("server/Dockerfile", "FROM itzg/minecraft-server:latest\n")
         self._write_repo_file("server/.dockerignore", "**/tests\n")
         self._write_repo_file("server/docker-entrypoint.sh", "#!/bin/bash\nexec /start\n", executable=True)

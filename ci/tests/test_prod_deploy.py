@@ -52,7 +52,7 @@ class ProdDeployPlanTests(unittest.TestCase):
             [
                 "README.md",
                 "client/src/modsync_client/main.py",
-                "deploy/dev/docker-compose.yml",
+                "docker-compose.local.yml",
                 "server/mods/create/AGENTS.md",
                 "server/mods/create/test_sync.py",
                 "modsync_api/tests/test_main.py",
@@ -84,7 +84,7 @@ class ProdDeployPlanTests(unittest.TestCase):
         )
 
     def test_prod_compose_restarts_mc_and_rebuilds_api(self) -> None:
-        plan = prod_deploy.classify_prod_paths(["deploy/prod/docker-compose.prod.yml"])
+        plan = prod_deploy.classify_prod_paths(["docker-compose.yml"])
         self.assertTrue(plan.should_deploy)
         self.assertTrue(plan.restart_mc)
         self.assertTrue(plan.rebuild_modsync_api)

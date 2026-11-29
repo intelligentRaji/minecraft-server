@@ -7,17 +7,17 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Run python3 -m ci sync-prod --dry-run without modifying runtime or restarting containers"
+        description: "Preview production deploy plan without publishing images or restarting containers"
         type: boolean
         required: false
         default: false
       force_restart_mc:
-        description: "Force stop and recreate mc-forge-server after syncing runtime"
+        description: "Force publish/pull/recreate of mc-forge-server"
         type: boolean
         required: false
         default: false
       force_rebuild_modsync_api:
-        description: "Force rebuild and recreate mc-modsync-api after syncing runtime"
+        description: "Force publish/pull/recreate of mc-modsync-api"
         type: boolean
         required: false
         default: false
@@ -28,6 +28,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   plan:
@@ -49,10 +50,30 @@ jobs:
         id: resolve
         run: python3 -m ci plan-prod-deploy
 
+  publish:
+    name: Publish Production Images
+    needs: [plan]
+    if: >-
+      needs.plan.outputs.should_deploy == 'true' &&
+      needs.plan.outputs.dry_run != 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (needs.plan.outputs.restart_mc == 'true' || needs.plan.outputs.rebuild_modsync_api == 'true')
+    uses: ./.github/workflows/publish-images.yml
+    with:
+      tag: prod
+      push_latest: true
+      build_mc: ${{ needs.plan.outputs.restart_mc == 'true' }}
+      build_modsync_api: ${{ needs.plan.outputs.rebuild_modsync_api == 'true' }}
+    secrets: inherit
+
   deploy:
     name: Deploy to Production Host
-    needs: [plan]
-    if: needs.plan.outputs.should_deploy == 'true' && github.ref == 'refs/heads/main'
+    needs: [plan, publish]
+    if: >-
+      always() &&
+      needs.plan.outputs.should_deploy == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (needs.publish.result == 'success' || needs.publish.result == 'skipped')
     runs-on: [self-hosted, prod-host]
     environment: production
     timeout-minutes: 15
@@ -62,7 +83,7 @@ jobs:
           ref: main
           fetch-depth: 1
 
-      - name: Sync origin/main runtime and update containers
+      - name: Pull published images and update production stack
         env:
           VAR_MC_PROD_DIR: ${{ vars.MC_PROD_DIR }}
           RESTART_MC: ${{ needs.plan.outputs.restart_mc }}
@@ -77,10 +98,6 @@ jobs:
             echo "ERROR: MC_PROD_DIR is not set. Configure vars.MC_PROD_DIR or set MC_PROD_DIR on the self-hosted runner." >&2
             exit 1
           fi
-          if [ ! -f "$PROD_DIR/.deployed-commit" ]; then
-            echo "ERROR: $PROD_DIR/.deployed-commit is missing. Run 'python3 -m ci sync-prod --prod-dir \"$PROD_DIR\" --init' on the host first." >&2
-            exit 1
-          fi
           if [ ! -f "$PROD_DIR/.env" ]; then
             echo "ERROR: $PROD_DIR/.env is missing." >&2
             exit 1
@@ -88,20 +105,22 @@ jobs:
 
           echo "Deploy plan: reason=$PLAN_REASON restart_mc=$RESTART_MC rebuild_modsync_api=$REBUILD_MODSYNC_API dry_run=$DRY_RUN"
 
+          COMPOSE_FILE="$PROD_DIR/docker-compose.yml"
           if [ "$DRY_RUN" = "true" ]; then
-            python3 -m ci sync-prod --prod-dir "$PROD_DIR" --ref origin/main --dry-run
+            echo "[DRY-RUN] Would update $COMPOSE_FILE and pull/recreate changed services (mc=$RESTART_MC, modsync-api=$REBUILD_MODSYNC_API)."
             exit 0
           fi
 
           wg_status="$(docker inspect -f '{{.State.Health.Status}}' mc-wireguard-tunnel 2>/dev/null || true)"
           if [ "$wg_status" != "healthy" ]; then
-            echo "ERROR: mc-wireguard-tunnel is not healthy (status: ${wg_status:-missing}). Run 'make wg-up' on the host first." >&2
+            echo "ERROR: mc-wireguard-tunnel is not healthy (status: ${wg_status:-missing})." >&2
             exit 1
           fi
 
-          COMPOSE=(docker compose -f "$PROD_DIR/runtime/docker-compose.yml" --env-file "$PROD_DIR/.env")
+          install -m 644 docker-compose.yml "$COMPOSE_FILE"
+          COMPOSE=(docker compose -f "$COMPOSE_FILE" --env-file "$PROD_DIR/.env")
 
-          if [ "$RESTART_MC" = "true" ] && [ -f "$PROD_DIR/runtime/docker-compose.yml" ]; then
+          if [ "$RESTART_MC" = "true" ]; then
             mc_running="$(docker inspect -f '{{.State.Running}}' mc-forge-server 2>/dev/null || true)"
             if [ "$mc_running" = "true" ]; then
               "${COMPOSE[@]}" exec -T mc rcon-cli save-all || true
@@ -109,14 +128,13 @@ jobs:
             "${COMPOSE[@]}" stop mc || true
           fi
 
-          python3 -m ci sync-prod --prod-dir "$PROD_DIR" --ref origin/main
-
           if [ "$RESTART_MC" = "true" ] && [ "$REBUILD_MODSYNC_API" = "true" ]; then
-            "${COMPOSE[@]}" up -d --build --force-recreate
+            "${COMPOSE[@]}" pull
+            "${COMPOSE[@]}" up -d --force-recreate
           elif [ "$RESTART_MC" = "true" ]; then
-            "${COMPOSE[@]}" up -d --build --force-recreate mc
+            "${COMPOSE[@]}" pull mc
+            "${COMPOSE[@]}" up -d --force-recreate mc
           elif [ "$REBUILD_MODSYNC_API" = "true" ]; then
-            "${COMPOSE[@]}" up -d --build --no-deps --force-recreate modsync-api
+            "${COMPOSE[@]}" pull modsync-api
+            "${COMPOSE[@]}" up -d --no-deps --force-recreate modsync-api
           fi
-
-          "${COMPOSE[@]}" ps

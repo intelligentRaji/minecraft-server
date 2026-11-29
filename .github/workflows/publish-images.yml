@@ -1,0 +1,101 @@
+name: Publish Docker Images
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - "server/**"
+      - "modsync_api/**"
+      - ".github/workflows/publish-images.yml"
+  pull_request:
+    branches:
+      - develop
+      - main
+    paths:
+      - "server/**"
+      - "modsync_api/**"
+      - ".github/workflows/publish-images.yml"
+  workflow_call:
+    inputs:
+      tag:
+        description: "Primary branch image tag to publish (e.g. prod or dev)"
+        type: string
+        required: false
+        default: "prod"
+      push_latest:
+        description: "Also publish the :latest tag alongside inputs.tag"
+        type: boolean
+        required: false
+        default: true
+      build_mc:
+        description: "Build and push mc-server image"
+        type: boolean
+        required: false
+        default: true
+      build_modsync_api:
+        description: "Build and push modsync-api image"
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: publish-images-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    name: Build ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: mc-server
+            context: server
+            dockerfile: server/Dockerfile
+          - image: modsync-api
+            context: modsync_api
+            dockerfile: modsync_api/Dockerfile
+    if: >-
+      (matrix.image == 'mc-server' && (github.event_name != 'workflow_call' || inputs.build_mc)) ||
+      (matrix.image == 'modsync-api' && (github.event_name != 'workflow_call' || inputs.build_modsync_api))
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=raw,value=dev,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+            type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_call' }}
+            type=raw,value=latest,enable=${{ github.event_name == 'workflow_call' && inputs.push_latest }}
+            type=sha,prefix=sha-,enable=${{ github.event_name != 'pull_request' }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ github.ref_name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ github.ref_name }}

@@ -31,12 +31,15 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def resolve_data_dir(server_root: Path) -> Path:
-    """Resolve the Minecraft runtime data directory for container or host dev/prod layouts."""
+    """Resolve the Minecraft runtime data directory for container or external dev layouts."""
     env_dir = os.environ.get("MC_DATA_DIR", "").strip()
     if env_dir:
         return Path(env_dir)
     if (server_root / "data").is_dir():
         return server_root / "data"
+    env_dev_dir = os.environ.get("MC_DEV_DIR", "").strip()
+    if env_dev_dir:
+        return Path(env_dev_dir) / "data"
     if server_root.name == "server":
         return server_root.parent / "deploy" / "dev" / "data"
     return server_root / "data"

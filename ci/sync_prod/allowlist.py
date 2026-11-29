@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 
 EXCLUDED_PATH_PARTS: frozenset[str] = frozenset({"__pycache__", ".venv", ".agents", "tests", ".git"})
 SERVER_IMAGE_ROOT_FILES: frozenset[str] = frozenset({"Dockerfile", ".dockerignore", "docker-entrypoint.sh"})
-PROD_COMPOSE_SOURCE = "deploy/prod/docker-compose.prod.yml"
+PROD_COMPOSE_SOURCE = "docker-compose.yml"
 
 
 def map_allowlist_path(

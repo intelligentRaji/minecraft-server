@@ -14,7 +14,7 @@ services:
       - PGID=1000
       - TZ=UTC
     volumes:
-      - ./config:/config
+      - ${WG_CONFIG_PATH:-./config}:/config
       - /lib/modules:/lib/modules:ro
     healthcheck:
       test: ["CMD-SHELL", "ip -4 addr show dev wg0 | grep -q 'inet '"]

@@ -80,19 +80,26 @@ class BridgeFilesTest(unittest.TestCase):
         self.assertEqual(apply_static_files(static_files, data_dir, loaded, dry_run=False), (0, 2))
 
     def test_resolve_data_dir_precedence(self) -> None:
-        orig_env = os.environ.pop("MC_DATA_DIR", None)
+        orig_data_env = os.environ.pop("MC_DATA_DIR", None)
+        orig_dev_env = os.environ.pop("MC_DEV_DIR", None)
         try:
             repo_dir = self.root / "repo"
             server_dir = repo_dir / "server"
             server_dir.mkdir(parents=True)
-            # 3. No data/ dir under server/ -> deploy/dev/data
+            # 4. No data/ or MC_DEV_DIR -> deploy/dev/data
             self.assertEqual(resolve_data_dir(server_dir), repo_dir / "deploy" / "dev" / "data")
+
+            # 3. MC_DEV_DIR/data wins over deploy/dev fallback
+            external_dev = self.root / "mc-dev"
+            os.environ["MC_DEV_DIR"] = str(external_dev)
+            self.assertEqual(resolve_data_dir(server_dir), external_dev / "data")
+            os.environ.pop("MC_DEV_DIR", None)
 
             # 2. Existing data/ dir wins over dev fallback (e.g., container /data)
             (server_dir / "data").mkdir()
             self.assertEqual(resolve_data_dir(server_dir), server_dir / "data")
 
-            # 4. Non-'server' root falls back to <root>/data
+            # 5. Non-'server' root falls back to <root>/data
             other_dir = self.root / "runtime"
             other_dir.mkdir()
             self.assertEqual(resolve_data_dir(other_dir), other_dir / "data")
@@ -102,10 +109,14 @@ class BridgeFilesTest(unittest.TestCase):
             os.environ["MC_DATA_DIR"] = str(custom_data)
             self.assertEqual(resolve_data_dir(server_dir), custom_data)
         finally:
-            if orig_env is None:
+            if orig_data_env is None:
                 os.environ.pop("MC_DATA_DIR", None)
             else:
-                os.environ["MC_DATA_DIR"] = orig_env
+                os.environ["MC_DATA_DIR"] = orig_data_env
+            if orig_dev_env is None:
+                os.environ.pop("MC_DEV_DIR", None)
+            else:
+                os.environ["MC_DEV_DIR"] = orig_dev_env
 
     def test_atomic_write_bytes_inherits_ancestor_ownership_for_new_dirs(self) -> None:
         data_root = self.root / "fresh_data"

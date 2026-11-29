@@ -6,8 +6,7 @@
     "**/__pycache__",
     "**/.*",
     "server/data",
-    "deploy/dev/data",
-    "deploy/prod",
+    "deploy",
     "client/build",
     "client/dist",
     "**/.venv"
