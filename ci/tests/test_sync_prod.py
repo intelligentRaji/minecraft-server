@@ -1,4 +1,4 @@
-"""Unit and integration tests for scripts/sync_prod.py."""
+"""Unit and integration tests for ci/sync_prod/."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts import sync_prod  # noqa: E402
+from ci import sync_prod  # noqa: E402
 
 
 class _RecordingHandler(http.server.BaseHTTPRequestHandler):

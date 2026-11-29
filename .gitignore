@@ -1,13 +1,9 @@
-# Root Minecraft runtime server data and worlds
+# Root and per-environment runtime server data, worlds, and generated prod runtime
 /server/data/
-/deploy/dev/*
-!/deploy/dev/Makefile
-!/deploy/dev/docker-compose.yml
-!/deploy/dev/.env.example
-/deploy/prod/*
-!/deploy/prod/Makefile
-!/deploy/prod/docker-compose.prod.yml
-!/deploy/prod/.env.example
+/deploy/dev/data/
+/deploy/prod/data/
+/deploy/prod/runtime/
+/deploy/prod/.deployed-commit
 
 # Mod binaries
 *.jar

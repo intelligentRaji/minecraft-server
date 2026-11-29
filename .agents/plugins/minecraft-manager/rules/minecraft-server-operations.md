@@ -11,7 +11,7 @@ description: Declarative invariants for Minecraft server operations, permissions
 - **Core `server.properties` Source of Truth:** Edit `server.properties` keys via environment variables in `deploy/dev/docker-compose.yml` / `deploy/dev/.env` (dev) or `deploy/prod/docker-compose.prod.yml` (prod; user-managed `deploy/prod/.env`). `itzg/minecraft-server` regenerates `server.properties` on startup—never edit `deploy/dev/data/server.properties` or `deploy/prod/data/server.properties` directly.
 
 ### Production Isolation & Secret Guardrails
-- **Never Edit `deploy/prod/` Directly:** Production runtime files (`deploy/prod/runtime/`), modpack jars (`deploy/prod/modpack/`), and state (`deploy/prod/data/`) are managed solely via `scripts/sync_prod.py` / `make prod-*` targets.
+- **Never Edit `deploy/prod/` Directly:** Production runtime files (`deploy/prod/runtime/`), modpack jars (`deploy/prod/modpack/`), and state (`deploy/prod/data/`) are managed solely via `python3 -m ci sync-prod` / `make prod-*` targets.
 - **Never Read `.env` Secret Files:** Do not inspect or read `deploy/prod/.env`, `deploy/dev/.env`, or `.env` secret values.
 
 ### Environment-Scoped Restarts & Disruptive Action Guardrails

@@ -72,7 +72,7 @@ When patching or rebuilding an existing `.jar` without changing its filename (so
 Never edit `deploy/prod/` directly. After changes are verified on `dev` and merged to `main` (for code/config changes):
 1. **Promote to `prod` (User Confirmation Required for Server Restarts):**
    * **For `server-client` or `server-only` changes:** Obtain explicit user confirmation, check `list` and run `save-all` via `minecraft-rcon --env prod` if players may be online, promote mods with `make prod-promote-mods`, and apply runtime/restart via `make prod-update`. Verify `make prod-logs` reports `Done (...s)!`.
-   * **For `client-only` changes:** With user approval, run `make prod-update-client` (`python3 scripts/sync_prod.py --promote-mods --categories client-only --reload`).
+   * **For `client-only` changes:** With user approval, run `make prod-update-client` (`python3 -m ci sync-prod --promote-mods --categories client-only --reload`).
 2. **Synchronize with Google Drive (`--env prod`):**
    * **Adding / Updating Mods:** Ask the user:
      > *"Would you like me to upload the updated production mods to your Google Drive (`minecraft-server/mods/`) for safe backup and sharing?"*

@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import sync_prod
 from .artifact_reuse import build_metadata, collect_subtrees, resolve_ci_e2e
 from .client_build import (
     build_windows_installer,
@@ -14,15 +15,22 @@ from .client_build import (
     sync_client_version,
 )
 from .github_env import GitHubContext, write_github_outputs
+from .prod_deploy import resolve_prod_deploy_plan
 from .release_version import read_client_version, resolve_release_plan
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw_argv = sys.argv[1:] if argv is None else list(argv)
+    if raw_argv[:1] == ["sync-prod"]:
+        return sync_prod.main(raw_argv[1:])
+
     parser = argparse.ArgumentParser(prog="python3 -m ci", description="ModSync CI/CD helpers.")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     subparsers.add_parser("resolve-e2e", help="Decide whether CI must run client-e2e.")
     subparsers.add_parser("prepare-release", help="Resolve release version, tag, and artifact reuse.")
+    subparsers.add_parser("plan-prod-deploy", help="Resolve production deploy actions for origin/main.")
+    subparsers.add_parser("sync-prod", help="Sync production runtime from origin/main or promote modpack jars.")
     subparsers.add_parser("win-defender-exclude", help="Add Windows Defender exclusions on CI runners.")
 
     sync_cmd = subparsers.add_parser("sync-version", help="Sync client __init__.py __version__.")
@@ -38,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     meta_cmd.add_argument("--head-sha", default="")
     meta_cmd.add_argument("--event", default="")
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     ctx = GitHubContext.from_env()
 
     if args.command == "resolve-e2e":
@@ -64,6 +72,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "prepare-release":
         plan = resolve_release_plan(ctx)
         write_github_outputs(ctx.output_path, plan.to_outputs())
+        return 0
+
+    if args.command == "plan-prod-deploy":
+        deploy_plan = resolve_prod_deploy_plan(ctx)
+        write_github_outputs(ctx.output_path, deploy_plan.to_outputs())
         return 0
 
     if args.command == "write-meta":

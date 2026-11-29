@@ -34,7 +34,6 @@ known-first-party = [
   "_bridge",
   "sync_mods",
   "sync_mod_configurations",
-  "scripts",
 ]
 required-imports = ["from __future__ import annotations"]
 
@@ -45,6 +44,5 @@ required-imports = ["from __future__ import annotations"]
 "**/__init__.py" = ["I002"]
 "*.spec" = ["F821"]
 "server/**/*.py" = ["PT", "TID251"]
-"scripts/**/*.py" = ["PT", "TID251"]
 "ci/**/*.py" = ["PT", "TID251"]
 "modsync_api/**/*.py" = ["PT001"]

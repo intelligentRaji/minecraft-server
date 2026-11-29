@@ -26,8 +26,6 @@ jobs:
         run: python3 -m unittest discover -s server/mods/_bridge/tests -p "test_*.py" -v
       - name: Run per-mod sync tests
         run: python3 -m unittest server/mods/*/test_sync.py
-      - name: Run deploy script tests
-        run: python3 -m unittest discover -s scripts/tests -p "test_*.py" -v
       - name: Run CI module tests
         run: python3 -m unittest discover -s ci/tests -p "test_*.py" -v
       - name: Run modsync_api tests

@@ -3,8 +3,9 @@
 	sync-dry sync promote-mods-dry promote-mods update update-client \
 	chunky-progress chunky-start chunky-pause chunky-continue chunky-cancel chunky-selection
 
-PROD_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
-REPO_ROOT := $(abspath $(PROD_DIR)/../..)
+MAKEFILE_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+REPO_ROOT := $(abspath $(MAKEFILE_DIR)/../..)
+PROD_DIR ?= $(MAKEFILE_DIR)
 DEV_DIR ?= $(REPO_ROOT)/deploy/dev
 COMPOSE := docker compose -f $(PROD_DIR)/runtime/docker-compose.yml --env-file $(PROD_DIR)/.env
 
@@ -54,25 +55,25 @@ invite-link: ## Print production modsync:// invite link from deploy/prod/.env
 	PYTHONPATH=$(REPO_ROOT)/client/src python3 -c "from modsync_client.config import build_invite_url; import sys; print(build_invite_url(sys.argv[1] or 'http://localhost:8080', sys.argv[2]))" "$$url" "$$token"
 
 sync-dry: ## Preview production runtime sync from origin/main
-	python3 $(REPO_ROOT)/scripts/sync_prod.py --prod-dir $(PROD_DIR) --dry-run
+	PYTHONPATH=$(REPO_ROOT) python3 -m ci sync-prod --prod-dir $(PROD_DIR) --dry-run
 
 sync: ## Sync production runtime code/configs from origin/main
-	python3 $(REPO_ROOT)/scripts/sync_prod.py --prod-dir $(PROD_DIR)
+	PYTHONPATH=$(REPO_ROOT) python3 -m ci sync-prod --prod-dir $(PROD_DIR)
 
 promote-mods-dry: ## Preview promoting dev modpack jars to production
-	python3 $(REPO_ROOT)/scripts/sync_prod.py --prod-dir $(PROD_DIR) --source-modpack-dir $(DEV_DIR)/modpack --promote-mods --dry-run
+	PYTHONPATH=$(REPO_ROOT) python3 -m ci sync-prod --prod-dir $(PROD_DIR) --source-modpack-dir $(DEV_DIR)/modpack --promote-mods --dry-run
 
 promote-mods: ## Promote dev modpack jars to production
-	python3 $(REPO_ROOT)/scripts/sync_prod.py --prod-dir $(PROD_DIR) --source-modpack-dir $(DEV_DIR)/modpack --promote-mods
+	PYTHONPATH=$(REPO_ROOT) python3 -m ci sync-prod --prod-dir $(PROD_DIR) --source-modpack-dir $(DEV_DIR)/modpack --promote-mods
 
 update: ## Stop prod mc, sync runtime from origin/main, and recreate prod stack
 	$(REQUIRE_WG)
 	$(COMPOSE) stop mc
-	python3 $(REPO_ROOT)/scripts/sync_prod.py --prod-dir $(PROD_DIR)
+	PYTHONPATH=$(REPO_ROOT) python3 -m ci sync-prod --prod-dir $(PROD_DIR)
 	$(COMPOSE) up -d --build --force-recreate
 
 update-client: ## Promote client-only mods to prod and reload prod modsync-api
-	python3 $(REPO_ROOT)/scripts/sync_prod.py --prod-dir $(PROD_DIR) --source-modpack-dir $(DEV_DIR)/modpack --promote-mods --categories client-only --reload
+	PYTHONPATH=$(REPO_ROOT) python3 -m ci sync-prod --prod-dir $(PROD_DIR) --source-modpack-dir $(DEV_DIR)/modpack --promote-mods --categories client-only --reload
 
 chunky-progress: ## Display production Chunky pre-generation progress
 	$(COMPOSE) exec mc rcon-cli chunky progress

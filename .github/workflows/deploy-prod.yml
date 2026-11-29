@@ -1,0 +1,122 @@
+name: Deploy Production
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run python3 -m ci sync-prod --dry-run without modifying runtime or restarting containers"
+        type: boolean
+        required: false
+        default: false
+      force_restart_mc:
+        description: "Force stop and recreate mc-forge-server after syncing runtime"
+        type: boolean
+        required: false
+        default: false
+      force_rebuild_modsync_api:
+        description: "Force rebuild and recreate mc-modsync-api after syncing runtime"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan Production Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_deploy: ${{ steps.resolve.outputs.should_deploy }}
+      restart_mc: ${{ steps.resolve.outputs.restart_mc }}
+      rebuild_modsync_api: ${{ steps.resolve.outputs.rebuild_modsync_api }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+      changed_count: ${{ steps.resolve.outputs.changed_count }}
+      reason: ${{ steps.resolve.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve production deploy plan
+        id: resolve
+        run: python3 -m ci plan-prod-deploy
+
+  deploy:
+    name: Deploy to Production Host
+    needs: [plan]
+    if: needs.plan.outputs.should_deploy == 'true' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, prod-host]
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Sync origin/main runtime and update containers
+        env:
+          VAR_MC_PROD_DIR: ${{ vars.MC_PROD_DIR }}
+          RESTART_MC: ${{ needs.plan.outputs.restart_mc }}
+          REBUILD_MODSYNC_API: ${{ needs.plan.outputs.rebuild_modsync_api }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+          PLAN_REASON: ${{ needs.plan.outputs.reason }}
+        run: |
+          set -euo pipefail
+
+          PROD_DIR="${VAR_MC_PROD_DIR:-${MC_PROD_DIR:-}}"
+          if [ -z "$PROD_DIR" ]; then
+            echo "ERROR: MC_PROD_DIR is not set. Configure vars.MC_PROD_DIR or set MC_PROD_DIR on the self-hosted runner." >&2
+            exit 1
+          fi
+          if [ ! -f "$PROD_DIR/.deployed-commit" ]; then
+            echo "ERROR: $PROD_DIR/.deployed-commit is missing. Run 'python3 -m ci sync-prod --prod-dir \"$PROD_DIR\" --init' on the host first." >&2
+            exit 1
+          fi
+          if [ ! -f "$PROD_DIR/.env" ]; then
+            echo "ERROR: $PROD_DIR/.env is missing." >&2
+            exit 1
+          fi
+
+          echo "Deploy plan: reason=$PLAN_REASON restart_mc=$RESTART_MC rebuild_modsync_api=$REBUILD_MODSYNC_API dry_run=$DRY_RUN"
+
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 -m ci sync-prod --prod-dir "$PROD_DIR" --ref origin/main --dry-run
+            exit 0
+          fi
+
+          wg_status="$(docker inspect -f '{{.State.Health.Status}}' mc-wireguard-tunnel 2>/dev/null || true)"
+          if [ "$wg_status" != "healthy" ]; then
+            echo "ERROR: mc-wireguard-tunnel is not healthy (status: ${wg_status:-missing}). Run 'make wg-up' on the host first." >&2
+            exit 1
+          fi
+
+          COMPOSE=(docker compose -f "$PROD_DIR/runtime/docker-compose.yml" --env-file "$PROD_DIR/.env")
+
+          if [ "$RESTART_MC" = "true" ] && [ -f "$PROD_DIR/runtime/docker-compose.yml" ]; then
+            mc_running="$(docker inspect -f '{{.State.Running}}' mc-forge-server 2>/dev/null || true)"
+            if [ "$mc_running" = "true" ]; then
+              "${COMPOSE[@]}" exec -T mc rcon-cli save-all || true
+            fi
+            "${COMPOSE[@]}" stop mc || true
+          fi
+
+          python3 -m ci sync-prod --prod-dir "$PROD_DIR" --ref origin/main
+
+          if [ "$RESTART_MC" = "true" ] && [ "$REBUILD_MODSYNC_API" = "true" ]; then
+            "${COMPOSE[@]}" up -d --build --force-recreate
+          elif [ "$RESTART_MC" = "true" ]; then
+            "${COMPOSE[@]}" up -d --force-recreate mc
+          elif [ "$REBUILD_MODSYNC_API" = "true" ]; then
+            "${COMPOSE[@]}" up -d --build --no-deps --force-recreate modsync-api
+          fi
+
+          "${COMPOSE[@]}" ps
