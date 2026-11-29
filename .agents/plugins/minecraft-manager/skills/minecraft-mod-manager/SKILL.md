@@ -63,7 +63,7 @@ When patching or rebuilding an existing `.jar` without changing its filename (so
 
 1. **Back up & Update `deploy/dev/modpack/`:** Keep a backup copy outside `deploy/dev/modpack/` (e.g., scratch/backups), write the patched `.jar` to `deploy/dev/modpack/<category>/<mod>.jar` (never edit only `deploy/dev/data/mods/`, which is overwritten on startup), and verify bytecode/unit tests.
 2. **Apply on `dev` & Refresh `modsync-api`:**
-   * **For `server-client` or `server-only`:** Run `python3 server/sync_mods.py --skip-api` (when stopped) or `make dev-restart` (when running) so `deploy/dev/data/mods/` and dev `modsync-api` stay in sync, then verify `make dev-logs` reports `Done (...s)!`. Because `modsync-api` tracks mods by SHA-256, `modsync-client` players automatically download the patched jar on next sync/reconnect.
+   * **For `server-client` or `server-only`:** Ensure dev `modsync-api` is running (`make dev-up`) and run `make dev-restart` (so `mc-forge-dev` pulls the updated server mods from dev `modsync-api` into `deploy/dev/data/mods/` and notifies connected clients), then verify `make dev-logs` reports `Done (...s)!`. Because `modsync-api` tracks mods by SHA-256, `modsync-client` players automatically download the patched jar on next sync/reconnect.
    * **For `client-only`:** Run `make dev-reload` so dev `modsync-api` updates the SHA-256 in `/api/manifest`.
 
 ---

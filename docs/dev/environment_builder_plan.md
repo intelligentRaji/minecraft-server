@@ -13,8 +13,8 @@ Keep the Git repository strictly focused on **source code, templates, Dockerfile
 minecraft-server/
 ├── server/
 │   ├── Dockerfile                 # Thin wrapper over itzg/minecraft-server:latest
-│   ├── sync_mods.py               # Reconciles /data/mods/ via modsync-api admin endpoints
-│   ├── sync_mod_configurations.py # Runs /opt/mc-sync/mod_configs/*/sync.py -> /data/
+│   ├── sync_mods/                 # Package reconciling /data/mods/ via modsync-api admin endpoints
+│   ├── sync_mod_configurations/   # Package running mod configs for mods delivered in data/mods/
 │   ├── mods/                      # 28 mod_configs harnesses + _bridge/ + tests
 │   └── modpack.lock.json          # Single lockfile (git-tracked, zero .jar binaries)
 ├── modsync_api/
@@ -37,10 +37,10 @@ minecraft-server/
   - `GET /api/admin/mods/{server-client,server-only}/{filename}` streams the `.jar` over the internal Docker network.
 
 #### `mc-server` (`server/Dockerfile`, `FROM itzg/minecraft-server:latest`)
-- Bakes `sync_mods.py`, `sync_mod_configurations.py`, and filtered `server/mods/` into `/opt/mc-sync/` (zero `.jar`s in image layers).
+- Bakes `sync_mods/`, `sync_mod_configurations.py`, and filtered `server/mods/` into `/opt/mc-sync/` (zero `.jar`s in image layers).
 - **Runtime mount:** **ONLY `- ./data:/data`** (no `/modpack` mount needed; on `dev`, optional `- ../../server/mods:/opt/mc-sync/mod_configs:ro` allows live config iteration without image rebuilds).
 - **Startup sequence (`depends_on: modsync-api: condition: service_healthy`):**
-  1. `sync_mods.py` authenticates with `X-Admin-Token` to `GET http://modsync-api:8080/api/admin/server-manifest`.
+  1. `sync_mods` authenticates with `X-Admin-Token` to `GET http://modsync-api:8080/api/admin/server-manifest`.
   2. Reconciles `/data/mods/`: skips `.jar`s whose local `sha256` already matches, downloads only missing/updated `.jar`s into `/data/mods/` (verifying `sha256` and preserving `uid=1000` ownership), and prunes stale `.jar`s.
   3. Runs `sync_mod_configurations.py` (`mod_configs/` $\rightarrow$ `/data/`, preserving runtime state and secrets).
   4. Calls `POST /api/reload` and hands off to `/start`.
@@ -63,9 +63,9 @@ minecraft-server/
 
 ## Phased Implementation
 
-### Phase 1 — `modsync-api` Admin Mod Delivery & Pull-Based `sync_mods.py`
+### Phase 1 — `modsync-api` Admin Mod Delivery & Pull-Based `sync_mods`
 1. Add `GET /api/admin/server-manifest` and `GET /api/admin/mods/{category}/{filename}` in `modsync_api/app/` (requiring `require_admin_auth`, strictly scoped to `server-client` + `server-only`).
-2. Update [server/sync_mods.py](../../server/sync_mods.py) so when `/modpack` is absent (or via `--from-api` default), it reconciles `/data/mods/` from `modsync-api` with atomic writes, SHA-256 verification, and `uid=1000` ownership inheritance.
+2. Update [server/sync_mods/](../../server/sync_mods/__init__.py) to reconcile `MC_DATA_DIR/mods` (`/data/mods/` by default) strictly from `modsync-api` with atomic writes, SHA-256 verification, `uid=1000` ownership inheritance, and zero repo/dev fallback heuristics.
 3. Update dev/prod Compose configs to remove the `/modpack` mount from `mc`.
 
 ### Phase 2 — `mc-server` Image (`server/Dockerfile`) & Unified Builder

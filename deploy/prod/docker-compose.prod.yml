@@ -2,7 +2,8 @@ name: minecraft-server
 
 services:
   mc:
-    image: itzg/minecraft-server:latest
+    build:
+      context: ./mc-server
     container_name: mc-forge-server
     restart: unless-stopped
     depends_on:
@@ -26,14 +27,8 @@ services:
       ONLINE_MODE: "false"
       MODSYNC_API_URL: "http://modsync-api:8080"
       MODSYNC_ADMIN_TOKEN: "${MODSYNC_ADMIN_TOKEN:-}"
-      MODPACK_DIR: "/modpack"
     volumes:
       - ../data:/data
-      - ../modpack:/modpack:ro
-      - ./mods:/mod_configs:ro
-      - ./sync_mods.py:/sync_mods.py:ro
-      - ./sync_mod_configurations.py:/sync_mod_configurations.py:ro
-    entrypoint: ["/bin/bash", "-c", "python3 /sync_mods.py && python3 /sync_mod_configurations.py && exec /start"]
     tty: true
     stdin_open: true
 

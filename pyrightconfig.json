@@ -43,6 +43,13 @@
       ]
     },
     {
+      "root": "server",
+      "extraPaths": [
+        "server",
+        "server/mods"
+      ]
+    },
+    {
       "root": "server/mods",
       "extraPaths": [
         "server/mods"

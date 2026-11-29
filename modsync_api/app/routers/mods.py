@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
@@ -12,7 +13,14 @@ from ..auth import require_admin_auth, require_client_auth
 from ..config import Config
 from ..connection_manager import ConnectionManager
 from ..deps import get_config, get_manager, get_store
-from ..manifest import MOD_DOWNLOAD_PREFIX, ManifestStore, validate_jar_request
+from ..manifest import (
+    ADMIN_MOD_DOWNLOAD_PREFIX,
+    MOD_DOWNLOAD_PREFIX,
+    SERVER_CATEGORIES,
+    ManifestStore,
+    compute_sha256,
+    validate_jar_request,
+)
 
 JAR_CACHE_MAX_AGE_SECONDS = 3600
 JAR_MEDIA_TYPE = "application/java-archive"
@@ -23,6 +31,18 @@ router = APIRouter()
 
 def _format_etag(value: str) -> str:
     return f'"{value}"'
+
+
+def _build_jar_response(jar_path: Path, sha256: str) -> FileResponse:
+    return FileResponse(
+        path=jar_path,
+        media_type=JAR_MEDIA_TYPE,
+        filename=jar_path.name,
+        headers={
+            "Cache-Control": f"public, max-age={JAR_CACHE_MAX_AGE_SECONDS}",
+            "ETag": _format_etag(sha256),
+        },
+    )
 
 
 @router.get("/api/manifest", dependencies=[Depends(require_client_auth)])
@@ -58,16 +78,38 @@ async def download_mod(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mod file not found")
 
     entry = store.current.find_mod(category, filename)
-    headers = {"Cache-Control": f"public, max-age={JAR_CACHE_MAX_AGE_SECONDS}"}
-    if entry is not None:
-        headers["ETag"] = _format_etag(entry.sha256)
+    sha256 = entry.sha256 if entry is not None else await asyncio.to_thread(compute_sha256, jar_path)
+    return _build_jar_response(jar_path, sha256)
 
-    return FileResponse(
-        path=jar_path,
-        media_type=JAR_MEDIA_TYPE,
-        filename=jar_path.name,
-        headers=headers,
+
+@router.get("/api/admin/server-manifest", dependencies=[Depends(require_admin_auth)])
+async def get_admin_server_manifest(
+    store: Annotated[ManifestStore, Depends(get_store)],
+) -> JSONResponse:
+    manifest = await asyncio.to_thread(store.server_manifest)
+    return JSONResponse(
+        content=manifest.to_dict(),
+        headers={"Cache-Control": "no-cache"},
     )
+
+
+@router.get(f"{ADMIN_MOD_DOWNLOAD_PREFIX}/{{category}}/{{filename}}", dependencies=[Depends(require_admin_auth)])
+async def download_admin_mod(
+    category: str,
+    filename: str,
+    config: Annotated[Config, Depends(get_config)],
+) -> FileResponse:
+    jar_path = validate_jar_request(
+        config.modpack_dir,
+        category,
+        filename,
+        allowed_categories=SERVER_CATEGORIES,
+    )
+    if jar_path is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mod file not found")
+
+    sha256 = await asyncio.to_thread(compute_sha256, jar_path)
+    return _build_jar_response(jar_path, sha256)
 
 
 @router.post("/api/reload", dependencies=[Depends(require_admin_auth)])

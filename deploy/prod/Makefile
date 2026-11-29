@@ -46,7 +46,9 @@ status: ## Show production container status
 	$(COMPOSE) ps
 
 sync-mods-dry: ## Preview production mod jar sync into data/mods/ without modifying files
-	MODPACK_DIR=$(PROD_DIR)/modpack MC_DATA_DIR=$(PROD_DIR)/data python3 $(REPO_ROOT)/server/sync_mods.py --dry-run --skip-api
+	@token="$${MODSYNC_ADMIN_TOKEN:-}"; \
+	if [ -z "$$token" ] && [ -f $(PROD_DIR)/.env ]; then token="$$(grep -E '^MODSYNC_ADMIN_TOKEN=' $(PROD_DIR)/.env | head -n1 | cut -d= -f2-)"; fi; \
+	MODSYNC_ADMIN_TOKEN="$$token" PYTHONPATH=$(REPO_ROOT)/server python3 -m sync_mods --dry-run --data-dir $(PROD_DIR)/data --modsync-url http://127.0.0.1:8080
 
 invite-link: ## Print production modsync:// invite link from deploy/prod/.env
 	@url="$${MODSYNC_SERVER_URL:-}"; token="$${MODSYNC_CLIENT_TOKEN:-}"; \

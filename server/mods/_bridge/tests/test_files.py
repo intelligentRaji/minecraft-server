@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 MODS_DIR = Path(__file__).resolve().parent.parent.parent
 if str(MODS_DIR) not in sys.path:
@@ -116,15 +116,27 @@ class BridgeFilesTest(unittest.TestCase):
         with patch("_bridge.files.os.chown") as mock_chown:
             atomic_write_bytes(target, b"key = true\n")
 
-        self.assertTrue(target.is_file())
+        self.assertEqual(target.read_bytes(), b"key = true\n")
+        self.assertIn(call(data_root / "config", root_stat.st_uid, root_stat.st_gid), mock_chown.call_args_list)
         self.assertIn(
-            ((data_root / "config", root_stat.st_uid, root_stat.st_gid),),
+            call(data_root / "config" / "nested", root_stat.st_uid, root_stat.st_gid),
             mock_chown.call_args_list,
         )
-        self.assertIn(
-            ((data_root / "config" / "nested", root_stat.st_uid, root_stat.st_gid),),
-            mock_chown.call_args_list,
-        )
+        tmp_chowns = [
+            c.args
+            for c in mock_chown.call_args_list
+            if isinstance(c.args[0], Path)
+            and c.args[0].parent == data_root / "config" / "nested"
+            and c.args[0].name.startswith(".mod.toml.")
+        ]
+        self.assertEqual(len(tmp_chowns), 1)
+        self.assertEqual(tmp_chowns[0][1:], (root_stat.st_uid, root_stat.st_gid))
+
+    def test_atomic_write_bytes_suppresses_chown_permission_error(self) -> None:
+        target = self.root / "nested" / "file.toml"
+        with patch("_bridge.files.os.chown", side_effect=PermissionError("denied")):
+            atomic_write_bytes(target, b"ok = true\n")
+        self.assertEqual(target.read_bytes(), b"ok = true\n")
 
 
 if __name__ == "__main__":

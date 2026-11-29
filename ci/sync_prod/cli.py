@@ -30,6 +30,11 @@ def parse_args(argv: list[str] | None = None, repo_root: Path | None = None) -> 
         help=f"Git ref to deploy runtime code/configs from (default: {DEFAULT_REF}).",
     )
     parser.add_argument(
+        "--source",
+        default=None,
+        help="Runtime source selector: 'local' (working tree) or 'git:<ref>' (overrides --ref).",
+    )
+    parser.add_argument(
         "--init",
         action="store_true",
         help="Initialize an uninitialized production directory (requires .deployed-commit absent).",
@@ -89,6 +94,7 @@ def main(
                 resolved_root,
                 prod_dir,
                 ref=args.ref,
+                source=args.source,
                 init=args.init,
                 skip_fetch=args.skip_fetch,
                 dry_run=args.dry_run,

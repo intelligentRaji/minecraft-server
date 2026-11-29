@@ -1,4 +1,4 @@
-"""Production runtime code and configuration sync from git archive."""
+"""Runtime code and configuration sync from git archive or local working tree."""
 
 from __future__ import annotations
 
@@ -7,13 +7,17 @@ import os
 import tarfile
 from pathlib import Path, PurePosixPath
 
-from .allowlist import map_allowlist_path
+from .allowlist import EXCLUDED_PATH_PARTS, PROD_COMPOSE_SOURCE, map_allowlist_path
 from .fs import atomic_write_bytes, run_git_bytes
 
 DEFAULT_REF = "origin/main"
 
 
-def _read_allowlisted_archive(archive_bytes: bytes) -> dict[PurePosixPath, tuple[bytes, int]]:
+def _read_allowlisted_archive(
+    archive_bytes: bytes,
+    *,
+    compose_source: str = PROD_COMPOSE_SOURCE,
+) -> dict[PurePosixPath, tuple[bytes, int]]:
     """Extract allowlisted regular files and modes directly from a git archive tar stream."""
     entries: dict[PurePosixPath, tuple[bytes, int]] = {}
     with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:") as tar:
@@ -21,7 +25,7 @@ def _read_allowlisted_archive(archive_bytes: bytes) -> dict[PurePosixPath, tuple
             if not member.isfile():
                 continue
             rel_src = PurePosixPath(member.name.lstrip("./"))
-            rel_dst = map_allowlist_path(rel_src)
+            rel_dst = map_allowlist_path(rel_src, compose_source=compose_source)
             if rel_dst is None:
                 continue
             stream = tar.extractfile(member)
@@ -29,6 +33,31 @@ def _read_allowlisted_archive(archive_bytes: bytes) -> dict[PurePosixPath, tuple
                 continue
             mode = 0o755 if (member.mode & 0o111) else 0o644
             entries[rel_dst] = (stream.read(), mode)
+    return entries
+
+
+def _read_allowlisted_local(
+    repo_root: Path,
+    *,
+    compose_source: str = PROD_COMPOSE_SOURCE,
+) -> dict[PurePosixPath, tuple[bytes, int]]:
+    """Collect allowlisted regular files and modes directly from the local working tree."""
+    entries: dict[PurePosixPath, tuple[bytes, int]] = {}
+    for dirpath, dirnames, filenames in os.walk(repo_root, followlinks=False):
+        dirnames[:] = sorted(
+            name for name in dirnames if name not in EXCLUDED_PATH_PARTS and not (Path(dirpath) / name).is_symlink()
+        )
+        current_dir = Path(dirpath)
+        for filename in sorted(filenames):
+            src_path = current_dir / filename
+            if src_path.is_symlink() or not src_path.is_file():
+                continue
+            rel_src = PurePosixPath(src_path.relative_to(repo_root).as_posix())
+            rel_dst = map_allowlist_path(rel_src, compose_source=compose_source)
+            if rel_dst is None:
+                continue
+            mode = 0o755 if (src_path.stat().st_mode & 0o111) else 0o644
+            entries[rel_dst] = (src_path.read_bytes(), mode)
     return entries
 
 
@@ -46,8 +75,13 @@ def _validate_init_state(prod_dir: Path, *, init: bool) -> Path:
 
 
 def _ensure_runtime_dirs(runtime_dir: Path) -> None:
-    # Create runtime/mods/ once and update in-place so bind-mount inodes stay stable.
-    for path in (runtime_dir, runtime_dir / "mods", runtime_dir / "modsync_api"):
+    # Create stable container build context roots inside runtime/.
+    for path in (
+        runtime_dir,
+        runtime_dir / "mc-server",
+        runtime_dir / "mc-server" / "mods",
+        runtime_dir / "modsync_api",
+    ):
         path.mkdir(parents=True, exist_ok=True)
         os.chmod(path, 0o755)
 
@@ -91,7 +125,7 @@ def _prune_runtime_subtrees(
     pruned_files = 0
     pruned_dirs = 0
 
-    for subtree_name in ("mods", "modsync_api"):
+    for subtree_name in ("mc-server", "modsync_api", "mods", "sync_mods", "sync_mod_configurations"):
         subtree_root = runtime_dir / subtree_name
         if not subtree_root.is_dir():
             continue
@@ -119,6 +153,9 @@ def _prune_runtime_subtrees(
                     pruned_dirs += 1
                     if not dry_run:
                         child_dir.rmdir()
+            if current_dir == subtree_root and not dry_run and not any(current_dir.iterdir()):
+                pruned_dirs += 1
+                current_dir.rmdir()
 
     return pruned_files, pruned_dirs
 
@@ -128,23 +165,36 @@ def sync_runtime(
     prod_dir: Path,
     *,
     ref: str = DEFAULT_REF,
+    source: str | None = None,
+    compose_source: str = PROD_COMPOSE_SOURCE,
     init: bool = False,
     skip_fetch: bool = False,
     dry_run: bool = False,
 ) -> str:
-    """Sync allowlisted runtime files from git ref into <prod-dir>/runtime/."""
-    deployed_commit_file = _validate_init_state(prod_dir, init=init)
-
-    if not skip_fetch:
-        run_git_bytes(repo_root, "fetch", "origin", "main")
-
-    commit_sha = run_git_bytes(repo_root, "rev-parse", "--verify", f"{ref}^{{commit}}").decode("utf-8").strip()
-    archive_bytes = run_git_bytes(repo_root, "archive", "--format=tar", commit_sha)
-    entries = _read_allowlisted_archive(archive_bytes)
-    if PurePosixPath("docker-compose.yml") not in entries:
-        raise RuntimeError(
-            f"Ref {ref} ({commit_sha}) does not contain deploy/prod/docker-compose.prod.yml."
+    """Sync allowlisted runtime files from git:<ref> or local working tree into <prod-dir>/runtime/."""
+    effective_source = f"git:{ref}" if source is None else source.strip()
+    if effective_source == "local":
+        entries = _read_allowlisted_local(repo_root, compose_source=compose_source)
+        revision_label = "local"
+        deployed_commit_file: Path | None = None
+    elif effective_source.startswith("git:") and effective_source[4:].strip():
+        git_ref = effective_source[4:].strip()
+        deployed_commit_file = _validate_init_state(prod_dir, init=init)
+        if not skip_fetch:
+            run_git_bytes(repo_root, "fetch", "origin", "main")
+        commit_sha = (
+            run_git_bytes(repo_root, "rev-parse", "--verify", f"{git_ref}^{{commit}}").decode("utf-8").strip()
         )
+        archive_bytes = run_git_bytes(repo_root, "archive", "--format=tar", commit_sha)
+        entries = _read_allowlisted_archive(archive_bytes, compose_source=compose_source)
+        revision_label = commit_sha
+    else:
+        raise ValueError(
+            f"Unsupported --source value {effective_source!r}; expected 'local' or 'git:<ref>'."
+        )
+
+    if PurePosixPath("docker-compose.yml") not in entries:
+        raise RuntimeError(f"Source {effective_source} ({revision_label}) does not contain {compose_source}.")
 
     runtime_dir = prod_dir / "runtime"
     if not dry_run:
@@ -153,13 +203,14 @@ def sync_runtime(
     added, updated, unchanged = _apply_runtime_entries(runtime_dir, entries, dry_run=dry_run)
     pruned_files, pruned_dirs = _prune_runtime_subtrees(runtime_dir, set(entries.keys()), dry_run=dry_run)
 
-    if not dry_run:
-        atomic_write_bytes(deployed_commit_file, f"{commit_sha}\n".encode(), 0o644)
+    if not dry_run and deployed_commit_file is not None:
+        atomic_write_bytes(deployed_commit_file, f"{revision_label}\n".encode(), 0o644)
 
     prefix = "[DRY-RUN] " if dry_run else ""
+    short_rev = revision_label[:12] if revision_label != "local" else "local"
     print(
-        f"{prefix}Runtime sync ({commit_sha[:12]}): "
+        f"{prefix}Runtime sync ({short_rev}): "
         f"{added} added, {updated} updated, {unchanged} unchanged, "
         f"{pruned_files} file(s) pruned, {pruned_dirs} dir(s) pruned."
     )
-    return commit_sha
+    return revision_label

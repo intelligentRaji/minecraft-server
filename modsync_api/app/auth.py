@@ -67,6 +67,6 @@ def require_admin_auth(
     verify_http_token(
         x_admin_token,
         config.admin_token,
-        missing_detail="MODSYNC_ADMIN_TOKEN must be configured to use /api/reload",
+        missing_detail="MODSYNC_ADMIN_TOKEN must be configured for admin endpoints",
         invalid_detail="Invalid or missing X-Admin-Token",
     )

@@ -114,7 +114,7 @@ jobs:
           if [ "$RESTART_MC" = "true" ] && [ "$REBUILD_MODSYNC_API" = "true" ]; then
             "${COMPOSE[@]}" up -d --build --force-recreate
           elif [ "$RESTART_MC" = "true" ]; then
-            "${COMPOSE[@]}" up -d --force-recreate mc
+            "${COMPOSE[@]}" up -d --build --force-recreate mc
           elif [ "$REBUILD_MODSYNC_API" = "true" ]; then
             "${COMPOSE[@]}" up -d --build --no-deps --force-recreate modsync-api
           fi

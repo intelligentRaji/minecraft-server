@@ -81,8 +81,17 @@ class SyncProdTests(unittest.TestCase):
         self._write_repo_file("README.md", "# excluded\n")
         self._write_repo_file("docker-compose.dev.yml", "name: dev\n")
         self._write_repo_file("deploy/prod/docker-compose.prod.yml", "name: minecraft-server\n")
-        self._write_repo_file("server/sync_mods.py", "print('sync_mods v1')\n", executable=True)
-        self._write_repo_file("server/sync_mod_configurations.py", "print('sync_cfg v1')\n", executable=True)
+        self._write_repo_file("server/Dockerfile", "FROM itzg/minecraft-server:latest\n")
+        self._write_repo_file("server/.dockerignore", "**/tests\n")
+        self._write_repo_file("server/docker-entrypoint.sh", "#!/bin/bash\nexec /start\n", executable=True)
+        self._write_repo_file("server/sync_mods/__init__.py", "from __future__ import annotations\n")
+        self._write_repo_file("server/sync_mods/cli.py", "print('sync_mods v1')\n", executable=True)
+        self._write_repo_file("server/sync_mods/tests/test_cli.py", "# excluded test\n")
+        self._write_repo_file("server/sync_mod_configurations/__init__.py", "from __future__ import annotations\n")
+        self._write_repo_file(
+            "server/sync_mod_configurations/cli.py", "print('sync_cfg v1')\n", executable=True
+        )
+        self._write_repo_file("server/sync_mod_configurations/tests/test_cli.py", "# excluded test\n")
         self._write_repo_file("server/mods/_bridge/__init__.py", "from __future__ import annotations\n")
         self._write_repo_file("server/mods/_bridge/tests/test_bridge.py", "# excluded test\n")
         self._write_repo_file("server/mods/paradigm/sync.py", "print('paradigm v1')\n", executable=True)
@@ -151,12 +160,18 @@ class SyncProdTests(unittest.TestCase):
         # Allowlisted files present
         runtime = self.prod / "runtime"
         self.assertTrue((runtime / "docker-compose.yml").is_file())
-        self.assertTrue((runtime / "sync_mods.py").is_file())
-        self.assertTrue((runtime / "sync_mod_configurations.py").is_file())
-        self.assertTrue((runtime / "mods" / "_bridge" / "__init__.py").is_file())
-        self.assertTrue((runtime / "mods" / "paradigm" / "sync.py").is_file())
-        self.assertTrue((runtime / "mods" / "paradigm" / "configs" / "main.json").is_file())
-        self.assertTrue((runtime / "mods" / "paradigm" / "configs" / "nested" / "sub.toml").is_file())
+        self.assertTrue((runtime / "mc-server" / "Dockerfile").is_file())
+        self.assertTrue((runtime / "mc-server" / ".dockerignore").is_file())
+        self.assertTrue((runtime / "mc-server" / "docker-entrypoint.sh").is_file())
+        self.assertEqual(os.stat(runtime / "mc-server" / "docker-entrypoint.sh").st_mode & 0o777, 0o755)
+        self.assertTrue((runtime / "mc-server" / "sync_mods" / "__init__.py").is_file())
+        self.assertTrue((runtime / "mc-server" / "sync_mods" / "cli.py").is_file())
+        self.assertTrue((runtime / "mc-server" / "sync_mod_configurations" / "__init__.py").is_file())
+        self.assertTrue((runtime / "mc-server" / "sync_mod_configurations" / "cli.py").is_file())
+        self.assertTrue((runtime / "mc-server" / "mods" / "_bridge" / "__init__.py").is_file())
+        self.assertTrue((runtime / "mc-server" / "mods" / "paradigm" / "sync.py").is_file())
+        self.assertTrue((runtime / "mc-server" / "mods" / "paradigm" / "configs" / "main.json").is_file())
+        self.assertTrue((runtime / "mc-server" / "mods" / "paradigm" / "configs" / "nested" / "sub.toml").is_file())
         self.assertTrue((runtime / "modsync_api" / "Dockerfile").is_file())
         self.assertTrue((runtime / "modsync_api" / ".dockerignore").is_file())
         self.assertTrue((runtime / "modsync_api" / "pyproject.toml").is_file())
@@ -166,10 +181,12 @@ class SyncProdTests(unittest.TestCase):
         # Excluded files absent
         self.assertFalse((runtime / "README.md").exists())
         self.assertFalse((runtime / "docker-compose.dev.yml").exists())
-        self.assertFalse((runtime / "mods" / "_bridge" / "tests").exists())
-        self.assertFalse((runtime / "mods" / "paradigm" / "AGENTS.md").exists())
-        self.assertFalse((runtime / "mods" / "paradigm" / ".agents").exists())
-        self.assertFalse((runtime / "mods" / "paradigm" / "test_sync.py").exists())
+        self.assertFalse((runtime / "mc-server" / "sync_mods" / "tests").exists())
+        self.assertFalse((runtime / "mc-server" / "sync_mod_configurations" / "tests").exists())
+        self.assertFalse((runtime / "mc-server" / "mods" / "_bridge" / "tests").exists())
+        self.assertFalse((runtime / "mc-server" / "mods" / "paradigm" / "AGENTS.md").exists())
+        self.assertFalse((runtime / "mc-server" / "mods" / "paradigm" / ".agents").exists())
+        self.assertFalse((runtime / "mc-server" / "mods" / "paradigm" / "test_sync.py").exists())
         self.assertFalse((runtime / "modsync_api" / "uv.lock").exists())
         self.assertFalse((runtime / "modsync_api" / "tests").exists())
 
@@ -189,8 +206,13 @@ class SyncProdTests(unittest.TestCase):
         rc, _, err = self._run_cli("--prod-dir", str(self.prod), "--ref", "HEAD", "--init", "--skip-fetch")
         self.assertEqual(rc, 0, msg=err)
 
-        mods_dir = self.prod / "runtime" / "mods"
+        mods_dir = self.prod / "runtime" / "mc-server" / "mods"
         mods_inode_before = os.stat(mods_dir).st_ino
+
+        # Seed a legacy top-level subtree and verify it gets pruned during runtime sync
+        legacy_dir = self.prod / "runtime" / "sync_mods"
+        legacy_dir.mkdir(parents=True)
+        (legacy_dir / "old.py").write_text("# legacy", encoding="utf-8")
 
         # Remove oldmod, nested config, and modsync_api legacy subdir in commit v2
         (self.repo / "server" / "mods" / "oldmod" / "sync.py").unlink()
@@ -208,8 +230,21 @@ class SyncProdTests(unittest.TestCase):
         self.assertEqual(os.stat(mods_dir).st_ino, mods_inode_before)
         self.assertFalse((mods_dir / "oldmod").exists())
         self.assertFalse((mods_dir / "paradigm" / "configs" / "nested").exists())
+        self.assertFalse(legacy_dir.exists())
         self.assertFalse((self.prod / "runtime" / "modsync_api" / "app" / "legacy").exists())
         self.assertEqual((self.prod / "runtime" / "modsync_api" / "app" / "main.py").read_text(), "app = 'v2'\n")
+
+    def test_source_local_stages_working_tree_without_deployed_commit(self) -> None:
+        self._write_repo_file("modsync_api/app/main.py", "app = 'local-uncommitted'\n")
+        rc, out, err = self._run_cli("--prod-dir", str(self.prod), "--source", "local")
+        self.assertEqual(rc, 0, msg=err)
+        self.assertIn("Runtime sync (local)", out)
+        self.assertEqual(
+            (self.prod / "runtime" / "modsync_api" / "app" / "main.py").read_text(),
+            "app = 'local-uncommitted'\n",
+        )
+        self.assertTrue((self.prod / "runtime" / "mc-server" / "Dockerfile").is_file())
+        self.assertFalse((self.prod / ".deployed-commit").exists())
 
     def test_dry_run_makes_zero_modifications(self) -> None:
         rc, out, err = self._run_cli(

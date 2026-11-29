@@ -1,0 +1,8 @@
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/tests
+**/test_*.py
+**/AGENTS.md
+**/.agents
+.venv

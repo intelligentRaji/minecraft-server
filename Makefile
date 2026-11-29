@@ -26,7 +26,8 @@ lint: ## Run Ruff and Pyright checks across the repository
 	uv run pyright
 
 test: ## Run server, bridge, per-mod, CI, modsync-api, and client unit tests
-	python3 -m unittest discover -s server -p "test_sync*.py"
+	python3 -m unittest discover -s server/sync_mods/tests -p "test_*.py" -v
+	python3 -m unittest discover -s server/sync_mod_configurations/tests -p "test_*.py" -v
 	python3 -m unittest discover -s server/mods/_bridge/tests -p "test_*.py" -v
 	python3 -m unittest server/mods/*/test_sync.py
 	python3 -m unittest discover -s ci/tests -p "test_*.py" -v
