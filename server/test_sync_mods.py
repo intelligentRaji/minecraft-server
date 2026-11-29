@@ -115,6 +115,21 @@ class SyncModsTests(unittest.TestCase):
             self.assertEqual(sync_mods.resolve_modpack_dir(server_dir), self.root / "env-modpack")
             self.assertEqual(sync_mods.resolve_data_mods_dir(server_dir), self.root / "env-data" / "mods")
 
+    def test_mkdir_inherits_parent_ownership_when_running_as_root(self) -> None:
+        fresh_mods_dir = self.root / "fresh_data" / "mods"
+        fresh_mods_dir.parent.mkdir(parents=True)
+        (self.modpack_dir / "server-client" / "create.jar").write_bytes(b"create-v1")
+
+        parent_stat = fresh_mods_dir.parent.stat()
+        with (
+            patch.object(sync_mods.os, "geteuid", return_value=0),
+            patch.object(sync_mods.os, "chown") as mock_chown,
+        ):
+            updated, removed, unchanged = sync_mods.sync_server_mods(self.modpack_dir, fresh_mods_dir)
+
+        self.assertEqual((updated, removed, unchanged), (1, 0, 0))
+        mock_chown.assert_any_call(fresh_mods_dir, parent_stat.st_uid, parent_stat.st_gid)
+
 
 if __name__ == "__main__":
     unittest.main()

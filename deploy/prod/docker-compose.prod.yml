@@ -30,7 +30,7 @@ services:
     volumes:
       - ../data:/data
       - ../modpack:/modpack:ro
-      - ./mods:/mods:ro
+      - ./mods:/mod_configs:ro
       - ./sync_mods.py:/sync_mods.py:ro
       - ./sync_mod_configurations.py:/sync_mod_configurations.py:ro
     entrypoint: ["/bin/bash", "-c", "python3 /sync_mods.py && python3 /sync_mod_configurations.py && exec /start"]

@@ -4,12 +4,26 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
-MODS_DIR = REPO_ROOT / "mods"
+
+
+def resolve_mods_dir(server_root: Path = REPO_ROOT) -> Path:
+    """Resolve mod configuration directory from MOD_CONFIGS_DIR, mod_configs/, or mods/."""
+    env_dir = os.environ.get("MOD_CONFIGS_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    mod_configs = server_root / "mod_configs"
+    if mod_configs.is_dir():
+        return mod_configs
+    return server_root / "mods"
+
+
+MODS_DIR = resolve_mods_dir(REPO_ROOT)
 
 
 def discover_sync_scripts(mod_slug: str | None) -> list[Path]:

@@ -110,6 +110,15 @@ def _atomic_copy(src: Path, dst: Path, uid: int | None, gid: int | None) -> None
         raise
 
 
+def _resolve_target_ownership(data_mods_dir: Path) -> tuple[int | None, int | None]:
+    """Resolve target uid/gid from data/mods or its nearest existing parent directory."""
+    for candidate in (data_mods_dir, *data_mods_dir.parents):
+        if candidate.exists():
+            st = candidate.stat()
+            return st.st_uid, st.st_gid
+    return None, None
+
+
 def sync_server_mods(
     modpack_dir: Path | None = None,
     data_mods_dir: Path | None = None,
@@ -126,11 +135,13 @@ def sync_server_mods(
             desired[name] = path
 
     existing = _collect_jars(resolved_data_mods)
-    target_uid = resolved_data_mods.stat().st_uid if resolved_data_mods.exists() else None
-    target_gid = resolved_data_mods.stat().st_gid if resolved_data_mods.exists() else None
+    target_uid, target_gid = _resolve_target_ownership(resolved_data_mods)
 
     if not dry_run:
+        created = not resolved_data_mods.exists()
         resolved_data_mods.mkdir(parents=True, exist_ok=True)
+        if created and os.geteuid() == 0 and target_uid is not None and target_gid is not None:
+            os.chown(resolved_data_mods, target_uid, target_gid)
 
     removed = 0
     for name, path in existing.items():
