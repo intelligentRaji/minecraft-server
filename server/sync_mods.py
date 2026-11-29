@@ -15,12 +15,37 @@ import urllib.request
 from pathlib import Path
 
 SERVER_ROOT = Path(__file__).resolve().parent
-MODPACK_DIR = (
-    Path(os.environ["MODPACK_DIR"])
-    if "MODPACK_DIR" in os.environ
-    else (SERVER_ROOT / "modpack" if (SERVER_ROOT / "modpack").is_dir() else SERVER_ROOT.parent / "modpack")
-)
-DATA_MODS_DIR = SERVER_ROOT / "data" / "mods"
+
+
+def resolve_modpack_dir(server_root: Path) -> Path:
+    """Resolve the modpack directory for container, prod, host dev, or legacy layouts."""
+    env_modpack = os.environ.get("MODPACK_DIR", "").strip()
+    if env_modpack:
+        return Path(env_modpack)
+    if (server_root / "modpack").is_dir():
+        return server_root / "modpack"
+    if server_root.name == "server" and (
+        (server_root.parent / "deploy" / "dev" / "modpack").is_dir()
+        or not (server_root.parent / "modpack").is_dir()
+    ):
+        return server_root.parent / "deploy" / "dev" / "modpack"
+    return server_root.parent / "modpack"
+
+
+def resolve_data_mods_dir(server_root: Path) -> Path:
+    """Resolve the runtime data/mods directory for container, prod, or host dev layouts."""
+    env_data = os.environ.get("MC_DATA_DIR", "").strip()
+    if env_data:
+        return Path(env_data) / "mods"
+    if (server_root / "data").is_dir():
+        return server_root / "data" / "mods"
+    if server_root.name == "server":
+        return server_root.parent / "deploy" / "dev" / "data" / "mods"
+    return server_root / "data" / "mods"
+
+
+MODPACK_DIR = resolve_modpack_dir(SERVER_ROOT)
+DATA_MODS_DIR = resolve_data_mods_dir(SERVER_ROOT)
 SERVER_CATEGORIES = ("server-client", "server-only")
 HASH_CHUNK_SIZE = 1024 * 1024
 HTTP_TIMEOUT_SECONDS = 5.0
@@ -85,6 +110,15 @@ def _atomic_copy(src: Path, dst: Path, uid: int | None, gid: int | None) -> None
         raise
 
 
+def _resolve_target_ownership(data_mods_dir: Path) -> tuple[int | None, int | None]:
+    """Resolve target uid/gid from data/mods or its nearest existing parent directory."""
+    for candidate in (data_mods_dir, *data_mods_dir.parents):
+        if candidate.exists():
+            st = candidate.stat()
+            return st.st_uid, st.st_gid
+    return None, None
+
+
 def sync_server_mods(
     modpack_dir: Path | None = None,
     data_mods_dir: Path | None = None,
@@ -101,11 +135,13 @@ def sync_server_mods(
             desired[name] = path
 
     existing = _collect_jars(resolved_data_mods)
-    target_uid = resolved_data_mods.stat().st_uid if resolved_data_mods.exists() else None
-    target_gid = resolved_data_mods.stat().st_gid if resolved_data_mods.exists() else None
+    target_uid, target_gid = _resolve_target_ownership(resolved_data_mods)
 
     if not dry_run:
+        created = not resolved_data_mods.exists()
         resolved_data_mods.mkdir(parents=True, exist_ok=True)
+        if created and os.geteuid() == 0 and target_uid is not None and target_gid is not None:
+            os.chown(resolved_data_mods, target_uid, target_gid)
 
     removed = 0
     for name, path in existing.items():

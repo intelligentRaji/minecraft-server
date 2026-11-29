@@ -28,11 +28,11 @@ services:
       MODSYNC_ADMIN_TOKEN: "${MODSYNC_ADMIN_TOKEN:-}"
       MODPACK_DIR: "/modpack"
     volumes:
-      - ./server/data:/data
-      - ./modpack:/modpack:ro
-      - ./server/mods:/mods:ro
-      - ./server/sync_mods.py:/sync_mods.py:ro
-      - ./server/sync_mod_configurations.py:/sync_mod_configurations.py:ro
+      - ../data:/data
+      - ../modpack:/modpack:ro
+      - ./mods:/mod_configs:ro
+      - ./sync_mods.py:/sync_mods.py:ro
+      - ./sync_mod_configurations.py:/sync_mod_configurations.py:ro
     entrypoint: ["/bin/bash", "-c", "python3 /sync_mods.py && python3 /sync_mod_configurations.py && exec /start"]
     tty: true
     stdin_open: true
@@ -42,9 +42,6 @@ services:
       context: ./modsync_api
     container_name: mc-modsync-api
     restart: unless-stopped
-    depends_on:
-      wireguard:
-        condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
       - "${MODSYNC_WG_IP:-127.0.0.2}:8080:8080"
@@ -53,32 +50,10 @@ services:
       MODSYNC_ADMIN_TOKEN: "${MODSYNC_ADMIN_TOKEN:-}"
       MODSYNC_CLIENT_TOKEN: "${MODSYNC_CLIENT_TOKEN:-}"
     volumes:
-      - ./modpack:/modpack:ro
+      - ../modpack:/modpack:ro
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5).read()"]
       interval: 5s
       timeout: 5s
       retries: 5
       start_period: 5s
-
-  wireguard:
-    image: lscr.io/linuxserver/wireguard:latest
-    container_name: mc-wireguard-tunnel
-    restart: unless-stopped
-    network_mode: host
-    cap_add:
-      - NET_ADMIN
-      - SYS_MODULE
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=UTC
-    volumes:
-      - ./wireguard:/config
-      - /lib/modules:/lib/modules:ro
-    healthcheck:
-      test: ["CMD-SHELL", "ip -4 addr show dev wg0 | grep -q 'inet '"]
-      interval: 2s
-      timeout: 3s
-      retries: 10
-      start_period: 2s

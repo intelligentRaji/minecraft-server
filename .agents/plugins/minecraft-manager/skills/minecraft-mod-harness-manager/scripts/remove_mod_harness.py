@@ -9,12 +9,17 @@ import shutil
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[6]
-if not (REPO_ROOT / "docker-compose.yml").is_file():
-    raise RuntimeError(f"Expected docker-compose.yml at resolved REPO_ROOT={REPO_ROOT}")
+
+def find_repo_root(start: Path) -> Path:
+    """Walk upward from start to locate the repo root."""
+    for candidate in (start, *start.parents):
+        if (candidate / "pyproject.toml").is_file() and (candidate / "server" / "mods").is_dir():
+            return candidate
+    raise RuntimeError(f"Could not locate repo root above {start}")
+
+
+REPO_ROOT = find_repo_root(Path(__file__).resolve().parent)
 SERVER_ROOT = REPO_ROOT / "server"
-if not (SERVER_ROOT / "mods").is_dir():
-    raise RuntimeError(f"Expected mods/ directory at resolved SERVER_ROOT={SERVER_ROOT}")
 
 MODS_DIR = SERVER_ROOT / "mods"
 SLUG_RE = re.compile(r"^[a-z0-9-]+$")

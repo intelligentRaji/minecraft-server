@@ -17,6 +17,7 @@ from .files import (
     atomic_write_bytes,
     check_forbidden_entries,
     collect_config_files,
+    resolve_data_dir,
     sha256_bytes,
     sync_static_file,
 )
@@ -42,6 +43,7 @@ __all__ = [
     "collect_config_files",
     "is_finite_number",
     "is_strict_int",
+    "resolve_data_dir",
     "run_sync_cli",
     "scan_mapping_for_secrets",
     "scan_text_for_secrets",

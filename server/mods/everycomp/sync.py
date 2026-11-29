@@ -26,13 +26,14 @@ from _bridge import (  # noqa: E402
     DEFAULT_FORBIDDEN_SUFFIXES,
     apply_static_files,
     check_table_keys,
+    resolve_data_dir,
     run_sync_cli,
     validate_static_configs,
 )
 
 REPO_ROOT = MOD_DIR.parent.parent
 CONFIGS_DIR = MOD_DIR / "configs"
-DATA_DIR = REPO_ROOT / "data"
+DATA_DIR = resolve_data_dir(REPO_ROOT)
 
 COMMON_REL_PATH = "config/everycomp-common.toml"
 ENTRIES_REL_PATH = "config/everycomp-entries.toml"

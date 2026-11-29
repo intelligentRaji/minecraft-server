@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import sync_mod_configurations
 
@@ -74,6 +76,19 @@ class SyncModConfigurationsTest(unittest.TestCase):
         rc = sync_mod_configurations.main([])
         self.assertEqual(rc, 2)
         self.assertFalse(marker.exists(), "Subsequent mod scripts must not run after a failure")
+
+    def test_resolve_mods_dir_prefers_env_then_mod_configs(self) -> None:
+        server_root = self.root / "server"
+        (server_root / "mods").mkdir(parents=True)
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(sync_mod_configurations.resolve_mods_dir(server_root), server_root / "mods")
+            (server_root / "mod_configs").mkdir()
+            self.assertEqual(
+                sync_mod_configurations.resolve_mods_dir(server_root), server_root / "mod_configs"
+            )
+        custom = self.root / "custom_configs"
+        with patch.dict(os.environ, {"MOD_CONFIGS_DIR": str(custom)}, clear=True):
+            self.assertEqual(sync_mod_configurations.resolve_mods_dir(server_root), custom)
 
 
 if __name__ == "__main__":

@@ -42,10 +42,10 @@ class GitHubContext:
         repo = head.get("repo") or {}
         return str(repo.get("full_name") or "")
 
-    @property
-    def dispatch_publish_release(self) -> bool:
+    def bool_input(self, name: str, *, default: bool = False) -> bool:
+        """Read a boolean workflow_dispatch input from the event payload."""
         inputs = self.event_payload.get("inputs") or {}
-        val = inputs.get("publish_release", False)
+        val = inputs.get(name, default)
         if isinstance(val, bool):
             return val
         return str(val).strip().lower() == "true"

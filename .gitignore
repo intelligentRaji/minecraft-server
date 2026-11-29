@@ -1,5 +1,9 @@
-# Root Minecraft runtime server data and worlds
+# Root and per-environment runtime server data, worlds, and generated prod runtime
 /server/data/
+/deploy/dev/data/
+/deploy/prod/data/
+/deploy/prod/runtime/
+/deploy/prod/.deployed-commit
 
 # Mod binaries
 *.jar
@@ -16,6 +20,7 @@
 
 # WireGuard private keys and client config
 /wireguard/
+/deploy/wireguard/config/
 
 # Python bytecode, virtualenvs, test & build caches
 __pycache__/

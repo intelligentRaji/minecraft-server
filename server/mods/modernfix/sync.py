@@ -23,6 +23,7 @@ if str(MODS_DIR) not in sys.path:
 from _bridge import (  # noqa: E402
     DEFAULT_FORBIDDEN_SUFFIXES,
     apply_static_files,
+    resolve_data_dir,
     run_sync_cli,
     scan_mapping_for_secrets,
     validate_static_configs,
@@ -30,7 +31,7 @@ from _bridge import (  # noqa: E402
 
 REPO_ROOT = MODS_DIR.parent
 CONFIGS_DIR = MOD_DIR / "configs"
-DATA_DIR = REPO_ROOT / "data"
+DATA_DIR = resolve_data_dir(REPO_ROOT)
 
 STATIC_FILES: dict[str, tuple[str, ...]] = {
     "modernfix-common.toml": ("config", "modernfix-common.toml"),

@@ -19,8 +19,8 @@ You are an Antigravity AI architecture specialist. Your mission is to author `se
 1. **`AGENTS.md` Lives at the Mod Root (`server/mods/<slug>/AGENTS.md`):**
    - Always place `AGENTS.md` directly at `server/mods/<slug>/AGENTS.md`—never inside `server/mods/<slug>/.agents/AGENTS.md`.
 2. **Focus 100% on the Mod & Its Configurations (No Meta-Architecture or Sync Instructions):**
-   - Neither `server/mods/<slug>/AGENTS.md` nor `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` may talk about "Mod Bridges", "AI Harnesses", "two-layer architectures", `sync.py`, or syncing `server/data/` with the repo on config changes.
-   - Synchronization into `server/data/` happens automatically on `mc-forge-server` container start—no skill or rule should ever instruct an agent to sync configurations.
+   - Neither `server/mods/<slug>/AGENTS.md` nor `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` may talk about "Mod Bridges", "AI Harnesses", "two-layer architectures", `sync.py`, or syncing `deploy/dev/data/` / `deploy/prod/data/` with the repo on config changes.
+   - Synchronization into `/data` happens automatically on Minecraft container start (`mc-forge-dev` / `mc-forge-server`)—no skill or rule should ever instruct an agent to sync configurations or touch `deploy/prod/`.
    - `SKILL.md` must **only** document how to work with the mod and its configurations in `server/mods/<slug>/configs/` (module overview, config file schemas, formatting tags/placeholders, and invariants).
 3. **Zero Scripts Inside `.agents/`:**
    - Never place `.py` or `.sh` scripts inside `server/mods/<slug>/.agents/`.

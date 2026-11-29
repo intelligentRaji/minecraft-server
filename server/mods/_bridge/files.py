@@ -30,6 +30,18 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def resolve_data_dir(server_root: Path) -> Path:
+    """Resolve the Minecraft runtime data directory for container or host dev/prod layouts."""
+    env_dir = os.environ.get("MC_DATA_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    if (server_root / "data").is_dir():
+        return server_root / "data"
+    if server_root.name == "server":
+        return server_root.parent / "deploy" / "dev" / "data"
+    return server_root / "data"
+
+
 def check_forbidden_entries(
     configs_dir: Path,
     forbidden_names: Iterable[str] = (),
@@ -75,12 +87,35 @@ def collect_config_files(configs_dir: Path) -> tuple[dict[str, Path], list[str]]
     return files, errors
 
 
+def _nearest_existing_stat(path: Path) -> os.stat_result | None:
+    for candidate in (path, *path.parents):
+        if candidate.exists():
+            return candidate.stat()
+    return None
+
+
+def _ensure_parent_dirs(parent_dir: Path, owner_stat: os.stat_result | None) -> None:
+    missing: list[Path] = []
+    cur = parent_dir
+    while not cur.exists():
+        missing.append(cur)
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    for directory in reversed(missing):
+        directory.mkdir(exist_ok=True)
+        if owner_stat is not None and hasattr(os, "chown"):
+            with contextlib.suppress(PermissionError):
+                os.chown(directory, owner_stat.st_uid, owner_stat.st_gid)
+
+
 def atomic_write_bytes(
     target_path: Path, data: bytes, default_mode: int = 0o664
 ) -> None:
-    """Atomically write `data` to `target_path`, preserving existing mode and UID/GID."""
-    target_path.parent.mkdir(parents=True, exist_ok=True)
+    """Atomically write `data` to `target_path`, preserving or inheriting UID/GID and mode."""
     target_stat = target_path.stat() if target_path.exists() else None
+    owner_stat = target_stat or _nearest_existing_stat(target_path.parent)
+    _ensure_parent_dirs(target_path.parent, owner_stat)
     mode = stat.S_IMODE(target_stat.st_mode) if target_stat else default_mode
 
     fd, tmp_name = tempfile.mkstemp(
@@ -95,9 +130,9 @@ def atomic_write_bytes(
             handle.flush()
             os.fsync(handle.fileno())
         os.chmod(tmp_path, mode)
-        if target_stat is not None and hasattr(os, "chown"):
+        if owner_stat is not None and hasattr(os, "chown"):
             with contextlib.suppress(PermissionError):
-                os.chown(tmp_path, target_stat.st_uid, target_stat.st_gid)
+                os.chown(tmp_path, owner_stat.st_uid, owner_stat.st_gid)
         os.replace(tmp_path, target_path)
     except Exception:
         if tmp_path.exists():
