@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 MODS_DIR = Path(__file__).resolve().parent.parent.parent
 if str(MODS_DIR) not in sys.path:
@@ -15,6 +16,7 @@ if str(MODS_DIR) not in sys.path:
 
 from _bridge.files import (  # noqa: E402
     apply_static_files,
+    atomic_write_bytes,
     check_forbidden_entries,
     resolve_data_dir,
     sync_static_file,
@@ -104,6 +106,25 @@ class BridgeFilesTest(unittest.TestCase):
                 os.environ.pop("MC_DATA_DIR", None)
             else:
                 os.environ["MC_DATA_DIR"] = orig_env
+
+    def test_atomic_write_bytes_inherits_ancestor_ownership_for_new_dirs(self) -> None:
+        data_root = self.root / "fresh_data"
+        data_root.mkdir()
+        root_stat = data_root.stat()
+        target = data_root / "config" / "nested" / "mod.toml"
+
+        with patch("_bridge.files.os.chown") as mock_chown:
+            atomic_write_bytes(target, b"key = true\n")
+
+        self.assertTrue(target.is_file())
+        self.assertIn(
+            ((data_root / "config", root_stat.st_uid, root_stat.st_gid),),
+            mock_chown.call_args_list,
+        )
+        self.assertIn(
+            ((data_root / "config" / "nested", root_stat.st_uid, root_stat.st_gid),),
+            mock_chown.call_args_list,
+        )
 
 
 if __name__ == "__main__":
