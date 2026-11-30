@@ -1,32 +1,37 @@
 .DEFAULT_GOAL := help
 .PHONY: help lint test client-build client-e2e
 
+MC_PROD_DIR ?= deploy/prod
+MC_LOCAL_DIR ?= deploy/local
+MC_WG_DIR ?= deploy/wireguard
+
 help: ## Show root targets and environment Makefile shortcuts
 	@echo "Usage: make <target>"
 	@echo ""
 	@echo "Repository Targets:"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-24s %s\n", $$1, $$2}'
 	@echo ""
-	@echo "Environment Shortcuts (forward to deploy/<env>/Makefile):"
-	@echo "  dev-<target>             Run a dev target (e.g. make dev-up, make dev-restart, make dev-help)"
-	@echo "  prod-<target>            Run a prod target (e.g. make prod-up, make prod-update, make prod-help)"
-	@echo "  wg-<target>              Run a WireGuard target (e.g. make wg-up, make wg-status, make wg-help)"
+	@echo "Environment Shortcuts (forward to MC_*_DIR / deploy/<env>/Makefile):"
+	@echo "  local-<target>           Forward to $(MC_LOCAL_DIR)/Makefile"
+	@echo "  prod-<target>            Forward to $(MC_PROD_DIR)/Makefile"
+	@echo "  wg-<target>              Forward to $(MC_WG_DIR)/Makefile"
 
-dev-%:
-	@$(MAKE) --no-print-directory -C deploy/dev $*
+local-%:
+	@$(MAKE) --no-print-directory REPO_ROOT="$(CURDIR)" -C "$(MC_LOCAL_DIR)" $*
 
 prod-%:
-	@$(MAKE) --no-print-directory -C deploy/prod $*
+	@$(MAKE) --no-print-directory REPO_ROOT="$(CURDIR)" LOCAL_DIR="$(abspath $(MC_LOCAL_DIR))" -C "$(MC_PROD_DIR)" $*
 
 wg-%:
-	@$(MAKE) --no-print-directory -C deploy/wireguard $*
+	@$(MAKE) --no-print-directory -C "$(MC_WG_DIR)" $*
 
 lint: ## Run Ruff and Pyright checks across the repository
 	uv run ruff check .
 	uv run pyright
 
 test: ## Run server, bridge, per-mod, CI, modsync-api, and client unit tests
-	python3 -m unittest discover -s server -p "test_sync*.py"
+	python3 -m unittest discover -s server/sync_mods/tests -p "test_*.py" -v
+	python3 -m unittest discover -s server/sync_mod_configurations/tests -p "test_*.py" -v
 	python3 -m unittest discover -s server/mods/_bridge/tests -p "test_*.py" -v
 	python3 -m unittest server/mods/*/test_sync.py
 	python3 -m unittest discover -s ci/tests -p "test_*.py" -v

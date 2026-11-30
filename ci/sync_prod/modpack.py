@@ -139,13 +139,7 @@ def promote_mods(
     reload_api: bool = False,
     reload_url: str = DEFAULT_RELOAD_URL,
 ) -> tuple[set[str], int, int, int]:
-    """Mirror modpack jars from <repo>/deploy/dev/modpack/ into <prod-dir>/modpack/."""
-    deployed_commit_file = prod_dir / ".deployed-commit"
-    if not deployed_commit_file.is_file():
-        raise RuntimeError(
-            f"Missing {deployed_commit_file}. Run with --init first to initialize {prod_dir}."
-        )
-
+    """Mirror modpack jars from source_modpack_dir (default $MC_DEV_DIR/modpack) into <prod-dir>/modpack/."""
     src_modpack = default_source_modpack_dir(repo_root) if source_modpack_dir is None else source_modpack_dir
     if not src_modpack.is_dir():
         raise RuntimeError(f"Source modpack directory does not exist: {src_modpack}")

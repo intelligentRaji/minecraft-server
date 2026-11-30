@@ -20,14 +20,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v4
-      - name: Run server sync tests
-        run: python3 -m unittest discover -s server -p "test_sync*.py"
+      - name: Run server mod sync tests
+        run: python3 -m unittest discover -s server/sync_mods/tests -p "test_*.py" -v
+      - name: Run server mod configuration tests
+        run: python3 -m unittest discover -s server/sync_mod_configurations/tests -p "test_*.py" -v
       - name: Run mod bridge tests
         run: python3 -m unittest discover -s server/mods/_bridge/tests -p "test_*.py" -v
       - name: Run per-mod sync tests
         run: python3 -m unittest server/mods/*/test_sync.py
       - name: Run CI module tests
         run: python3 -m unittest discover -s ci/tests -p "test_*.py" -v
+      - name: Validate modpack.lock.json
+        run: python3 -m ci modpack check --lock modpack.lock.json --if-present
       - name: Run modsync_api tests
         working-directory: modsync_api
         run: |
