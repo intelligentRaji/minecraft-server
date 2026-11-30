@@ -1,15 +1,12 @@
-"""Filesystem, atomic write, hashing, env parsing, and git helpers for sync_prod."""
+"""Filesystem, atomic copy, hashing, and env parsing helpers for sync_prod."""
 
 from __future__ import annotations
 
 import hashlib
 import os
 import shutil
-import subprocess
 import tempfile
-from collections.abc import Callable
 from pathlib import Path
-from typing import IO
 
 HASH_CHUNK_SIZE = 1024 * 1024
 
@@ -39,52 +36,19 @@ def default_source_modpack_dir(repo_root: Path) -> Path:
     return repo_root / "deploy" / "dev" / "modpack"
 
 
-def run_git_bytes(repo_root: Path, *args: str) -> bytes:
-    """Execute a git command in repo_root and return raw stdout bytes."""
-    result = subprocess.run(
-        ["git", *args],
-        cwd=repo_root,
-        capture_output=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        stderr = result.stderr.decode("utf-8", errors="replace").strip()
-        raise RuntimeError(f"git {' '.join(args)} failed (exit {result.returncode}): {stderr}")
-    return result.stdout
-
-
-def _atomic_write(dst: Path, mode: int, writer: Callable[[IO[bytes]], None]) -> None:
-    """Atomically write dst via a sibling temp file, applying mode before replace."""
+def atomic_copy_file(src: Path, dst: Path, mode: int) -> None:
+    """Atomically copy file src to dst with the given permission mode."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=dst.parent, prefix=f".{dst.name}.")
     tmp_path = Path(tmp_name)
     try:
-        with os.fdopen(fd, "wb") as handle:
-            writer(handle)
+        with os.fdopen(fd, "wb") as handle, src.open("rb") as src_handle:
+            shutil.copyfileobj(src_handle, handle)
         os.chmod(tmp_path, mode)
         os.replace(tmp_path, dst)
     except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
-
-
-def atomic_write_bytes(dst: Path, data: bytes, mode: int) -> None:
-    """Atomically write raw bytes to dst with the given permission mode."""
-
-    def _write(handle: IO[bytes]) -> None:
-        handle.write(data)
-
-    _atomic_write(dst, mode, _write)
-
-
-def atomic_copy_file(src: Path, dst: Path, mode: int) -> None:
-    """Atomically copy file src to dst with the given permission mode."""
-
-    def _copy(handle: IO[bytes]) -> None:
-        with src.open("rb") as src_handle:
-            shutil.copyfileobj(src_handle, handle)
-
-    _atomic_write(dst, mode, _copy)
 
 
 def sha256_file(path: Path) -> str:

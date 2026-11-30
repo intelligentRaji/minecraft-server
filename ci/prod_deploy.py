@@ -7,7 +7,9 @@ from pathlib import PurePosixPath
 
 from .github_env import GitHubContext
 from .path_triggers import list_changed_files
-from .sync_prod import map_allowlist_path
+
+EXCLUDED_PATH_PARTS: frozenset[str] = frozenset({"__pycache__", ".venv", ".agents", "tests", ".git"})
+SERVER_IMAGE_ROOT_FILES: frozenset[str] = frozenset({"Dockerfile", ".dockerignore", "docker-entrypoint.sh"})
 
 
 @dataclass(frozen=True)
@@ -33,8 +35,48 @@ class ProdDeployPlan:
         }
 
 
+def _classify_runtime_target(rel_path: PurePosixPath) -> str | None:
+    """Return 'compose', 'mc', 'modsync_api', or None for non-runtime paths."""
+    parts = rel_path.parts
+    if not parts or ".." in parts or rel_path.is_absolute():
+        return None
+    if any(part in EXCLUDED_PATH_PARTS for part in parts):
+        return None
+
+    if rel_path == PurePosixPath("docker-compose.yml"):
+        return "compose"
+
+    if len(parts) == 2 and parts[0] == "server" and parts[1] in SERVER_IMAGE_ROOT_FILES:
+        return "mc"
+    if len(parts) == 3 and parts[:2] in (("server", "sync_mods"), ("server", "sync_mod_configurations")):
+        return "mc" if parts[2].endswith(".py") else None
+    if len(parts) == 4 and parts[:3] == ("server", "mods", "_bridge") and parts[3].endswith(".py"):
+        return "mc"
+    if (
+        len(parts) >= 4
+        and parts[0] == "server"
+        and parts[1] == "mods"
+        and parts[2] not in ("_bridge", "__pycache__")
+        and not parts[2].startswith(".")
+    ):
+        if len(parts) == 4 and parts[3] == "sync.py":
+            return "mc"
+        if parts[3] == "configs" and len(parts) >= 5:
+            return "mc"
+        return None
+
+    if len(parts) >= 2 and parts[0] == "modsync_api":
+        if len(parts) == 2 and parts[1] in ("Dockerfile", ".dockerignore", "pyproject.toml"):
+            return "modsync_api"
+        if len(parts) >= 3 and parts[1] == "app" and rel_path.suffix not in (".pyc", ".pyo"):
+            return "modsync_api"
+        return None
+
+    return None
+
+
 def classify_prod_paths(paths: list[str] | None) -> ProdDeployPlan:
-    """Classify changed repository paths into production sync/restart requirements."""
+    """Classify changed repository paths into production image/deploy requirements."""
     if paths is None:
         return ProdDeployPlan(
             should_deploy=True,
@@ -57,18 +99,16 @@ def classify_prod_paths(paths: list[str] | None) -> ProdDeployPlan:
         if not normalized or normalized in seen:
             continue
 
-        mapped = map_allowlist_path(PurePosixPath(normalized))
-        if mapped is None:
+        target = _classify_runtime_target(PurePosixPath(normalized))
+        if target is None:
             continue
 
         seen.add(normalized)
         matched.append(normalized)
-        mapped_str = mapped.as_posix()
-
-        if mapped_str == "docker-compose.yml":
+        if target == "compose":
             restart_mc = True
             rebuild_modsync_api = True
-        elif mapped_str == "modsync_api" or mapped_str.startswith("modsync_api/"):
+        elif target == "modsync_api":
             rebuild_modsync_api = True
         else:
             restart_mc = True

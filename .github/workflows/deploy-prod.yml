@@ -78,11 +78,6 @@ jobs:
     environment: production
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 1
-
       - name: Pull published images and update production stack
         env:
           VAR_MC_PROD_DIR: ${{ vars.MC_PROD_DIR }}
@@ -98,6 +93,11 @@ jobs:
             echo "ERROR: MC_PROD_DIR is not set. Configure vars.MC_PROD_DIR or set MC_PROD_DIR on the self-hosted runner." >&2
             exit 1
           fi
+          COMPOSE_FILE="$PROD_DIR/docker-compose.yml"
+          if [ ! -f "$COMPOSE_FILE" ]; then
+            echo "ERROR: $COMPOSE_FILE is missing." >&2
+            exit 1
+          fi
           if [ ! -f "$PROD_DIR/.env" ]; then
             echo "ERROR: $PROD_DIR/.env is missing." >&2
             exit 1
@@ -105,9 +105,8 @@ jobs:
 
           echo "Deploy plan: reason=$PLAN_REASON restart_mc=$RESTART_MC rebuild_modsync_api=$REBUILD_MODSYNC_API dry_run=$DRY_RUN"
 
-          COMPOSE_FILE="$PROD_DIR/docker-compose.yml"
           if [ "$DRY_RUN" = "true" ]; then
-            echo "[DRY-RUN] Would update $COMPOSE_FILE and pull/recreate changed services (mc=$RESTART_MC, modsync-api=$REBUILD_MODSYNC_API)."
+            echo "[DRY-RUN] Would pull/recreate changed services in $COMPOSE_FILE (mc=$RESTART_MC, modsync-api=$REBUILD_MODSYNC_API)."
             exit 0
           fi
 
@@ -117,7 +116,6 @@ jobs:
             exit 1
           fi
 
-          install -m 644 docker-compose.yml "$COMPOSE_FILE"
           COMPOSE=(docker compose -f "$COMPOSE_FILE" --env-file "$PROD_DIR/.env")
 
           if [ "$RESTART_MC" = "true" ]; then

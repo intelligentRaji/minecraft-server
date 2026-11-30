@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     subparsers.add_parser("resolve-e2e", help="Decide whether CI must run client-e2e.")
     subparsers.add_parser("prepare-release", help="Resolve release version, tag, and artifact reuse.")
     subparsers.add_parser("plan-prod-deploy", help="Resolve production deploy actions for origin/main.")
-    subparsers.add_parser("sync-prod", help="Sync production runtime from origin/main or promote modpack jars.")
+    subparsers.add_parser("sync-prod", help="Promote dev modpack jars to production or trigger modsync-api reload.")
     subparsers.add_parser("win-defender-exclude", help="Add Windows Defender exclusions on CI runners.")
 
     sync_cmd = subparsers.add_parser("sync-version", help="Sync client __init__.py __version__.")

@@ -1,4 +1,4 @@
-"""CLI argument parsing and entry point for sync_prod."""
+"""CLI argument parsing and entry point for prod modpack promotion and reload."""
 
 from __future__ import annotations
 
@@ -9,40 +9,19 @@ from pathlib import Path
 from .fs import default_prod_dir, default_source_modpack_dir, find_repo_root
 from .modpack import parse_categories, promote_mods
 from .reload import DEFAULT_RELOAD_URL, trigger_prod_reload
-from .runtime import DEFAULT_REF, sync_runtime
 
 
 def parse_args(argv: list[str] | None = None, repo_root: Path | None = None) -> argparse.Namespace:
     """Parse CLI arguments."""
     resolved_root = find_repo_root() if repo_root is None else repo_root
     parser = argparse.ArgumentParser(
-        description="Sync production runtime from git and optionally promote modpack jars."
+        description="Promote modpack jars to production or trigger prod modsync-api reload."
     )
     parser.add_argument(
         "--prod-dir",
         type=Path,
         default=default_prod_dir(resolved_root),
         help="Production deployment directory (default: MC_PROD_DIR or <repo>/deploy/prod).",
-    )
-    parser.add_argument(
-        "--ref",
-        default=DEFAULT_REF,
-        help=f"Git ref to deploy runtime code/configs from (default: {DEFAULT_REF}).",
-    )
-    parser.add_argument(
-        "--source",
-        default=None,
-        help="Runtime source selector: 'local' (working tree) or 'git:<ref>' (overrides --ref).",
-    )
-    parser.add_argument(
-        "--init",
-        action="store_true",
-        help="Initialize an uninitialized production directory (requires .deployed-commit absent).",
-    )
-    parser.add_argument(
-        "--skip-fetch",
-        action="store_true",
-        help="Skip 'git fetch origin main' before resolving --ref.",
     )
     parser.add_argument(
         "--dry-run",
@@ -52,7 +31,7 @@ def parse_args(argv: list[str] | None = None, repo_root: Path | None = None) -> 
     parser.add_argument(
         "--promote-mods",
         action="store_true",
-        help="Mirror modpack/*.jar from <repo>/deploy/dev/modpack/ into <prod-dir>/modpack/.",
+        help="Mirror modpack/*.jar from source modpack directory into <prod-dir>/modpack/.",
     )
     parser.add_argument(
         "--source-modpack-dir",
@@ -87,18 +66,9 @@ def main(
     try:
         if args.categories is not None and not args.promote_mods:
             raise ValueError("--categories can only be used together with --promote-mods.")
+        if not args.promote_mods and not args.reload:
+            raise ValueError("Specify at least one action: --promote-mods or --reload.")
         categories = parse_categories(args.categories)
-
-        if args.init or not args.promote_mods:
-            sync_runtime(
-                resolved_root,
-                prod_dir,
-                ref=args.ref,
-                source=args.source,
-                init=args.init,
-                skip_fetch=args.skip_fetch,
-                dry_run=args.dry_run,
-            )
 
         if args.promote_mods:
             promote_mods(

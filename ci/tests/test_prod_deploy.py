@@ -55,6 +55,8 @@ class ProdDeployPlanTests(unittest.TestCase):
                 "docker-compose.local.yml",
                 "server/mods/create/AGENTS.md",
                 "server/mods/create/test_sync.py",
+                "server/sync_mods/tests/test_cli.py",
+                "server/sync_mod_configurations/tests/test_cli.py",
                 "modsync_api/tests/test_main.py",
                 ".github/workflows/ci.yml",
             ]
@@ -73,14 +75,26 @@ class ProdDeployPlanTests(unittest.TestCase):
 
     def test_server_config_only_restarts_mc_without_rebuilding_api(self) -> None:
         plan = prod_deploy.classify_prod_paths(
-            ["./server/mods/create/configs/common.toml", "server/mods/_bridge/helpers.py"]
+            [
+                "./server/Dockerfile",
+                "server/docker-entrypoint.sh",
+                "server/sync_mods/cli.py",
+                "server/mods/create/configs/common.toml",
+                "server/mods/_bridge/helpers.py",
+            ]
         )
         self.assertTrue(plan.should_deploy)
         self.assertTrue(plan.restart_mc)
         self.assertFalse(plan.rebuild_modsync_api)
         self.assertEqual(
             plan.changed_runtime_paths,
-            ("server/mods/create/configs/common.toml", "server/mods/_bridge/helpers.py"),
+            (
+                "server/Dockerfile",
+                "server/docker-entrypoint.sh",
+                "server/sync_mods/cli.py",
+                "server/mods/create/configs/common.toml",
+                "server/mods/_bridge/helpers.py",
+            ),
         )
 
     def test_prod_compose_restarts_mc_and_rebuilds_api(self) -> None:
