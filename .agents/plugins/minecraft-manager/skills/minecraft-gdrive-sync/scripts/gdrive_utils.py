@@ -7,21 +7,39 @@ Provides reusable operations wrapping the gdrive CLI tool.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 
-def find_modpack_dir() -> Path:
-    """Dynamically find the root modpack/ directory."""
+def find_repo_root() -> Path:
+    """Dynamically find the repository root."""
     p = Path(__file__).resolve().parent
     for parent in [p, *p.parents]:
-        if (parent / "docker-compose.yml").is_file() and (parent / "modpack").is_dir():
-            return parent / "modpack"
-        if (parent / "server" / "modpack").is_dir():
-            return parent / "server" / "modpack"
-    raise RuntimeError("Could not determine modpack directory (missing modpack/)")
+        if (parent / "pyproject.toml").is_file() and (parent / "server" / "mods").is_dir():
+            return parent
+    raise RuntimeError("Could not determine repository root above gdrive_utils.py")
+
+
+def find_modpack_dir(env: str = "prod", *, must_exist: bool = True) -> Path:
+    """Resolve the modpack/ directory for 'prod' (default) or 'dev'."""
+    repo_root = find_repo_root()
+    if env == "prod":
+        prod_env = os.environ.get("MC_PROD_DIR", "").strip()
+        prod_dir = Path(prod_env) if prod_env else repo_root / "deploy" / "prod"
+        modpack_dir = prod_dir / "modpack"
+    elif env == "dev":
+        dev_env = os.environ.get("MC_DEV_DIR", "").strip()
+        dev_dir = Path(dev_env) if dev_env else repo_root / "deploy" / "dev"
+        modpack_dir = dev_dir / "modpack"
+    else:
+        raise ValueError(f"Unknown env '{env}' (expected 'prod' or 'dev').")
+
+    if must_exist and not modpack_dir.is_dir():
+        raise RuntimeError(f"Modpack directory does not exist for --env {env}: {modpack_dir}")
+    return modpack_dir
 
 
 class GDriveClient:

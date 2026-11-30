@@ -162,3 +162,88 @@ def test_rejects_invalid_ws_ping_interval(monkeypatch: pytest.MonkeyPatch, bad_i
     monkeypatch.setenv("MODSYNC_WS_PING_INTERVAL", bad_interval)
     with pytest.raises(ValueError, match="MODSYNC_WS_PING_INTERVAL"):
         create_app()
+
+
+def test_admin_server_manifest_excludes_client_only_and_sets_no_cache(client: TestClient) -> None:
+    resp = client.get("/api/admin/server-manifest", headers=ADMIN_HEADERS)
+    assert resp.status_code == status.HTTP_200_OK
+    assert resp.headers["cache-control"] == "no-cache"
+    data = resp.json()
+    assert data["mod_count"] == 2
+    assert [(m["category"], m["filename"], m["url"], m["sha256"]) for m in data["mods"]] == [
+        (
+            "server-client",
+            "create.jar",
+            "/api/admin/mods/server-client/create.jar",
+            hashlib.sha256(b"create-jar-payload").hexdigest(),
+        ),
+        (
+            "server-only",
+            "luckperms.jar",
+            "/api/admin/mods/server-only/luckperms.jar",
+            hashlib.sha256(b"server-only-payload").hexdigest(),
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("category", "filename", "expected_payload"),
+    [
+        ("server-client", "create.jar", b"create-jar-payload"),
+        ("server-only", "luckperms.jar", b"server-only-payload"),
+    ],
+)
+def test_admin_server_mod_download_streams_bytes_and_etag(
+    client: TestClient,
+    category: str,
+    filename: str,
+    expected_payload: bytes,
+) -> None:
+    dl = client.get(f"/api/admin/mods/{category}/{filename}", headers=ADMIN_HEADERS)
+    assert dl.status_code == status.HTTP_200_OK
+    assert dl.content == expected_payload
+    assert dl.headers["etag"] == f'"{hashlib.sha256(expected_payload).hexdigest()}"'
+
+
+def test_admin_server_mod_download_excludes_client_only(client: TestClient) -> None:
+    resp = client.get("/api/admin/mods/client-only/oculus.jar", headers=ADMIN_HEADERS)
+    assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/admin/server-manifest",
+        "/api/admin/mods/server-only/luckperms.jar",
+    ],
+)
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        CLIENT_HEADERS,
+        {"X-Admin-Token": "wrong-admin"},
+    ],
+)
+def test_admin_server_endpoints_reject_client_or_invalid_auth(
+    client: TestClient,
+    path: str,
+    headers: dict[str, str],
+) -> None:
+    assert client.get(path, headers=headers).status_code == status.HTTP_401_UNAUTHORIZED
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/admin/server-manifest",
+        "/api/admin/mods/server-only/luckperms.jar",
+    ],
+)
+def test_admin_server_endpoints_fail_closed_without_admin_token(
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+) -> None:
+    monkeypatch.delenv("MODSYNC_ADMIN_TOKEN", raising=False)
+    with TestClient(create_app()) as unconfigured_client:
+        assert unconfigured_client.get(path, headers=ADMIN_HEADERS).status_code == status.HTTP_503_SERVICE_UNAVAILABLE

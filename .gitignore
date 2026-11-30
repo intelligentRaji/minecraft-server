@@ -1,5 +1,7 @@
-# Root Minecraft runtime server data and worlds
+# Root and per-environment local deployments and mod asset cache
 /server/data/
+/deploy/
+/assets/
 
 # Mod binaries
 *.jar

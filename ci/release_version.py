@@ -55,7 +55,7 @@ def resolve_release_plan(
         tag_name = f"{RELEASE_TAG_PREFIX}{app_version}"
         is_tag_push = False
         if ctx.event_name == "workflow_dispatch":
-            should_release = ctx.dispatch_publish_release
+            should_release = ctx.bool_input("publish_release")
         elif tag_exists(tag_name):
             print(f"Tag {tag_name} already exists; skipping release.")
             should_release = False

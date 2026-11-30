@@ -28,6 +28,7 @@ from _bridge import (  # noqa: E402
     atomic_write_bytes,
     check_forbidden_entries,
     collect_config_files,
+    resolve_data_dir,
     run_sync_cli,
     scan_text_for_secrets,
     sha256_bytes,
@@ -35,7 +36,7 @@ from _bridge import (  # noqa: E402
 
 REPO_ROOT = MODS_DIR.parent
 CONFIGS_DIR = MOD_DIR / "configs"
-DATA_DIR = REPO_ROOT / "data"
+DATA_DIR = resolve_data_dir(REPO_ROOT)
 TARGET_DIR = DATA_DIR / "config"
 
 STATIC_FILES: tuple[str, ...] = ("ChickenChunks.cfg",)

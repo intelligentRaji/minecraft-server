@@ -1,46 +1,39 @@
-.PHONY: help up down restart reload logs modsync-logs status sync-dry lint test client-build client-e2e invite-link chunky-progress chunky-start chunky-pause chunky-continue chunky-cancel chunky-selection
+.DEFAULT_GOAL := help
+.PHONY: help lint test client-build client-e2e
 
-COMPOSE := docker compose
+MC_PROD_DIR ?= deploy/prod
+MC_LOCAL_DIR ?= deploy/local
+MC_WG_DIR ?= deploy/wireguard
 
-help: ## Show this help message
-	@echo "Usage: make [target]"
+help: ## Show root targets and environment Makefile shortcuts
+	@echo "Usage: make <target>"
 	@echo ""
-	@echo "Targets:"
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
+	@echo "Repository Targets:"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-24s %s\n", $$1, $$2}'
+	@echo ""
+	@echo "Environment Shortcuts (forward to MC_*_DIR / deploy/<env>/Makefile):"
+	@echo "  local-<target>           Forward to $(MC_LOCAL_DIR)/Makefile"
+	@echo "  prod-<target>            Forward to $(MC_PROD_DIR)/Makefile"
+	@echo "  wg-<target>              Forward to $(MC_WG_DIR)/Makefile"
 
-up: ## Start Minecraft server + ModSync API + WireGuard
-	$(COMPOSE) up -d --build
+local-%:
+	@$(MAKE) --no-print-directory REPO_ROOT="$(CURDIR)" -C "$(MC_LOCAL_DIR)" $*
 
-down: ## Stop server stack
-	$(COMPOSE) down
+prod-%:
+	@$(MAKE) --no-print-directory REPO_ROOT="$(CURDIR)" LOCAL_DIR="$(abspath $(MC_LOCAL_DIR))" -C "$(MC_PROD_DIR)" $*
 
-restart: ## Ensure modsync-api is running and restart Minecraft server (syncs server mods & configs)
-	$(COMPOSE) up -d --wait modsync-api
-	$(COMPOSE) restart mc
-
-reload: ## Refresh modsync-api manifest (pushes WS update only if server-client changed)
-	@token="$${MODSYNC_ADMIN_TOKEN:-}"; \
-	if [ -z "$$token" ] && [ -f .env ]; then token="$$(grep -E '^MODSYNC_ADMIN_TOKEN=' .env | head -n1 | cut -d= -f2-)"; fi; \
-	curl -fsS -X POST -H "X-Admin-Token: $$token" http://127.0.0.1:8080/api/reload && echo ""
-
-logs: ## Follow Minecraft server logs in real-time
-	$(COMPOSE) logs -f mc
-
-modsync-logs: ## Follow ModSync API logs in real-time
-	$(COMPOSE) logs -f modsync-api
-
-status: ## Show container status
-	$(COMPOSE) ps
-
-sync-dry: ## Preview server mod synchronization without modifying files
-	python3 server/sync_mods.py --dry-run --skip-api
+wg-%:
+	@$(MAKE) --no-print-directory -C "$(MC_WG_DIR)" $*
 
 lint: ## Run Ruff and Pyright checks across the repository
 	uv run ruff check .
 	uv run pyright
 
-test: ## Run server, CI, modsync-api, and client unit tests
-	python3 -m unittest discover -s server -p "test_sync*.py"
+test: ## Run server, bridge, per-mod, CI, modsync-api, and client unit tests
+	python3 -m unittest discover -s server/sync_mods/tests -p "test_*.py" -v
+	python3 -m unittest discover -s server/sync_mod_configurations/tests -p "test_*.py" -v
+	python3 -m unittest discover -s server/mods/_bridge/tests -p "test_*.py" -v
+	python3 -m unittest server/mods/*/test_sync.py
 	python3 -m unittest discover -s ci/tests -p "test_*.py" -v
 	uv --directory modsync_api run pytest -v
 	uv --directory client run pytest -v
@@ -51,27 +44,3 @@ client-build: ## Build standalone client binary via PyInstaller (host OS)
 client-e2e: ## Run cross-platform client E2E tests against built binary
 	@if [ ! -d modsync_api/.venv ]; then uv --directory modsync_api sync; fi
 	uv --directory client-e2e run pytest -v
-
-invite-link: ## Print modsync:// invite link from .env (MODSYNC_SERVER_URL + MODSYNC_CLIENT_TOKEN)
-	@url="$${MODSYNC_SERVER_URL:-}"; token="$${MODSYNC_CLIENT_TOKEN:-}"; \
-	if [ -z "$$url" ] && [ -f .env ]; then url="$$(grep -E '^MODSYNC_SERVER_URL=' .env | head -n1 | cut -d= -f2-)"; fi; \
-	if [ -z "$$token" ] && [ -f .env ]; then token="$$(grep -E '^MODSYNC_CLIENT_TOKEN=' .env | head -n1 | cut -d= -f2-)"; fi; \
-	PYTHONPATH=client/src python3 -c "from modsync_client.config import build_invite_url; import sys; print(build_invite_url(sys.argv[1] or 'http://localhost:8080', sys.argv[2]))" "$$url" "$$token"
-
-chunky-progress: ## Display Chunky pre-generation progress
-	$(COMPOSE) exec mc rcon-cli chunky progress
-
-chunky-start: ## Start Chunky chunk generation task
-	$(COMPOSE) exec mc rcon-cli chunky start
-
-chunky-pause: ## Pause Chunky generation task and save progress
-	$(COMPOSE) exec mc rcon-cli chunky pause
-
-chunky-continue: ## Continue paused Chunky generation task
-	$(COMPOSE) exec mc rcon-cli chunky continue
-
-chunky-cancel: ## Stop and delete current Chunky generation task
-	$(COMPOSE) exec mc rcon-cli chunky cancel
-
-chunky-selection: ## Display current Chunky shape and radius selection
-	$(COMPOSE) exec mc rcon-cli chunky selection

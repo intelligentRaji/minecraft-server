@@ -3,6 +3,7 @@ line-length = 120
 extend-include = ["*.spec"]
 extend-exclude = [
   "server/data",
+  "deploy",
   "client/build",
   "client/dist",
   ".venv",

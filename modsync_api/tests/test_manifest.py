@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.manifest import ManifestStore, validate_jar_request
+from app.manifest import SERVER_CATEGORIES, ManifestStore, validate_jar_request
 
 
 def test_ignores_server_only_and_hashes_client_mods(modpack_dir: Path) -> None:
@@ -116,3 +116,41 @@ def test_blocks_symlinked_jars_and_symlinked_category_dirs(modpack_dir: Path) ->
 
     manifest, _ = ManifestStore(modpack_dir).refresh()
     assert [(m.category, m.filename) for m in manifest.mods] == [("server-client", "real.jar")]
+
+
+def test_server_manifest_includes_server_only_and_excludes_client_only(modpack_dir: Path) -> None:
+    (modpack_dir / "server-client" / "create.jar").write_bytes(b"create-bytes")
+    (modpack_dir / "server-only" / "chunky.jar").write_bytes(b"chunky-bytes")
+    (modpack_dir / "client-only" / "iris.jar").write_bytes(b"iris-bytes")
+
+    server_manifest = ManifestStore(modpack_dir).server_manifest()
+    assert [(m.category, m.filename, m.url) for m in server_manifest.mods] == [
+        ("server-only", "chunky.jar", "/api/admin/mods/server-only/chunky.jar"),
+        ("server-client", "create.jar", "/api/admin/mods/server-client/create.jar"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("category", "filename"),
+    [
+        ("client-only", "iris.jar"),
+        ("server-client", "../client-only/iris.jar"),
+        ("server-only", "symlink.jar"),
+        ("server-only", "missing.jar"),
+    ],
+)
+def test_validate_jar_request_server_categories_blocks_disallowed_and_symlinks(
+    modpack_dir: Path,
+    category: str,
+    filename: str,
+) -> None:
+    real = modpack_dir / "server-only" / "real.jar"
+    real.write_bytes(b"real")
+    (modpack_dir / "server-only" / "symlink.jar").symlink_to(real)
+    (modpack_dir / "client-only" / "iris.jar").write_bytes(b"iris")
+
+    assert validate_jar_request(modpack_dir, category, filename, allowed_categories=SERVER_CATEGORIES) is None
+    assert (
+        validate_jar_request(modpack_dir, "server-only", "real.jar", allowed_categories=SERVER_CATEGORIES)
+        == real.resolve()
+    )

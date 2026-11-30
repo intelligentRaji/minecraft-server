@@ -1,0 +1,103 @@
+name: Deploy Production
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview production deploy plan without publishing images or restarting containers"
+        type: boolean
+        required: false
+        default: false
+      force_restart_mc:
+        description: "Force publish/pull/recreate of mc-forge-server"
+        type: boolean
+        required: false
+        default: false
+      force_rebuild_modsync_api:
+        description: "Force publish/pull/recreate of mc-modsync-api"
+        type: boolean
+        required: false
+        default: false
+      force_sync_modpack:
+        description: "Force reconciling prod modpack/ from modpack.lock.json"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  plan:
+    name: Plan Production Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_deploy: ${{ steps.resolve.outputs.should_deploy }}
+      restart_mc: ${{ steps.resolve.outputs.restart_mc }}
+      rebuild_modsync_api: ${{ steps.resolve.outputs.rebuild_modsync_api }}
+      sync_modpack: ${{ steps.resolve.outputs.sync_modpack }}
+      reload_modsync_api: ${{ steps.resolve.outputs.reload_modsync_api }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+      changed_count: ${{ steps.resolve.outputs.changed_count }}
+      reason: ${{ steps.resolve.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve production deploy plan
+        id: resolve
+        run: python3 -m ci plan-prod-deploy
+
+  publish:
+    name: Publish Production Images
+    needs: [plan]
+    if: >-
+      needs.plan.outputs.should_deploy == 'true' &&
+      needs.plan.outputs.dry_run != 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (needs.plan.outputs.restart_mc == 'true' || needs.plan.outputs.rebuild_modsync_api == 'true')
+    uses: ./.github/workflows/publish-images.yml
+    with:
+      tag: prod
+      push_latest: true
+      build_mc: ${{ needs.plan.outputs.restart_mc == 'true' }}
+      build_modsync_api: ${{ needs.plan.outputs.rebuild_modsync_api == 'true' }}
+    secrets: inherit
+
+  deploy:
+    name: Deploy to Production Host
+    needs: [plan, publish]
+    if: >-
+      always() &&
+      needs.plan.outputs.should_deploy == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: [self-hosted, prod-host]
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Sync modpack, pull published images, and update production stack
+        env:
+          VAR_MC_PROD_DIR: ${{ vars.MC_PROD_DIR }}
+          VAR_MC_ASSETS_DIR: ${{ vars.MC_ASSETS_DIR }}
+          RESTART_MC: ${{ needs.plan.outputs.restart_mc }}
+          REBUILD_MODSYNC_API: ${{ needs.plan.outputs.rebuild_modsync_api }}
+          SYNC_MODPACK: ${{ needs.plan.outputs.sync_modpack }}
+          RELOAD_MODSYNC_API: ${{ needs.plan.outputs.reload_modsync_api }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+          PLAN_REASON: ${{ needs.plan.outputs.reason }}
+        run: python3 -m ci run-prod-deploy
