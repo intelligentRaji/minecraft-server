@@ -23,17 +23,10 @@ def _find_repo_root() -> Path:
     return Path.cwd()
 
 
-def _default_assets_dir(repo_root: Path) -> Path:
-    raw = os.environ.get("MC_ASSETS_DIR", "").strip()
-    if raw:
-        return Path(raw)
-    return repo_root / "assets"
-
-
-def _default_modpack_dir(repo_root: Path, env_var: str, fallback_rel: Path) -> Path:
+def _default_modpack_dir(repo_root: Path, env_var: str, fallback_rel: Path, *, subdir: str) -> Path:
     raw = os.environ.get(env_var, "").strip()
     if raw:
-        return Path(raw) / "modpack"
+        return Path(raw) / subdir
     return repo_root / fallback_rel
 
 
@@ -108,9 +101,13 @@ def parse_args(argv: list[str] | None = None, repo_root: Path | None = None) -> 
     sync_cmd.add_argument(
         "--modpack-dir",
         type=Path,
-        default=_default_modpack_dir(root, "MC_PROD_DIR", Path("deploy/prod/modpack")),
+        default=_default_modpack_dir(root, "MC_PROD_DIR", Path("deploy/prod/modpack"), subdir="modpack"),
     )
-    sync_cmd.add_argument("--assets-dir", type=Path, default=_default_assets_dir(root))
+    sync_cmd.add_argument(
+        "--assets-dir",
+        type=Path,
+        default=_default_modpack_dir(root, "MC_ASSETS_DIR", Path("assets/mods"), subdir="mods"),
+    )
     sync_cmd.add_argument("--categories", default=None)
     sync_cmd.add_argument("--dry-run", action="store_true")
     sync_cmd.add_argument("--reload", action="store_true")
@@ -119,9 +116,13 @@ def parse_args(argv: list[str] | None = None, repo_root: Path | None = None) -> 
 
     gen_cmd = subparsers.add_parser(
         "generate",
-        help="Generate modpack.lock.json from local assets/ (or stage from --from-dir).",
+        help="Generate modpack.lock.json from local assets/mods/ (or stage from --from-dir).",
     )
-    gen_cmd.add_argument("--assets-dir", type=Path, default=_default_assets_dir(root))
+    gen_cmd.add_argument(
+        "--assets-dir",
+        type=Path,
+        default=_default_modpack_dir(root, "MC_ASSETS_DIR", Path("assets/mods"), subdir="mods"),
+    )
     gen_cmd.add_argument(
         "--from-dir",
         type=Path,

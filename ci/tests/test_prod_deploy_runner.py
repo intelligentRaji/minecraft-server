@@ -55,6 +55,16 @@ class ProdDeployRunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "MC_PROD_DIR is not set"):
             load_prod_deploy_config({}, repo_root=self.root)
 
+    def test_load_config_resolves_assets_mods_subdir(self) -> None:
+        cfg = load_prod_deploy_config(
+            {
+                "VAR_MC_PROD_DIR": str(self.prod_dir),
+                "VAR_MC_ASSETS_DIR": str(self.root / "assets"),
+            },
+            repo_root=self.root,
+        )
+        self.assertEqual(cfg.assets_dir, self.root / "assets" / "mods")
+
     def test_dry_run_skips_docker_and_sync_writes(self) -> None:
         lock_file = self._write_lock(category="client-only", filename="iris.jar", payload=b"iris")
         commands: list[list[str]] = []

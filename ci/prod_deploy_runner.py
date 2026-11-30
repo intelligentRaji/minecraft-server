@@ -53,7 +53,7 @@ def load_prod_deploy_config(
         )
 
     assets_raw = source_env.get("VAR_MC_ASSETS_DIR", "").strip() or source_env.get("MC_ASSETS_DIR", "").strip()
-    assets_dir = Path(assets_raw) if assets_raw else (root / "assets")
+    assets_dir = (Path(assets_raw) / "mods") if assets_raw else (root / "assets" / "mods")
 
     return ProdDeployConfig(
         prod_dir=Path(prod_raw),
