@@ -5,7 +5,7 @@ MC_DEV_DIR ?= deploy/dev
 MC_PROD_DIR ?= deploy/prod
 MC_LOCAL_DIR ?= deploy/local
 MC_WG_DIR ?= deploy/wireguard
-LOCAL_ENV_FILE ?= $(if $(wildcard $(MC_DEV_DIR)/.env),$(MC_DEV_DIR)/.env,$(if $(wildcard .env),.env,.env.example))
+LOCAL_ENV_FILE ?= $(if $(wildcard $(MC_LOCAL_DIR)/.env),$(MC_LOCAL_DIR)/.env,$(if $(wildcard $(MC_DEV_DIR)/.env),$(MC_DEV_DIR)/.env,$(if $(wildcard .env),.env,.env.example)))
 LOCAL_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file $(LOCAL_ENV_FILE)
 
 help: ## Show root targets and environment Makefile shortcuts

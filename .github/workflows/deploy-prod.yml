@@ -21,6 +21,11 @@ on:
         type: boolean
         required: false
         default: false
+      force_sync_modpack:
+        description: "Force reconciling prod modpack/ from modpack.lock.json"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: deploy-prod
@@ -39,6 +44,8 @@ jobs:
       should_deploy: ${{ steps.resolve.outputs.should_deploy }}
       restart_mc: ${{ steps.resolve.outputs.restart_mc }}
       rebuild_modsync_api: ${{ steps.resolve.outputs.rebuild_modsync_api }}
+      sync_modpack: ${{ steps.resolve.outputs.sync_modpack }}
+      reload_modsync_api: ${{ steps.resolve.outputs.reload_modsync_api }}
       dry_run: ${{ steps.resolve.outputs.dry_run }}
       changed_count: ${{ steps.resolve.outputs.changed_count }}
       reason: ${{ steps.resolve.outputs.reason }}
@@ -78,11 +85,18 @@ jobs:
     environment: production
     timeout-minutes: 15
     steps:
-      - name: Pull published images and update production stack
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Sync modpack, pull published images, and update production stack
         env:
           VAR_MC_PROD_DIR: ${{ vars.MC_PROD_DIR }}
           RESTART_MC: ${{ needs.plan.outputs.restart_mc }}
           REBUILD_MODSYNC_API: ${{ needs.plan.outputs.rebuild_modsync_api }}
+          SYNC_MODPACK: ${{ needs.plan.outputs.sync_modpack }}
+          RELOAD_MODSYNC_API: ${{ needs.plan.outputs.reload_modsync_api }}
           DRY_RUN: ${{ needs.plan.outputs.dry_run }}
           PLAN_REASON: ${{ needs.plan.outputs.reason }}
         run: |
@@ -103,10 +117,13 @@ jobs:
             exit 1
           fi
 
-          echo "Deploy plan: reason=$PLAN_REASON restart_mc=$RESTART_MC rebuild_modsync_api=$REBUILD_MODSYNC_API dry_run=$DRY_RUN"
+          echo "Deploy plan: reason=$PLAN_REASON restart_mc=$RESTART_MC rebuild_modsync_api=$REBUILD_MODSYNC_API sync_modpack=$SYNC_MODPACK reload_api=$RELOAD_MODSYNC_API dry_run=$DRY_RUN"
 
           if [ "$DRY_RUN" = "true" ]; then
-            echo "[DRY-RUN] Would pull/recreate changed services in $COMPOSE_FILE (mc=$RESTART_MC, modsync-api=$REBUILD_MODSYNC_API)."
+            if [ "$SYNC_MODPACK" = "true" ] && [ -f modpack.lock.json ]; then
+              python3 -m ci modpack sync --lock modpack.lock.json --modpack-dir "$PROD_DIR/modpack" --dry-run
+            fi
+            echo "[DRY-RUN] Would update $COMPOSE_FILE services (mc=$RESTART_MC, modsync-api=$REBUILD_MODSYNC_API, reload=$RELOAD_MODSYNC_API)."
             exit 0
           fi
 
@@ -126,6 +143,10 @@ jobs:
             "${COMPOSE[@]}" stop mc || true
           fi
 
+          if [ "$SYNC_MODPACK" = "true" ]; then
+            python3 -m ci modpack sync --lock modpack.lock.json --modpack-dir "$PROD_DIR/modpack"
+          fi
+
           if [ "$RESTART_MC" = "true" ] && [ "$REBUILD_MODSYNC_API" = "true" ]; then
             "${COMPOSE[@]}" pull
             "${COMPOSE[@]}" up -d --force-recreate
@@ -135,4 +156,8 @@ jobs:
           elif [ "$REBUILD_MODSYNC_API" = "true" ]; then
             "${COMPOSE[@]}" pull modsync-api
             "${COMPOSE[@]}" up -d --no-deps --force-recreate modsync-api
+          fi
+
+          if [ "$RELOAD_MODSYNC_API" = "true" ] && [ "$RESTART_MC" != "true" ]; then
+            python3 -m ci sync-prod --prod-dir "$PROD_DIR" --reload
           fi

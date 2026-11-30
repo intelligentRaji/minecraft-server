@@ -1,16 +1,16 @@
 # Local source-build override:
-# docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file deploy/dev/.env up -d --build
+# docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file deploy/local/.env up -d --build
 
 services:
   mc:
     build:
       context: ./server
     volumes:
-      - ${MC_DATA_PATH:-./deploy/dev/data}:/data
-      - ${MOD_CONFIGS_PATH:-./server/mods}:/opt/mc-sync/mod_configs:ro
+      - ${MC_DATA_PATH}:/data
+      - ${MOD_CONFIGS_PATH}:/opt/mc-sync/mod_configs:ro
 
   modsync-api:
     build:
       context: ./modsync_api
     volumes:
-      - ${MODPACK_PATH:-./deploy/dev/modpack}:/modpack:ro
+      - ${MODPACK_PATH}:/modpack:ro

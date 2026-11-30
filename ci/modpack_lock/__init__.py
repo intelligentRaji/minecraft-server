@@ -1,0 +1,38 @@
+"""Declarative modpack.lock.json management and reconciliation."""
+
+from __future__ import annotations
+
+from .cli import DEFAULT_RELOAD_URL, main, parse_args
+from .reconcile import generate_lockfile, sync_modpack_from_lock
+from .schema import (
+    ALL_CATEGORIES,
+    DEFAULT_LOCK_FILENAME,
+    LOCK_SCHEMA_VERSION,
+    SERVER_CATEGORIES,
+    LockedMod,
+    ModpackLock,
+    diff_lock_categories,
+    dump_lockfile,
+    load_lockfile,
+    parse_lock_bytes,
+    validate_lock_data,
+)
+
+__all__ = [
+    "ALL_CATEGORIES",
+    "DEFAULT_LOCK_FILENAME",
+    "DEFAULT_RELOAD_URL",
+    "LOCK_SCHEMA_VERSION",
+    "SERVER_CATEGORIES",
+    "LockedMod",
+    "ModpackLock",
+    "diff_lock_categories",
+    "dump_lockfile",
+    "generate_lockfile",
+    "load_lockfile",
+    "main",
+    "parse_args",
+    "parse_lock_bytes",
+    "sync_modpack_from_lock",
+    "validate_lock_data",
+]
