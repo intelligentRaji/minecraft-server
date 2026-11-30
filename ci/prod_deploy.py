@@ -43,15 +43,13 @@ class ProdDeployPlan:
 
 
 def _classify_runtime_target(rel_path: PurePosixPath) -> str | None:
-    """Return 'compose', 'lockfile', 'mc', 'modsync_api', or None for non-runtime paths."""
+    """Return 'lockfile', 'mc', 'modsync_api', or None for non-runtime paths."""
     parts = rel_path.parts
     if not parts or ".." in parts or rel_path.is_absolute():
         return None
     if any(part in EXCLUDED_PATH_PARTS for part in parts):
         return None
 
-    if rel_path == PurePosixPath("docker-compose.yml"):
-        return "compose"
     if rel_path == PurePosixPath(DEFAULT_LOCK_FILENAME):
         return "lockfile"
 
@@ -152,10 +150,7 @@ def classify_prod_paths(
 
         seen.add(normalized)
         matched.append(normalized)
-        if target == "compose":
-            restart_mc = True
-            rebuild_modsync_api = True
-        elif target == "modsync_api":
+        if target == "modsync_api":
             rebuild_modsync_api = True
         elif target == "lockfile":
             sync_modpack = True

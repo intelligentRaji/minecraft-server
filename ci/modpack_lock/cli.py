@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from .reconcile import generate_lockfile, sync_modpack_from_lock
+from .reconcile import generate_lockfile, stage_assets_from_dir, sync_modpack_from_lock
 from .schema import ALL_CATEGORIES, DEFAULT_LOCK_FILENAME, dump_lockfile, load_lockfile
 
 DEFAULT_RELOAD_URL = "http://127.0.0.1:8080/api/reload"
@@ -21,6 +21,13 @@ def _find_repo_root() -> Path:
         if (candidate / "pyproject.toml").is_file() and (candidate / "server" / "mods").is_dir():
             return candidate
     return Path.cwd()
+
+
+def _default_assets_dir(repo_root: Path) -> Path:
+    raw = os.environ.get("MC_ASSETS_DIR", "").strip()
+    if raw:
+        return Path(raw)
+    return repo_root / "assets"
 
 
 def _default_modpack_dir(repo_root: Path, env_var: str, fallback_rel: Path) -> Path:
@@ -87,46 +94,55 @@ def parse_args(argv: list[str] | None = None, repo_root: Path | None = None) -> 
 
     check_cmd = subparsers.add_parser("check", help="Validate modpack.lock.json schema and invariants.")
     check_cmd.add_argument("--lock", type=Path, default=root / DEFAULT_LOCK_FILENAME)
+    check_cmd.add_argument(
+        "--if-present",
+        action="store_true",
+        help="Exit 0 when --lock does not exist instead of failing.",
+    )
 
-    sync_cmd = subparsers.add_parser("sync", help="Reconcile a modpack directory from modpack.lock.json.")
+    sync_cmd = subparsers.add_parser(
+        "sync",
+        help="Reconcile a modpack directory from assets/ matching modpack.lock.json.",
+    )
     sync_cmd.add_argument("--lock", type=Path, default=root / DEFAULT_LOCK_FILENAME)
     sync_cmd.add_argument(
         "--modpack-dir",
         type=Path,
         default=_default_modpack_dir(root, "MC_PROD_DIR", Path("deploy/prod/modpack")),
     )
+    sync_cmd.add_argument("--assets-dir", type=Path, default=_default_assets_dir(root))
     sync_cmd.add_argument("--categories", default=None)
     sync_cmd.add_argument("--dry-run", action="store_true")
     sync_cmd.add_argument("--reload", action="store_true")
     sync_cmd.add_argument("--reload-url", default=DEFAULT_RELOAD_URL)
     sync_cmd.add_argument("--env-file", type=Path, default=None)
 
-    gen_cmd = subparsers.add_parser("generate", help="Generate modpack.lock.json from a local modpack directory.")
+    gen_cmd = subparsers.add_parser(
+        "generate",
+        help="Generate modpack.lock.json from local assets/ (or stage from --from-dir).",
+    )
+    gen_cmd.add_argument("--assets-dir", type=Path, default=_default_assets_dir(root))
     gen_cmd.add_argument(
-        "--modpack-dir",
+        "--from-dir",
         type=Path,
-        default=_default_modpack_dir(root, "MC_DEV_DIR", Path("deploy/dev/modpack")),
+        default=None,
+        help="Optional source modpack directory (e.g. deploy/local/modpack) to mirror into --assets-dir first.",
     )
     gen_cmd.add_argument("--lock", type=Path, default=root / DEFAULT_LOCK_FILENAME)
-    gen_cmd.add_argument("--no-modrinth", action="store_true")
-    gen_cmd.add_argument("--gdrive", action="store_true", help="Look up non-Modrinth jars in Google Drive.")
-    gen_cmd.add_argument("--allow-unresolved", action="store_true")
     gen_cmd.add_argument("--dry-run", action="store_true")
 
     return parser.parse_args(argv)
 
 
-def main(
-    argv: list[str] | None = None,
-    *,
-    repo_root: Path | None = None,
-    gdrive_binary: str = "gdrive",
-) -> int:
+def main(argv: list[str] | None = None, *, repo_root: Path | None = None) -> int:
     root = _find_repo_root() if repo_root is None else repo_root
     args = parse_args(argv, repo_root=root)
 
     try:
         if args.subcommand == "check":
+            if args.if_present and not args.lock.is_file():
+                print(f"[SKIP] {args.lock} not found; skipping modpack.lock check.")
+                return 0
             lock = load_lockfile(args.lock)
             print(f"[OK] {args.lock}: schema_version={lock.schema_version}, {len(lock.mods)} mod(s) verified.")
             return 0
@@ -135,14 +151,15 @@ def main(
             lock = load_lockfile(args.lock)
             categories = _parse_categories(args.categories)
             modpack_dir = args.modpack_dir.resolve()
+            assets_dir = args.assets_dir.resolve()
             mode = "DRY-RUN" if args.dry_run else "SYNC"
-            print(f"=== [{mode}] Reconciling {modpack_dir} from {args.lock} ===")
+            print(f"=== [{mode}] Reconciling {modpack_dir} from {assets_dir} ({args.lock}) ===")
             changed_cats, updated, removed, unchanged = sync_modpack_from_lock(
                 lock,
                 modpack_dir,
+                assets_dir,
                 categories=categories,
                 dry_run=args.dry_run,
-                gdrive_binary=gdrive_binary,
             )
             print(
                 f"=== [{mode}] Modpack ({', '.join(categories)}): "
@@ -158,33 +175,31 @@ def main(
             return 0
 
         if args.subcommand == "generate":
-            existing = load_lockfile(args.lock) if args.lock.is_file() else None
-            lock, unresolved = generate_lockfile(
-                args.modpack_dir.resolve(),
-                existing_lock=existing,
-                use_modrinth=not args.no_modrinth,
-                use_gdrive=args.gdrive,
-                gdrive_binary=gdrive_binary,
-            )
-            if unresolved:
-                print(
-                    f"WARNING: {len(unresolved)} jar(s) had no resolved source: {', '.join(unresolved)}",
-                    file=sys.stderr,
+            assets_dir = args.assets_dir.resolve()
+            if args.from_dir is not None:
+                from_dir = args.from_dir.resolve()
+                mode = "DRY-RUN" if args.dry_run else "STAGE"
+                print(f"=== [{mode}] Staging jars {from_dir} -> {assets_dir} ===")
+                staged, removed, unchanged = stage_assets_from_dir(
+                    from_dir,
+                    assets_dir,
+                    dry_run=args.dry_run,
                 )
-                if not args.allow_unresolved:
-                    raise RuntimeError(
-                        "Cannot write lockfile with unresolved mod sources; rerun with --gdrive or "
-                        "--allow-unresolved after configuring file IDs."
-                    )
+                print(f"=== [{mode}] Assets: {staged} staged, {removed} removed, {unchanged} unchanged ===")
+                scan_dir = from_dir if args.dry_run else assets_dir
+            else:
+                scan_dir = assets_dir
+
+            lock = generate_lockfile(scan_dir)
             rendered = dump_lockfile(lock)
             if args.dry_run:
-                print(f"[DRY-RUN] Would write {args.lock} ({len(lock.mods)} locked mod(s)).")
+                print(f"[DRY-RUN] Would write {args.lock} with {len(lock.mods)} mod(s).")
             else:
                 args.lock.parent.mkdir(parents=True, exist_ok=True)
                 args.lock.write_text(rendered, encoding="utf-8")
-                print(f"[OK] Wrote {args.lock} ({len(lock.mods)} locked mod(s)).")
+                print(f"[OK] Wrote {args.lock} ({len(lock.mods)} mod(s)).")
             return 0
-    except (RuntimeError, ValueError, FileNotFoundError, OSError) as exc:
+    except (FileNotFoundError, RuntimeError, ValueError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 

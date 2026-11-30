@@ -93,71 +93,11 @@ jobs:
       - name: Sync modpack, pull published images, and update production stack
         env:
           VAR_MC_PROD_DIR: ${{ vars.MC_PROD_DIR }}
+          VAR_MC_ASSETS_DIR: ${{ vars.MC_ASSETS_DIR }}
           RESTART_MC: ${{ needs.plan.outputs.restart_mc }}
           REBUILD_MODSYNC_API: ${{ needs.plan.outputs.rebuild_modsync_api }}
           SYNC_MODPACK: ${{ needs.plan.outputs.sync_modpack }}
           RELOAD_MODSYNC_API: ${{ needs.plan.outputs.reload_modsync_api }}
           DRY_RUN: ${{ needs.plan.outputs.dry_run }}
           PLAN_REASON: ${{ needs.plan.outputs.reason }}
-        run: |
-          set -euo pipefail
-
-          PROD_DIR="${VAR_MC_PROD_DIR:-${MC_PROD_DIR:-}}"
-          if [ -z "$PROD_DIR" ]; then
-            echo "ERROR: MC_PROD_DIR is not set. Configure vars.MC_PROD_DIR or set MC_PROD_DIR on the self-hosted runner." >&2
-            exit 1
-          fi
-          COMPOSE_FILE="$PROD_DIR/docker-compose.yml"
-          if [ ! -f "$COMPOSE_FILE" ]; then
-            echo "ERROR: $COMPOSE_FILE is missing." >&2
-            exit 1
-          fi
-          if [ ! -f "$PROD_DIR/.env" ]; then
-            echo "ERROR: $PROD_DIR/.env is missing." >&2
-            exit 1
-          fi
-
-          echo "Deploy plan: reason=$PLAN_REASON restart_mc=$RESTART_MC rebuild_modsync_api=$REBUILD_MODSYNC_API sync_modpack=$SYNC_MODPACK reload_api=$RELOAD_MODSYNC_API dry_run=$DRY_RUN"
-
-          if [ "$DRY_RUN" = "true" ]; then
-            if [ "$SYNC_MODPACK" = "true" ] && [ -f modpack.lock.json ]; then
-              python3 -m ci modpack sync --lock modpack.lock.json --modpack-dir "$PROD_DIR/modpack" --dry-run
-            fi
-            echo "[DRY-RUN] Would update $COMPOSE_FILE services (mc=$RESTART_MC, modsync-api=$REBUILD_MODSYNC_API, reload=$RELOAD_MODSYNC_API)."
-            exit 0
-          fi
-
-          wg_status="$(docker inspect -f '{{.State.Health.Status}}' mc-wireguard-tunnel 2>/dev/null || true)"
-          if [ "$wg_status" != "healthy" ]; then
-            echo "ERROR: mc-wireguard-tunnel is not healthy (status: ${wg_status:-missing})." >&2
-            exit 1
-          fi
-
-          COMPOSE=(docker compose -f "$COMPOSE_FILE" --env-file "$PROD_DIR/.env")
-
-          if [ "$RESTART_MC" = "true" ]; then
-            mc_running="$(docker inspect -f '{{.State.Running}}' mc-forge-server 2>/dev/null || true)"
-            if [ "$mc_running" = "true" ]; then
-              "${COMPOSE[@]}" exec -T mc rcon-cli save-all || true
-            fi
-            "${COMPOSE[@]}" stop mc || true
-          fi
-
-          if [ "$SYNC_MODPACK" = "true" ]; then
-            python3 -m ci modpack sync --lock modpack.lock.json --modpack-dir "$PROD_DIR/modpack"
-          fi
-
-          if [ "$RESTART_MC" = "true" ] && [ "$REBUILD_MODSYNC_API" = "true" ]; then
-            "${COMPOSE[@]}" pull
-            "${COMPOSE[@]}" up -d --force-recreate
-          elif [ "$RESTART_MC" = "true" ]; then
-            "${COMPOSE[@]}" pull mc
-            "${COMPOSE[@]}" up -d --force-recreate mc
-          elif [ "$REBUILD_MODSYNC_API" = "true" ]; then
-            "${COMPOSE[@]}" pull modsync-api
-            "${COMPOSE[@]}" up -d --no-deps --force-recreate modsync-api
-          fi
-
-          if [ "$RELOAD_MODSYNC_API" = "true" ] && [ "$RESTART_MC" != "true" ]; then
-            python3 -m ci sync-prod --prod-dir "$PROD_DIR" --reload
-          fi
+        run: python3 -m ci run-prod-deploy

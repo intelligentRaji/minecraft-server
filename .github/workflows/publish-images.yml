@@ -48,23 +48,29 @@ permissions:
   packages: write
 
 jobs:
+  prepare:
+    name: Select images to build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+    steps:
+      - id: select
+        env:
+          BUILD_MC: ${{ inputs.build_mc }}
+          BUILD_MODSYNC_API: ${{ inputs.build_modsync_api }}
+        run: python3 -m ci select-publish-images
+
   docker:
     name: Build ${{ matrix.image }}
+    needs: [prepare]
+    if: needs.prepare.outputs.include != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - image: mc-server
-            context: server
-            dockerfile: server/Dockerfile
-          - image: modsync-api
-            context: modsync_api
-            dockerfile: modsync_api/Dockerfile
-    if: >-
-      (matrix.image == 'mc-server' && (github.event_name != 'workflow_call' || inputs.build_mc)) ||
-      (matrix.image == 'modsync-api' && (github.event_name != 'workflow_call' || inputs.build_modsync_api))
+        include: ${{ fromJSON(needs.prepare.outputs.include) }}
     steps:
       - uses: actions/checkout@v4
 

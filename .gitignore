@@ -1,6 +1,7 @@
-# Root and per-environment local deployments (worlds, modpacks, keys, compose runtime)
+# Root and per-environment local deployments and mod asset cache
 /server/data/
 /deploy/
+/assets/
 
 # Mod binaries
 *.jar

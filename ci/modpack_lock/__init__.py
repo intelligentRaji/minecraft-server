@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .cli import DEFAULT_RELOAD_URL, main, parse_args
-from .reconcile import generate_lockfile, sync_modpack_from_lock
+from .reconcile import generate_lockfile, stage_assets_from_dir, sync_modpack_from_lock
 from .schema import (
     ALL_CATEGORIES,
     DEFAULT_LOCK_FILENAME,
@@ -33,6 +33,7 @@ __all__ = [
     "main",
     "parse_args",
     "parse_lock_bytes",
+    "stage_assets_from_dir",
     "sync_modpack_from_lock",
     "validate_lock_data",
 ]

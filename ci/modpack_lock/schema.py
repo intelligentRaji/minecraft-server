@@ -6,7 +6,6 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlparse
 
 LOCK_SCHEMA_VERSION = 1
 DEFAULT_LOCK_FILENAME = "modpack.lock.json"
@@ -14,8 +13,6 @@ ALL_CATEGORIES: tuple[str, ...] = ("server-client", "server-only", "client-only"
 SERVER_CATEGORIES: frozenset[str] = frozenset({"server-client", "server-only"})
 SAFE_JAR_NAME_RE = re.compile(r"^[A-Za-z0-9._+-]+\.jar$")
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
-GDRIVE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,128}$")
-VALID_SOURCES: frozenset[str] = frozenset({"modrinth", "gdrive"})
 
 
 @dataclass(frozen=True)
@@ -26,29 +23,14 @@ class LockedMod:
     filename: str
     sha256: str
     size: int
-    source: str
-    url: str = ""
-    file_id: str = ""
-    project_id: str = ""
-    version_id: str = ""
 
     def to_dict(self) -> dict[str, object]:
-        payload: dict[str, object] = {
+        return {
             "category": self.category,
             "filename": self.filename,
             "sha256": self.sha256,
             "size": self.size,
-            "source": self.source,
         }
-        if self.url:
-            payload["url"] = self.url
-        if self.file_id:
-            payload["file_id"] = self.file_id
-        if self.project_id:
-            payload["project_id"] = self.project_id
-        if self.version_id:
-            payload["version_id"] = self.version_id
-        return payload
 
 
 @dataclass(frozen=True)
@@ -67,16 +49,6 @@ class ModpackLock:
             "schema_version": self.schema_version,
             "mods": [mod.to_dict() for mod in self.mods],
         }
-
-
-def _validate_https_url(raw_url: object, context: str) -> str:
-    if not isinstance(raw_url, str) or not raw_url.strip():
-        raise ValueError(f"{context}: 'url' must be a non-empty https:// URL")
-    url = raw_url.strip()
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise ValueError(f"{context}: 'url' must use https:// scheme with valid host, got {url!r}")
-    return url
 
 
 def _validate_mod_entry(raw_entry: object, index: int) -> LockedMod:
@@ -98,38 +70,14 @@ def _validate_mod_entry(raw_entry: object, index: int) -> LockedMod:
     sha256 = sha256_raw.lower()
 
     size = raw_entry.get("size")
-    if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+    if isinstance(size, bool) or not isinstance(size, int) or size < 0:
         raise ValueError(f"{context} ({filename}): 'size' must be a non-negative integer")
-
-    source = raw_entry.get("source")
-    if not isinstance(source, str) or source not in VALID_SOURCES:
-        raise ValueError(f"{context} ({filename}): invalid source {source!r}; expected one of {sorted(VALID_SOURCES)}")
-
-    url = ""
-    file_id = ""
-    if source == "modrinth":
-        url = _validate_https_url(raw_entry.get("url"), f"{context} ({filename})")
-    elif source == "gdrive":
-        raw_id = raw_entry.get("file_id")
-        if not isinstance(raw_id, str) or not GDRIVE_ID_RE.fullmatch(raw_id.strip()):
-            raise ValueError(f"{context} ({filename}): invalid Google Drive 'file_id' {raw_id!r}")
-        file_id = raw_id.strip()
-
-    project_id_raw = raw_entry.get("project_id", "")
-    version_id_raw = raw_entry.get("version_id", "")
-    project_id = project_id_raw.strip() if isinstance(project_id_raw, str) else ""
-    version_id = version_id_raw.strip() if isinstance(version_id_raw, str) else ""
 
     return LockedMod(
         category=category,
         filename=filename,
         sha256=sha256,
         size=size,
-        source=source,
-        url=url,
-        file_id=file_id,
-        project_id=project_id,
-        version_id=version_id,
     )
 
 
