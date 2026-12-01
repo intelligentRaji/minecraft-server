@@ -12,51 +12,97 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from ci.github_env import GitHubContext  # noqa: E402
-from ci.publish_images import resolve_publish_matrix_outputs, select_publish_images  # noqa: E402
+from ci.publish_images import images_for_changed_paths, resolve_publish_matrix_outputs  # noqa: E402
+
+ALL_IMAGES = ["mc-server", "modsync-api"]
 
 
-def _ctx(event_name: str) -> GitHubContext:
+def _ctx(event_name: str, *, base_ref: str = "", before: str = "") -> GitHubContext:
     return GitHubContext(
         event_name=event_name,
         repository="org/repo",
         sha="abc",
         ref="refs/heads/main",
         ref_name="main",
-        base_ref="",
+        base_ref=base_ref,
         output_path=None,
-        event_payload={},
+        event_payload={"before": before} if before else {},
     )
 
 
-class PublishImagesTests(unittest.TestCase):
-    def test_push_and_pr_select_both_images_regardless_of_flags(self) -> None:
-        for event in ("push", "pull_request"):
-            selected = select_publish_images(
-                event_name=event,
-                build_mc=False,
-                build_modsync_api=False,
-            )
-            self.assertEqual([item["image"] for item in selected], ["mc-server", "modsync-api"])
+def _names(paths: list[str] | None) -> list[str]:
+    return [item["image"] for item in images_for_changed_paths(paths)]
 
-    def test_workflow_call_filters_by_inputs(self) -> None:
-        mc_only = select_publish_images(event_name="workflow_call", build_mc=True, build_modsync_api=False)
-        self.assertEqual([item["image"] for item in mc_only], ["mc-server"])
 
-        api_only = select_publish_images(event_name="workflow_call", build_mc=False, build_modsync_api=True)
-        self.assertEqual([item["image"] for item in api_only], ["modsync-api"])
+class ImagesForChangedPathsTests(unittest.TestCase):
+    def test_server_change_selects_only_mc_server(self) -> None:
+        self.assertEqual(_names(["server/sync_mods/reconcile.py", "README.md"]), ["mc-server"])
 
-        neither = select_publish_images(event_name="workflow_call", build_mc=False, build_modsync_api=False)
-        self.assertEqual(neither, [])
+    def test_modsync_api_change_selects_only_modsync_api(self) -> None:
+        self.assertEqual(_names(["modsync_api/app/admin.py"]), ["modsync-api"])
 
-    def test_resolve_publish_matrix_outputs_parses_env_booleans(self) -> None:
-        outputs = resolve_publish_matrix_outputs(
-            _ctx("workflow_call"),
-            env={"BUILD_MC": "false", "BUILD_MODSYNC_API": "true"},
-        )
-        decoded = json.loads(outputs["include"])
+    def test_changes_in_both_contexts_select_both(self) -> None:
+        self.assertEqual(_names(["./server/Dockerfile", "modsync_api/pyproject.toml"]), ALL_IMAGES)
+
+    def test_unrelated_changes_select_nothing(self) -> None:
+        self.assertEqual(_names(["modpack.lock.json", "client/src/x.py", "docs/a.md"]), [])
+
+    def test_test_only_changes_select_nothing(self) -> None:
+        paths = [
+            "server/sync_mods/tests/test_reconcile.py",
+            "server/mods/chunky/test_sync.py",
+            "modsync_api/tests/test_admin.py",
+            "server/sync_mods/__pycache__/x.pyc",
+        ]
+        self.assertEqual(_names(paths), [])
+
+    def test_workflow_change_selects_all(self) -> None:
+        self.assertEqual(_names([".github/workflows/publish-images.yml"]), ALL_IMAGES)
+
+    def test_unknown_diff_selects_all(self) -> None:
+        self.assertEqual(_names(None), ALL_IMAGES)
+
+    def test_directory_name_prefix_does_not_match(self) -> None:
+        self.assertEqual(_names(["server_backup/notes.txt", "modsync_api_old/x.py"]), [])
+
+
+class ResolvePublishMatrixOutputsTests(unittest.TestCase):
+    def test_push_uses_before_sha_diff(self) -> None:
+        calls: list[dict[str, str]] = []
+
+        def lister(**kwargs: str) -> list[str]:
+            calls.append(kwargs)
+            return ["modsync_api/app/main.py"]
+
+        outputs = resolve_publish_matrix_outputs(_ctx("push", before="deadbeef"), list_changed=lister)
+
+        self.assertEqual([item["image"] for item in json.loads(outputs["include"])], ["modsync-api"])
+        self.assertEqual(calls, [{"event": "push", "before_sha": "deadbeef", "base_ref": ""}])
+
+    def test_pull_request_uses_base_ref_diff(self) -> None:
+        calls: list[dict[str, str]] = []
+
+        def lister(**kwargs: str) -> list[str]:
+            calls.append(kwargs)
+            return ["server/Dockerfile"]
+
+        outputs = resolve_publish_matrix_outputs(_ctx("pull_request", base_ref="develop"), list_changed=lister)
+
+        self.assertEqual([item["image"] for item in json.loads(outputs["include"])], ["mc-server"])
+        self.assertEqual(calls[0]["base_ref"], "develop")
+
+    def test_manual_dispatch_builds_all_without_diffing(self) -> None:
+        def lister(**kwargs: str) -> list[str]:
+            raise AssertionError("workflow_dispatch must not diff")
+
+        outputs = resolve_publish_matrix_outputs(_ctx("workflow_dispatch"), list_changed=lister)
+
         self.assertEqual(
-            decoded,
-            [{"image": "modsync-api", "context": "modsync_api", "dockerfile": "modsync_api/Dockerfile"}],
+            json.loads(outputs["include"]),
+            [
+                {"image": "mc-server", "context": "server", "dockerfile": "server/Dockerfile"},
+                {"image": "modsync-api", "context": "modsync_api", "dockerfile": "modsync_api/Dockerfile"},
+            ],
         )
 
 

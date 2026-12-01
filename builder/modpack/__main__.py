@@ -1,4 +1,4 @@
-"""Module entry point for `python3 -m ci.sync_prod`."""
+"""Module entry point for `python3 -m builder.modpack`."""
 
 from __future__ import annotations
 

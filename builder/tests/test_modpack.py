@@ -1,4 +1,4 @@
-"""Unit and integration tests for ci/modpack_lock/ backed by local assets/."""
+"""Unit and integration tests for builder/modpack/ backed by local assets/."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from ci import modpack_lock  # noqa: E402
-from ci.modpack_lock import sources  # noqa: E402
+from builder import modpack  # noqa: E402
+from builder.modpack import sources  # noqa: E402
 
 
 class ModpackLockTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class ModpackLockTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.assets_dir = self.root / "assets"
         self.modpack_dir = self.root / "modpack"
-        for cat in modpack_lock.ALL_CATEGORIES:
+        for cat in modpack.ALL_CATEGORIES:
             (self.assets_dir / cat).mkdir(parents=True)
             (self.modpack_dir / cat).mkdir(parents=True)
 
@@ -49,7 +49,7 @@ class ModpackLockTests(unittest.TestCase):
 
     def test_validate_lock_data_rejects_invalid_entries_and_duplicates(self) -> None:
         valid = {"schema_version": 1, "mods": [self._sample_entry()]}
-        lock = modpack_lock.validate_lock_data(valid)
+        lock = modpack.validate_lock_data(valid)
         self.assertEqual(len(lock.mods), 1)
 
         bad_cases: list[tuple[str, dict[str, object]]] = [
@@ -71,10 +71,10 @@ class ModpackLockTests(unittest.TestCase):
         ]
         for label, bad in bad_cases:
             with self.subTest(case=label), self.assertRaises(ValueError):
-                modpack_lock.validate_lock_data(bad)
+                modpack.validate_lock_data(bad)
 
     def test_diff_lock_categories_detects_changed_categories_only(self) -> None:
-        old_lock = modpack_lock.validate_lock_data(
+        old_lock = modpack.validate_lock_data(
             {
                 "schema_version": 1,
                 "mods": [
@@ -83,7 +83,7 @@ class ModpackLockTests(unittest.TestCase):
                 ],
             }
         )
-        new_lock = modpack_lock.validate_lock_data(
+        new_lock = modpack.validate_lock_data(
             {
                 "schema_version": 1,
                 "mods": [
@@ -92,7 +92,7 @@ class ModpackLockTests(unittest.TestCase):
                 ],
             }
         )
-        self.assertEqual(modpack_lock.diff_lock_categories(old_lock, new_lock), {"client-only"})
+        self.assertEqual(modpack.diff_lock_categories(old_lock, new_lock), {"client-only"})
 
     def test_generate_lockfile_and_stage_assets_from_local_dir(self) -> None:
         local_dir = self.root / "local-modpack"
@@ -102,11 +102,11 @@ class ModpackLockTests(unittest.TestCase):
         (local_dir / "client-only" / "iris.jar").write_bytes(b"iris-bytes")
         (self.assets_dir / "server-only" / "removed.jar").write_bytes(b"stale-asset")
 
-        staged, removed, unchanged = modpack_lock.stage_assets_from_dir(local_dir, self.assets_dir)
+        staged, removed, unchanged = modpack.stage_assets_from_dir(local_dir, self.assets_dir)
         self.assertEqual((staged, removed, unchanged), (2, 1, 0))
         self.assertFalse((self.assets_dir / "server-only" / "removed.jar").exists())
 
-        lock = modpack_lock.generate_lockfile(self.assets_dir)
+        lock = modpack.generate_lockfile(self.assets_dir)
         self.assertEqual([(m.category, m.filename) for m in lock.mods], [
             ("server-client", "create.jar"),
             ("client-only", "iris.jar"),
@@ -126,7 +126,7 @@ class ModpackLockTests(unittest.TestCase):
         (self.modpack_dir / "client-only" / ".gitkeep").write_text("", encoding="utf-8")
         (self.modpack_dir / "server-client" / "stale.jar").write_bytes(b"stale")
 
-        lock = modpack_lock.validate_lock_data(
+        lock = modpack.validate_lock_data(
             {
                 "schema_version": 1,
                 "mods": [
@@ -137,7 +137,7 @@ class ModpackLockTests(unittest.TestCase):
             }
         )
 
-        changed_cats, updated, removed, unchanged = modpack_lock.sync_modpack_from_lock(
+        changed_cats, updated, removed, unchanged = modpack.sync_modpack_from_lock(
             lock,
             self.modpack_dir,
             self.assets_dir,
@@ -159,25 +159,25 @@ class ModpackLockTests(unittest.TestCase):
         src = self.assets_dir / "client-only" / "iris.jar"
         src.write_bytes(b"corrupted")
 
-        lock = modpack_lock.validate_lock_data(
+        lock = modpack.validate_lock_data(
             {
                 "schema_version": 1,
                 "mods": [self._sample_entry(category="client-only", filename="iris.jar", payload=expected)],
             }
         )
         with self.assertRaisesRegex(ValueError, "Digest mismatch"):
-            modpack_lock.sync_modpack_from_lock(lock, self.modpack_dir, self.assets_dir)
+            modpack.sync_modpack_from_lock(lock, self.modpack_dir, self.assets_dir)
         self.assertEqual(dst.read_bytes(), b"original")
 
         src.unlink()
         with self.assertRaises(FileNotFoundError):
-            modpack_lock.sync_modpack_from_lock(lock, self.modpack_dir, self.assets_dir)
+            modpack.sync_modpack_from_lock(lock, self.modpack_dir, self.assets_dir)
 
         target = self.root / "outside.jar"
         target.write_bytes(expected)
         os.symlink(target, src)
         with self.assertRaisesRegex(ValueError, "Symlinked"):
-            modpack_lock.sync_modpack_from_lock(lock, self.modpack_dir, self.assets_dir)
+            modpack.sync_modpack_from_lock(lock, self.modpack_dir, self.assets_dir)
 
     def test_atomic_copy_verified_jar_preserves_target_on_digest_mismatch(self) -> None:
         src = self.assets_dir / "client-only" / "iris.jar"
@@ -193,7 +193,7 @@ class ModpackLockTests(unittest.TestCase):
             )
         self.assertEqual(dst.read_bytes(), b"original")
 
-    def test_cli_generate_check_and_sync_dry_run_with_reload(self) -> None:
+    def test_cli_generate_check_and_sync_dry_run(self) -> None:
         local_dir = self.root / "local-modpack"
         (local_dir / "client-only").mkdir(parents=True)
         payload = b"client-mod-v1"
@@ -203,11 +203,11 @@ class ModpackLockTests(unittest.TestCase):
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
             self.assertEqual(
-                modpack_lock.main(["check", "--lock", str(self.root / "missing.lock.json"), "--if-present"]),
+                modpack.main(["check", "--lock", str(self.root / "missing.lock.json"), "--if-present"]),
                 0,
             )
             self.assertEqual(
-                modpack_lock.main(
+                modpack.main(
                     [
                         "generate",
                         "--from-dir",
@@ -220,9 +220,9 @@ class ModpackLockTests(unittest.TestCase):
                 ),
                 0,
             )
-            self.assertEqual(modpack_lock.main(["check", "--lock", str(lock_file)]), 0)
+            self.assertEqual(modpack.main(["check", "--lock", str(lock_file)]), 0)
             self.assertEqual(
-                modpack_lock.main(
+                modpack.main(
                     [
                         "sync",
                         "--lock",
@@ -232,7 +232,6 @@ class ModpackLockTests(unittest.TestCase):
                         "--assets-dir",
                         str(self.assets_dir),
                         "--dry-run",
-                        "--reload",
                     ]
                 ),
                 0,
@@ -240,7 +239,6 @@ class ModpackLockTests(unittest.TestCase):
         out = stdout.getvalue()
         self.assertIn("Staging asset (client-only): iris.jar", out)
         self.assertIn("[OK]", out)
-        self.assertIn("[DRY-RUN] Would POST", out)
         self.assertTrue((self.assets_dir / "client-only" / "iris.jar").is_file())
         self.assertFalse((self.modpack_dir / "client-only" / "iris.jar").exists())
 

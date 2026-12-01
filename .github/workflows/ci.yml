@@ -30,8 +30,10 @@ jobs:
         run: python3 -m unittest server/mods/*/test_sync.py
       - name: Run CI module tests
         run: python3 -m unittest discover -s ci/tests -p "test_*.py" -v
+      - name: Run builder module tests
+        run: python3 -m unittest discover -s builder/tests -p "test_*.py" -v
       - name: Validate modpack.lock.json
-        run: python3 -m ci modpack check --lock modpack.lock.json --if-present
+        run: python3 -m builder modpack check --lock modpack.lock.json --if-present
       - name: Run modsync_api tests
         working-directory: modsync_api
         run: |
