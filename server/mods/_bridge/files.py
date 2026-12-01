@@ -37,11 +37,11 @@ def resolve_data_dir(server_root: Path) -> Path:
         return Path(env_dir)
     if (server_root / "data").is_dir():
         return server_root / "data"
-    env_dev_dir = os.environ.get("MC_DEV_DIR", "").strip()
-    if env_dev_dir:
-        return Path(env_dev_dir) / "data"
+    env_local_dir = os.environ.get("MC_LOCAL_DIR", "").strip()
+    if env_local_dir:
+        return Path(env_local_dir) / "data"
     if server_root.name == "server":
-        return server_root.parent / "deploy" / "dev" / "data"
+        return server_root.parent / "deploy" / "local" / "data"
     return server_root / "data"
 
 

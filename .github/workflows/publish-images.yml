@@ -1,9 +1,14 @@
 name: Publish Docker Images
 
+# Builds only the images whose build context changed (see ci/publish_images.py):
+#   develop -> :dev, main -> :prod and :latest, plus :sha-<commit>. Pull requests build without pushing.
+# A manual run rebuilds every image for the selected branch.
+
 on:
   push:
     branches:
       - develop
+      - main
     paths:
       - "server/**"
       - "modsync_api/**"
@@ -16,28 +21,7 @@ on:
       - "server/**"
       - "modsync_api/**"
       - ".github/workflows/publish-images.yml"
-  workflow_call:
-    inputs:
-      tag:
-        description: "Primary branch image tag to publish (e.g. prod or dev)"
-        type: string
-        required: false
-        default: "prod"
-      push_latest:
-        description: "Also publish the :latest tag alongside inputs.tag"
-        type: boolean
-        required: false
-        default: true
-      build_mc:
-        description: "Build and push mc-server image"
-        type: boolean
-        required: false
-        default: true
-      build_modsync_api:
-        description: "Build and push modsync-api image"
-        type: boolean
-        required: false
-        default: true
+  workflow_dispatch:
 
 concurrency:
   group: publish-images-${{ github.workflow }}-${{ github.ref }}
@@ -56,10 +40,9 @@ jobs:
       include: ${{ steps.select.outputs.include }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: select
-        env:
-          BUILD_MC: ${{ inputs.build_mc }}
-          BUILD_MODSYNC_API: ${{ inputs.build_modsync_api }}
         run: python3 -m ci select-publish-images
 
   docker:
@@ -91,9 +74,9 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           tags: |
-            type=raw,value=dev,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
-            type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_call' }}
-            type=raw,value=latest,enable=${{ github.event_name == 'workflow_call' && inputs.push_latest }}
+            type=raw,value=dev,enable=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' }}
+            type=raw,value=prod,enable=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
             type=sha,prefix=sha-,enable=${{ github.event_name != 'pull_request' }}
 
       - name: Build and push image

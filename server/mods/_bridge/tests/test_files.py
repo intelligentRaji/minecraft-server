@@ -81,21 +81,21 @@ class BridgeFilesTest(unittest.TestCase):
 
     def test_resolve_data_dir_precedence(self) -> None:
         orig_data_env = os.environ.pop("MC_DATA_DIR", None)
-        orig_dev_env = os.environ.pop("MC_DEV_DIR", None)
+        orig_local_env = os.environ.pop("MC_LOCAL_DIR", None)
         try:
             repo_dir = self.root / "repo"
             server_dir = repo_dir / "server"
             server_dir.mkdir(parents=True)
-            # 4. No data/ or MC_DEV_DIR -> deploy/dev/data
-            self.assertEqual(resolve_data_dir(server_dir), repo_dir / "deploy" / "dev" / "data")
+            # 4. No data/ or MC_LOCAL_DIR -> deploy/local/data
+            self.assertEqual(resolve_data_dir(server_dir), repo_dir / "deploy" / "local" / "data")
 
-            # 3. MC_DEV_DIR/data wins over deploy/dev fallback
-            external_dev = self.root / "mc-dev"
-            os.environ["MC_DEV_DIR"] = str(external_dev)
-            self.assertEqual(resolve_data_dir(server_dir), external_dev / "data")
-            os.environ.pop("MC_DEV_DIR", None)
+            # 3. MC_LOCAL_DIR/data wins over deploy/local fallback
+            external_local = self.root / "mc-local"
+            os.environ["MC_LOCAL_DIR"] = str(external_local)
+            self.assertEqual(resolve_data_dir(server_dir), external_local / "data")
+            os.environ.pop("MC_LOCAL_DIR", None)
 
-            # 2. Existing data/ dir wins over dev fallback (e.g., container /data)
+            # 2. Existing data/ dir wins over local fallback (e.g., container /data)
             (server_dir / "data").mkdir()
             self.assertEqual(resolve_data_dir(server_dir), server_dir / "data")
 
@@ -113,10 +113,10 @@ class BridgeFilesTest(unittest.TestCase):
                 os.environ.pop("MC_DATA_DIR", None)
             else:
                 os.environ["MC_DATA_DIR"] = orig_data_env
-            if orig_dev_env is None:
-                os.environ.pop("MC_DEV_DIR", None)
+            if orig_local_env is None:
+                os.environ.pop("MC_LOCAL_DIR", None)
             else:
-                os.environ["MC_DEV_DIR"] = orig_dev_env
+                os.environ["MC_LOCAL_DIR"] = orig_local_env
 
     def test_atomic_write_bytes_inherits_ancestor_ownership_for_new_dirs(self) -> None:
         data_root = self.root / "fresh_data"

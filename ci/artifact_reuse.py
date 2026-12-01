@@ -11,7 +11,6 @@ from .path_triggers import TRIGGER_PATH_PREFIXES, has_client_changes
 
 TRACKED_DIRS = ("ci", "client", "client-e2e", "modsync_api", ".github")
 REQUIRED_ARTIFACTS = ("ModSync-windows", "ModSync-linux", "build-meta")
-META_FILENAME = "build-meta.json"
 ACTIVE_STATUSES = frozenset({"queued", "in_progress", "waiting", "requested", "pending"})
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "action_required"})
 POLL_INTERVAL_SECONDS = 15

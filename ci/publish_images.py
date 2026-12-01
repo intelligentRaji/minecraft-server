@@ -1,60 +1,57 @@
-"""Select Docker images for the publish-images workflow matrix."""
+"""Select which Docker images the publish-images workflow builds, based on what changed."""
 
 from __future__ import annotations
 
 import json
-import os
-from collections.abc import Mapping
+from collections.abc import Callable
+from pathlib import PurePosixPath
+
+from builder.images import IMAGE_SPECS
 
 from .github_env import GitHubContext
+from .path_triggers import list_changed_files
 
-IMAGE_SPECS: tuple[dict[str, str], ...] = (
-    {"image": "mc-server", "context": "server", "dockerfile": "server/Dockerfile"},
-    {"image": "modsync-api", "context": "modsync_api", "dockerfile": "modsync_api/Dockerfile"},
-)
+WORKFLOW_FILE = ".github/workflows/publish-images.yml"
+# Path parts and file names that never reach an image (the Dockerfiles strip tests).
+IGNORED_PARTS: frozenset[str] = frozenset({"tests", "__pycache__"})
 
-
-def parse_bool_flag(raw: str | bool | None, *, default: bool = False) -> bool:
-    """Parse a workflow input/env boolean string safely."""
-    if raw is None:
-        return default
-    if isinstance(raw, bool):
-        return raw
-    normalized = raw.strip().lower()
-    if not normalized:
-        return default
-    return normalized == "true"
+ChangedFilesLister = Callable[..., list[str] | None]
 
 
-def select_publish_images(
-    *,
-    event_name: str,
-    build_mc: bool = True,
-    build_modsync_api: bool = True,
-) -> list[dict[str, str]]:
-    """Return matrix include items matching event type and workflow_call inputs."""
-    if event_name != "workflow_call":
-        return [dict(item) for item in IMAGE_SPECS]
+def _affects_images(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    if any(part in IGNORED_PARTS for part in parts):
+        return False
+    return not (parts and parts[-1].startswith("test_") and parts[-1].endswith(".py"))
 
-    selected: list[dict[str, str]] = []
-    if build_mc:
-        selected.append(dict(IMAGE_SPECS[0]))
-    if build_modsync_api:
-        selected.append(dict(IMAGE_SPECS[1]))
-    return selected
+
+def images_for_changed_paths(paths: list[str] | None) -> list[dict[str, str]]:
+    """Return the images whose build context contains a changed file.
+
+    All images are returned when the diff is unknown (None) or this workflow itself changed.
+    """
+    if paths is None:
+        return [dict(spec) for spec in IMAGE_SPECS]
+    normalized = [path.strip().removeprefix("./") for path in paths if path.strip()]
+    if WORKFLOW_FILE in normalized:
+        return [dict(spec) for spec in IMAGE_SPECS]
+    relevant = [path for path in normalized if _affects_images(path)]
+    return [
+        dict(spec)
+        for spec in IMAGE_SPECS
+        if any(path == spec["dockerfile"] or path.startswith(f"{spec['context']}/") for path in relevant)
+    ]
 
 
 def resolve_publish_matrix_outputs(
     ctx: GitHubContext,
-    env: Mapping[str, str] | None = None,
+    *,
+    list_changed: ChangedFilesLister = list_changed_files,
 ) -> dict[str, str]:
-    """Build GITHUB_OUTPUT mapping for publish-images matrix preparation."""
-    source_env = os.environ if env is None else env
-    build_mc = parse_bool_flag(source_env.get("BUILD_MC"), default=True)
-    build_modsync_api = parse_bool_flag(source_env.get("BUILD_MODSYNC_API"), default=True)
-    items = select_publish_images(
-        event_name=ctx.event_name,
-        build_mc=build_mc,
-        build_modsync_api=build_modsync_api,
-    )
+    """Build the GITHUB_OUTPUT mapping (matrix include JSON) for the current event."""
+    if ctx.event_name in ("push", "pull_request"):
+        changed = list_changed(event=ctx.event_name, before_sha=ctx.before_sha, base_ref=ctx.base_ref)
+        items = images_for_changed_paths(changed)
+    else:
+        items = [dict(spec) for spec in IMAGE_SPECS]
     return {"include": json.dumps(items)}

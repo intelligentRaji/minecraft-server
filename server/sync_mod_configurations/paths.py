@@ -37,5 +37,5 @@ def resolve_data_dir(
     if container_data.is_dir():
         return container_data
     if server_root.name == "server":
-        return server_root.parent / "deploy" / "dev" / "data"
+        return server_root.parent / "deploy" / "local" / "data"
     return server_root / "data"

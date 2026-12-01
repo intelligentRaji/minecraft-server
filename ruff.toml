@@ -30,6 +30,7 @@ known-first-party = [
   "app",
   "helpers",
   "ci",
+  "builder",
   "_bridge",
   "sync_mods",
   "sync_mod_configurations",
@@ -44,4 +45,5 @@ required-imports = ["from __future__ import annotations"]
 "*.spec" = ["F821"]
 "server/**/*.py" = ["PT", "TID251"]
 "ci/**/*.py" = ["PT", "TID251"]
+"builder/**/*.py" = ["PT", "TID251"]
 "modsync_api/**/*.py" = ["PT001"]

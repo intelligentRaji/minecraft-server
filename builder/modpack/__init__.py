@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .cli import DEFAULT_RELOAD_URL, main, parse_args
+from .cli import main, parse_args
 from .reconcile import generate_lockfile, stage_assets_from_dir, sync_modpack_from_lock
 from .schema import (
     ALL_CATEGORIES,
@@ -21,7 +21,6 @@ from .schema import (
 __all__ = [
     "ALL_CATEGORIES",
     "DEFAULT_LOCK_FILENAME",
-    "DEFAULT_RELOAD_URL",
     "LOCK_SCHEMA_VERSION",
     "SERVER_CATEGORIES",
     "LockedMod",
