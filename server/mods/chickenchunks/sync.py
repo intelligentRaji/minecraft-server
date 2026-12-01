@@ -206,7 +206,7 @@ def _validate_static_entries(parsed: ParsedCfg, rel: str) -> list[str]:
     runtime_isolation_msg = (
         f"{rel} state isolation violation: '{RUNTIME_BLOCK_NAME}' must not exist in repo configs/ "
         "because per-player UUID chunkloading restrictions managed live via /chickenchunks are server "
-        "runtime state in server/data/config/ChickenChunks.cfg that sync.py preserves via block-level merge."
+        "runtime state in data/config/ChickenChunks.cfg that sync.py preserves via block-level merge."
     )
 
     for block in parsed.blocks:
@@ -340,7 +340,7 @@ def validate_configs() -> dict[str, str]:
         errors.append(
             f"Unexpected files in configs/: {', '.join(unexpected)} "
             "(only static ChickenChunks.cfg may live in server/mods/chickenchunks/configs/; "
-            "runtime world/player chunkloader state belongs exclusively in server/data/)"
+            "runtime world/player chunkloader state belongs exclusively in the server data/ directory)"
         )
 
     loaded_texts: dict[str, str] = {}

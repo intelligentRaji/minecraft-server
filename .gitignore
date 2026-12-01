@@ -16,9 +16,6 @@
 .env.*
 !.env.example
 
-# WireGuard private keys and client config
-/wireguard/
-
 # Python bytecode, virtualenvs, test & build caches
 __pycache__/
 *.py[cod]
