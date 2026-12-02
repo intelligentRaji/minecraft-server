@@ -11,7 +11,7 @@ import tempfile
 import threading
 import unittest
 import urllib.error
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 SERVER_DIR = Path(__file__).resolve().parent.parent.parent
@@ -36,7 +36,7 @@ class SyncModsApiClientTest(unittest.TestCase):
         health_status: int = 200,
         manifest_payload: object | None = None,
         files_by_url: dict[str, bytes] | None = None,
-    ) -> Iterator[tuple[str, list[tuple[str, str | None]]]]:
+    ) -> Generator[tuple[str, list[tuple[str, str | None]]]]:
         seen: list[tuple[str, str | None]] = []
         file_map = files_by_url or {}
 

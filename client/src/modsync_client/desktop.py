@@ -75,7 +75,7 @@ def open_folder(path: Path) -> None:
     """Open a local directory in the system file manager."""
     path.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
-        os.startfile(str(path))  # type: ignore[attr-defined]
+        os.startfile(str(path))
     elif sys.platform == "darwin":
         subprocess.Popen(["open", str(path)])
     else:
