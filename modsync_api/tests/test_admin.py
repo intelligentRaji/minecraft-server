@@ -85,3 +85,18 @@ def test_main_reports_errors_on_stderr(capsys: pytest.CaptureFixture[str]) -> No
 
     assert code == 1
     assert "ERROR: MODSYNC_ADMIN_TOKEN is not set" in capsys.readouterr().err
+
+
+def test_reload_appends_lockfile_summary() -> None:
+    sender = FakeSender(body='{"changed": true, "lockfile": {"summary": "modpack matches the lockfile"}}')
+
+    body = admin.reload_manifest(ADMIN_ENV, send=sender)
+
+    assert body.endswith("\nLockfile: modpack matches the lockfile")
+
+
+def test_reload_conflict_reports_strict_lockfile_mismatch() -> None:
+    sender = FakeSender(status=409, body='{"lockfile": {"summary": "modpack differs from the lockfile: 1 extra"}}')
+
+    with pytest.raises(admin.AdminError, match="blocked \\(strict lockfile check\\): modpack differs"):
+        admin.reload_manifest(ADMIN_ENV, send=sender)

@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable
 from pathlib import PurePosixPath
 
-from builder.images import IMAGE_SPECS
+from builder.images import IMAGE_SPECS, staged_files
 
 from .github_env import GitHubContext
 from .path_triggers import list_changed_files
@@ -26,7 +26,7 @@ def _affects_images(path: str) -> bool:
 
 
 def images_for_changed_paths(paths: list[str] | None) -> list[dict[str, str]]:
-    """Return the images whose build context contains a changed file.
+    """Return the images whose build context, Dockerfile, or staged repo-root files changed.
 
     All images are returned when the diff is unknown (None) or this workflow itself changed.
     """
@@ -36,11 +36,11 @@ def images_for_changed_paths(paths: list[str] | None) -> list[dict[str, str]]:
     if WORKFLOW_FILE in normalized:
         return [dict(spec) for spec in IMAGE_SPECS]
     relevant = [path for path in normalized if _affects_images(path)]
-    return [
-        dict(spec)
-        for spec in IMAGE_SPECS
-        if any(path == spec["dockerfile"] or path.startswith(f"{spec['context']}/") for path in relevant)
-    ]
+    return [dict(spec) for spec in IMAGE_SPECS if any(_belongs_to_image(path, spec) for path in relevant)]
+
+
+def _belongs_to_image(path: str, spec: dict[str, str]) -> bool:
+    return path == spec["dockerfile"] or path.startswith(f"{spec['context']}/") or path in staged_files(spec)
 
 
 def resolve_publish_matrix_outputs(

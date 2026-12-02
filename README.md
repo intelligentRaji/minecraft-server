@@ -23,7 +23,7 @@ Running environments live under the gitignored `deploy/` and are **not** part of
 ## How It Fits Together
 
 1. **Images** — CI builds `ghcr.io/intelligentraji/mc-server` and `ghcr.io/intelligentraji/modsync-api`. Locally, `make build` produces the same image names from source.
-2. **Modpack** — An environment's `modpack/` folder (`server-client/`, `server-only/`, `client-only/`) is reconciled from `modpack.lock.json` + `assets/mods/`. `modsync-api` serves it read-only.
+2. **Modpack** — An environment's `modpack/` folder (`server-client/`, `server-only/`, `client-only/`) is reconciled from `modpack.lock.json` + `assets/mods/`. `modsync-api` serves it read-only and checks it against the lockfile baked into its image (see [Lockfile Check](#lockfile-check)).
 3. **Server startup** — `mc-server` waits for `modsync-api` to be healthy, downloads its `server-client` + `server-only` mods into `data/mods/` (skipping unchanged jars, verifying SHA-256, pruning stale ones), applies mod configs from `server/mods/`, then starts Forge.
 4. **Players** — `modsync-client` downloads the `server-client` + `client-only` mods and receives live updates over WebSocket.
 
@@ -64,11 +64,12 @@ Prod's `up`, `restart`, and `update` refuse to run unless `make check-env` and `
 ### Repository Commands (repo root)
 | Command | Description |
 | :--- | :--- |
-| `make build` | Build both images from source (`IMAGES="mc-server modsync-api"`, `TAG=dev`) |
+| `make build` | Build both images from source (`IMAGES="mc-server modsync-api"`, `TAG=dev`); modsync-api bakes in `modpack.lock.json` |
 | `make lint` | Ruff + Pyright across the repository |
 | `make test` | Server, mod bridge, per-mod, CI, builder, `modsync_api`, and client unit tests |
 | `make client-build` | Build the standalone client binary via PyInstaller |
 | `make client-e2e` | Run client end-to-end tests against the built binary |
+| `make prod-modpack` | Sync `deploy/prod/modpack` from the lockfile in prod's pulled `modsync-api` image (`DRY=1` previews) |
 | `make local-<target>` | Shortcut for `make -C deploy/local <target>` |
 
 ### Local Server Loop
@@ -95,20 +96,35 @@ Mods are declared in `modpack.lock.json` and grouped by category:
 ```bash
 cd deploy/local
 # add/remove jars in modpack/<category>/, then:
-make lock-dry && make lock     # stage jars into assets/mods/ and regenerate modpack.lock.json
 make restart                   # server-client / server-only changes
 make reload                    # client-only changes (no restart)
+make lock-dry && make lock     # stage jars into assets/mods/ and regenerate modpack.lock.json
+make reload                    # re-check: the "modpack differs from the lockfile" warning clears
 ```
 Commit the updated `modpack.lock.json`. The jars stay in the gitignored `assets/mods/`.
 
 ### Releasing to Production
-1. Merge to `main`. **Publish Docker Images** rebuilds only the images whose source changed and pushes `:prod` (+ `:latest`, `:sha-<commit>`).
-2. Bring prod's modpack in line with the lockfile (needs the jars in `assets/mods/`):
+Prod always runs `main`'s lockfile: it is baked into the `modsync-api:prod` image, and a lockfile change on `main` rebuilds that image.
+
+1. Merge to `main`. **Publish Docker Images** rebuilds only the images whose source (or, for `modsync-api`, `modpack.lock.json`) changed and pushes `:prod` (+ `:latest`, `:sha-<commit>`).
+2. Pull the new images without restarting anything: `make pull` in `deploy/prod`.
+3. Sync prod's modpack from the lockfile **inside the pulled image** (needs the jars in `assets/mods/`):
    ```bash
-   python3 -m builder modpack sync --modpack-dir deploy/prod/modpack --dry-run   # preview
-   python3 -m builder modpack sync --modpack-dir deploy/prod/modpack
+   make prod-modpack DRY=1   # preview
+   make prod-modpack
    ```
-3. Apply it in `deploy/prod`: `make update` for image or server-side mod changes, `make reload` for `client-only` changes.
+4. Apply it in `deploy/prod`: `make update` (or `make reload` when only `client-only` mods changed and the image is unchanged).
+
+If you run `make update` before syncing, prod's `modsync-api` stays unhealthy and Minecraft does not start. Run `make prod-modpack`: health recovers within seconds, then `make up`.
+
+### Lockfile Check
+`modsync-api` compares its `modpack/` with the lockfile at `MODSYNC_LOCKFILE` (default `/app/modpack.lock.json`, baked into the image) on startup and on every `make reload`:
+
+| `MODSYNC_LOCKFILE_CHECK` | Used by | On a difference (missing, extra, or changed jars) |
+| :--- | :--- | :--- |
+| `strict` *(image default)* | `deploy/prod` | `/health` returns 503 and manifests/downloads return 503, so Minecraft won't start; `make reload` exits non-zero with the difference |
+| `warn` | `deploy/local` | Logged and shown by `make reload`; everything is still served. Local mounts the checkout's `modpack.lock.json` over the baked-in copy |
+| `off` | Tests, running from source | No check |
 
 ---
 
@@ -197,7 +213,7 @@ Caddy runs directly on the VPS (`/opt/modsync-caddy/`) and proxies `/api/*`, `/w
 | :--- | :--- | :--- |
 | `ci.yml` | Pull requests to `main` / `develop` | Unit tests, `modpack.lock.json` validation, client E2E when client/API/CI files change |
 | `lint.yml` | Pull requests to `main` / `develop` | Ruff + Pyright |
-| `publish-images.yml` | Pushes to `develop` / `main` touching `server/` or `modsync_api/`; manual | Builds changed images: `develop` → `:dev`, `main` → `:prod` + `:latest` |
+| `publish-images.yml` | Pushes to `develop` / `main` touching `server/`, `modsync_api/`, or `modpack.lock.json`; manual | Builds changed images: `develop` → `:dev`, `main` → `:prod` + `:latest` |
 | `release-client.yml` | Pushes to `main` touching the client; `client-v*` tags; manual | Builds `ModSync.exe` (Windows) and `ModSync-linux`, and publishes a GitHub Release when the client version is new |
 
 Rolling images out to production is always a manual `make update` in `deploy/prod`.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .cli import main, parse_args
+from .image_lock import load_lockfile_from_image
 from .reconcile import generate_lockfile, stage_assets_from_dir, sync_modpack_from_lock
 from .schema import (
     ALL_CATEGORIES,
@@ -29,6 +30,7 @@ __all__ = [
     "dump_lockfile",
     "generate_lockfile",
     "load_lockfile",
+    "load_lockfile_from_image",
     "main",
     "parse_args",
     "parse_lock_bytes",

@@ -3,6 +3,9 @@
 /deploy/
 /assets/
 
+# Build-time copy of modpack.lock.json staged by `python3 -m builder build` / CI
+/modsync_api/modpack.lock.json
+
 # Mod binaries
 *.jar
 

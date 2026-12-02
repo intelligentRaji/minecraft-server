@@ -2,6 +2,7 @@ name: Publish Docker Images
 
 # Builds only the images whose build context changed (see ci/publish_images.py):
 #   develop -> :dev, main -> :prod and :latest, plus :sha-<commit>. Pull requests build without pushing.
+# modsync-api bakes in modpack.lock.json, so a lockfile change rebuilds it and :prod carries main's lockfile.
 # A manual run rebuilds every image for the selected branch.
 
 on:
@@ -12,6 +13,7 @@ on:
     paths:
       - "server/**"
       - "modsync_api/**"
+      - "modpack.lock.json"
       - ".github/workflows/publish-images.yml"
   pull_request:
     branches:
@@ -20,6 +22,7 @@ on:
     paths:
       - "server/**"
       - "modsync_api/**"
+      - "modpack.lock.json"
       - ".github/workflows/publish-images.yml"
   workflow_dispatch:
 
@@ -57,6 +60,10 @@ jobs:
         include: ${{ fromJSON(needs.prepare.outputs.include) }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Stage repo-root files into the build context
+        if: matrix.stage != ''
+        run: cp ${{ matrix.stage }} "${{ matrix.context }}/"
 
       - uses: docker/setup-buildx-action@v3
 

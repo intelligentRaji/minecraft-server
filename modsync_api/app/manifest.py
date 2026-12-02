@@ -15,6 +15,7 @@ ClientCategory = Literal["server-client", "client-only"]
 ServerCategory = Literal["server-client", "server-only"]
 CLIENT_CATEGORIES: tuple[ClientCategory, ...] = get_args(ClientCategory)
 SERVER_CATEGORIES: tuple[ServerCategory, ...] = get_args(ServerCategory)
+ALL_CATEGORIES: tuple[str, ...] = ("server-client", "server-only", "client-only")
 SAFE_JAR_NAME_RE = re.compile(r"^[A-Za-z0-9._+-]+\.jar$")
 HASH_CHUNK_SIZE = 1024 * 1024
 MANIFEST_SCHEMA_VERSION = 1
@@ -227,6 +228,11 @@ class ManifestStore:
             )
             self._current = manifest
             return manifest, (prev is not None and prev.version != version_hash)
+
+    def scan_all(self) -> tuple[ModEntry, ...]:
+        """Scan every category (client and server) for the lockfile check."""
+        with self._lock:
+            return self._scan_categories(ALL_CATEGORIES, url_prefix="")
 
     def server_manifest(self) -> Manifest:
         """Scan server-client and server-only directories for mc-server synchronization."""

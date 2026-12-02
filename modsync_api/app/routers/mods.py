@@ -12,7 +12,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from ..auth import require_admin_auth, require_client_auth
 from ..config import Config
 from ..connection_manager import ConnectionManager
-from ..deps import get_config, get_manager, get_store
+from ..deps import get_config, get_lockfile_guard, get_manager, get_store, require_lockfile_match
+from ..lockfile import LockfileGuard
 from ..manifest import (
     ADMIN_MOD_DOWNLOAD_PREFIX,
     MOD_DOWNLOAD_PREFIX,
@@ -45,7 +46,7 @@ def _build_jar_response(jar_path: Path, sha256: str) -> FileResponse:
     )
 
 
-@router.get("/api/manifest", dependencies=[Depends(require_client_auth)])
+@router.get("/api/manifest", dependencies=[Depends(require_client_auth), Depends(require_lockfile_match)])
 async def get_manifest(
     store: Annotated[ManifestStore, Depends(get_store)],
     if_none_match: Annotated[str | None, Header()] = None,
@@ -66,7 +67,10 @@ async def get_manifest(
 
 
 # category is str (not ClientCategory) so invalid categories return 404 rather than 422
-@router.get(f"{MOD_DOWNLOAD_PREFIX}/{{category}}/{{filename}}", dependencies=[Depends(require_client_auth)])
+@router.get(
+    f"{MOD_DOWNLOAD_PREFIX}/{{category}}/{{filename}}",
+    dependencies=[Depends(require_client_auth), Depends(require_lockfile_match)],
+)
 async def download_mod(
     category: str,
     filename: str,
@@ -82,7 +86,10 @@ async def download_mod(
     return _build_jar_response(jar_path, sha256)
 
 
-@router.get("/api/admin/server-manifest", dependencies=[Depends(require_admin_auth)])
+@router.get(
+    "/api/admin/server-manifest",
+    dependencies=[Depends(require_admin_auth), Depends(require_lockfile_match)],
+)
 async def get_admin_server_manifest(
     store: Annotated[ManifestStore, Depends(get_store)],
 ) -> JSONResponse:
@@ -93,7 +100,10 @@ async def get_admin_server_manifest(
     )
 
 
-@router.get(f"{ADMIN_MOD_DOWNLOAD_PREFIX}/{{category}}/{{filename}}", dependencies=[Depends(require_admin_auth)])
+@router.get(
+    f"{ADMIN_MOD_DOWNLOAD_PREFIX}/{{category}}/{{filename}}",
+    dependencies=[Depends(require_admin_auth), Depends(require_lockfile_match)],
+)
 async def download_admin_mod(
     category: str,
     filename: str,
@@ -116,14 +126,20 @@ async def download_admin_mod(
 async def reload_manifest(
     store: Annotated[ManifestStore, Depends(get_store)],
     manager: Annotated[ConnectionManager, Depends(get_manager)],
-) -> dict[str, Any]:
+    guard: Annotated[LockfileGuard, Depends(get_lockfile_guard)],
+) -> JSONResponse:
     manifest, changed = await asyncio.to_thread(store.refresh)
+    report = await asyncio.to_thread(guard.check, store)
     notified = 0
-    if changed:
+    # In strict mode clients would only get 503s, so they are not told about a mismatched modpack.
+    if changed and not report.blocking:
         notified = await manager.broadcast(manifest.to_event(WS_EVENT_MODS_UPDATED))
-    return {
+    body: dict[str, Any] = {
         "changed": changed,
         "version": manifest.version,
         "mod_count": len(manifest.mods),
         "notified_clients": notified,
+        "lockfile": report.to_dict(),
     }
+    code = status.HTTP_409_CONFLICT if report.blocking else status.HTTP_200_OK
+    return JSONResponse(content=body, status_code=code)
