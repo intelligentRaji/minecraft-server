@@ -8,7 +8,7 @@ description: Inspect and configure Chicken Chunks 1.20.1 static chunkloading pol
 Use this skill to inspect and modify **Chicken Chunks 1.20.1** static server configuration in `server/mods/chickenchunks/configs/ChickenChunks.cfg`.
 
 > **Operational & Reload Notes:**
-> - Static edits to `server/mods/chickenchunks/configs/ChickenChunks.cfg` take effect on **`mc-forge-server` startup/restart**. Coordinate with server restart rules before restarting a running server.
+> - Static edits to `server/mods/chickenchunks/configs/ChickenChunks.cfg` take effect on **server startup/restart**. Coordinate with server restart rules before restarting a running server.
 > - Per-player chunkloader restrictions (`"playerRestrictions"`) are **not** configured in `ChickenChunks.cfg` here; manage them live in-game using `/chickenchunks restrict player <players> ...`.
 
 ---

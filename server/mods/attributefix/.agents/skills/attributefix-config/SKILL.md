@@ -1,17 +1,17 @@
 ---
 name: attributefix-config
-description: Inspect and configure AttributeFix attribute clamp bounds (vanilla, Forge, SkillTree, and Botania attribute min/max overrides) in mods/attributefix/configs/.
+description: Inspect and configure AttributeFix attribute clamp bounds (vanilla, Forge, SkillTree, and Botania attribute min/max overrides) in server/mods/attributefix/configs/.
 ---
 
 # AttributeFix Configuration Guide (`attributefix-config`)
 
-Use this skill to inspect and modify **AttributeFix** configuration in `mods/attributefix/configs/`.
+Use this skill to inspect and modify **AttributeFix** configuration in `server/mods/attributefix/configs/`.
 
-> **Startup-Only Configuration:** AttributeFix loads `attributefix.json` during server startup and does not hot-reload at runtime. Any edits to `mods/attributefix/configs/attributefix.json` require restarting `mc-forge-server` to take effect. Always obtain explicit user confirmation and run `list` and `save-all` via RCON if players may be online before restarting.
+> **Startup-Only Configuration:** AttributeFix loads `attributefix.json` during server startup and does not hot-reload at runtime. Any edits to `server/mods/attributefix/configs/attributefix.json` require restarting the server to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/attributefix/configs/`)
+## 1. Configuration File Overview (`server/mods/attributefix/configs/`)
 
 | File | Purpose | Format |
 | :--- | :--- | :--- |
@@ -88,4 +88,4 @@ These vanilla attributes have their maximum clamp raised above baseline to preve
 3. **Bound Ordering:**
    - Every attribute must satisfy `min.default <= max.default` and `min.value <= max.value`.
 4. **Excluded Runtime State & Artifacts:**
-   - Never place secrets, credentials, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `mods/attributefix/configs/`.
+   - Never place secrets, credentials, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `server/mods/attributefix/configs/`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resolve a player's exact nickname case and UUID from dev or prod usercache.json."""
+"""Resolve a player's exact nickname case and UUID from local or prod usercache.json."""
 
 from __future__ import annotations
 
@@ -24,20 +24,20 @@ def find_repo_root(start: Path) -> Path:
 REPO_ROOT = find_repo_root(Path(__file__).resolve().parent)
 
 
-def get_usercache_file(env: str = "dev") -> Path:
+def get_usercache_file(env: str = "local") -> Path:
     """Return usercache.json path for the target environment."""
-    if env == "dev":
-        dev_env = os.environ.get("MC_DEV_DIR", "").strip()
-        dev_dir = Path(dev_env) if dev_env else REPO_ROOT / "deploy" / "dev"
-        return dev_dir / "data" / "usercache.json"
+    if env == "local":
+        local_env = os.environ.get("MC_LOCAL_DIR", "").strip()
+        local_dir = Path(local_env) if local_env else REPO_ROOT / "deploy" / "local"
+        return local_dir / "data" / "usercache.json"
     if env == "prod":
         prod_env = os.environ.get("MC_PROD_DIR", "").strip()
         prod_dir = Path(prod_env) if prod_env else REPO_ROOT / "deploy" / "prod"
         return prod_dir / "data" / "usercache.json"
-    raise ValueError(f"Unknown env '{env}' (expected 'dev' or 'prod').")
+    raise ValueError(f"Unknown env '{env}' (expected 'local' or 'prod').")
 
 
-def resolve_player(nickname: str, env: str = "dev") -> dict[str, str | None]:
+def resolve_player(nickname: str, env: str = "local") -> dict[str, str | None]:
     """Match nickname case-insensitively against data/usercache.json."""
     usercache_file = get_usercache_file(env)
     if usercache_file.is_file():
@@ -66,9 +66,9 @@ def main() -> int:
     parser.add_argument("nickname", help="Player's Minecraft nickname (1-16 chars: A-Z, a-z, 0-9, _)")
     parser.add_argument(
         "--env",
-        choices=("dev", "prod"),
-        default="dev",
-        help="Target environment: dev ($MC_DEV_DIR/data, default deploy/dev/data) or prod ($MC_PROD_DIR/data)",
+        choices=("local", "prod"),
+        default="local",
+        help="Target environment: local ($MC_LOCAL_DIR/data, default deploy/local/data) or prod ($MC_PROD_DIR/data)",
     )
     args = parser.parse_args()
 

@@ -18,9 +18,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Synchronize Minecraft modpack with Google Drive.")
     parser.add_argument(
         "--env",
-        choices=("prod", "dev"),
+        choices=("prod", "local"),
         default="prod",
-        help="Source modpack environment: prod ($MC_PROD_DIR/modpack, default) or dev ($MC_DEV_DIR/modpack)",
+        help="Source modpack environment: prod ($MC_PROD_DIR/modpack, default) or local ($MC_LOCAL_DIR/modpack)",
     )
     parser.add_argument("--no-prune", action="store_true", help="Do not prune stale files from Drive")
     parser.add_argument("--dry-run", action="store_true", help="Preview changes without modifying Google Drive")

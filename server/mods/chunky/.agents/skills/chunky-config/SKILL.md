@@ -1,17 +1,17 @@
 ---
 name: chunky-config
-description: Inspect and configure Chunky server-side chunk pre-generation settings (schema version, language, restart continuation, chunk force-loading, progress output, and update interval) in mods/chunky/configs/.
+description: Inspect and configure Chunky server-side chunk pre-generation settings (schema version, language, restart continuation, chunk force-loading, progress output, and update interval) in server/mods/chunky/configs/.
 ---
 
 # Chunky Configuration Guide (`chunky-config`)
 
-Use this skill to inspect and modify **Chunky** (`Chunky-1.3.146.jar`, server-side chunk pre-generation utility) configuration in `mods/chunky/configs/`.
+Use this skill to inspect and modify **Chunky** (`Chunky-1.3.146.jar`, server-side chunk pre-generation utility) configuration in `server/mods/chunky/configs/`.
 
-> **Restart & Live Operations:** `mods/chunky/configs/config.json` is startup-loaded, so configuration changes require a server restart (or `/chunky reload` if supported). Pre-generation tasks themselves are managed live via `/chunky ...` commands over RCON/console.
+> **Restart & Live Operations:** `server/mods/chunky/configs/config.json` is startup-loaded, so configuration changes require a server restart (or `/chunky reload` if supported). Pre-generation tasks themselves are managed live via `/chunky ...` commands over RCON/console.
 
 ---
 
-## 1. Configuration Files Overview (`mods/chunky/configs/`)
+## 1. Configuration Files Overview (`server/mods/chunky/configs/`)
 
 | File | Purpose & Key Settings | Format |
 | :--- | :--- | :--- |
@@ -38,4 +38,4 @@ Use this skill to inspect and modify **Chunky** (`Chunky-1.3.146.jar`, server-si
    - `continueOnRestart`, `forceLoadExistingChunks`, and `silent` must be JSON booleans (`true` or `false`).
    - `updateInterval` must be an integer `>= 1`.
 2. **Excluded Runtime State:**
-   - Never place `tasks/` runtime state files (live pre-generation task definitions, progress, coordinates, and timestamps) or non-config artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/chunky/configs/`.
+   - Never place `tasks/` runtime state files (live pre-generation task definitions, progress, coordinates, and timestamps) or non-config artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/chunky/configs/`.

@@ -1,8 +1,8 @@
-# SimpleBackups — Configuration Rules (`mods/simplebackups/`)
+# SimpleBackups — Configuration Rules (`server/mods/simplebackups/`)
 
-## 1. Configuration Scope (`mods/simplebackups/configs/`)
-- Edit SimpleBackups configuration files directly inside `mods/simplebackups/configs/` (`simplebackups-common.toml` and `simplebackups-server.toml`).
-- For section details, schema conventions, and invariants, activate the [`simplebackups-config` skill](file:///home/wakaria/dev/minecraft-server/mods/simplebackups/.agents/skills/simplebackups-config/SKILL.md).
+## 1. Configuration Scope (`server/mods/simplebackups/configs/`)
+- Edit SimpleBackups configuration files directly inside `server/mods/simplebackups/configs/` (`simplebackups-common.toml` and `simplebackups-server.toml`).
+- For section details, schema conventions, and invariants, activate the [`simplebackups-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/simplebackups/.agents/skills/simplebackups-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Relative Output Path (`simplebackups-common.toml`):**
@@ -18,4 +18,4 @@
    - `maxDiskSize`: `<number> <B|KB|MB|GB|TB>` (e.g., `"25 GB"`).
 
 ## 3. Sanitized & Excluded Files
-- Never add backup archives (`*.zip`, `*.tar`, `*.gz`, `*.tgz`, `*.bak`, `*.tmp`, `*.lock`, `*.db`, `*.jar`) or `simplebackups/`, `logs/`, or `world/` directories to `mods/simplebackups/configs/`.
+- Never add backup archives (`*.zip`, `*.tar`, `*.gz`, `*.tgz`, `*.bak`, `*.tmp`, `*.lock`, `*.db`, `*.jar`) or `simplebackups/`, `logs/`, or `world/` directories to `server/mods/simplebackups/configs/`.

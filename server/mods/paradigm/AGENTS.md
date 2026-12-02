@@ -1,8 +1,8 @@
-# Paradigm Essentials — Configuration Rules (`mods/paradigm/`)
+# Paradigm Essentials — Configuration Rules (`server/mods/paradigm/`)
 
-## 1. Configuration Scope (`mods/paradigm/configs/`)
-- Edit Paradigm Essentials settings directly inside `mods/paradigm/configs/`.
-- For module descriptions, schema conventions, formatting tags, and placeholders, activate the [`paradigm-config` skill](file:///home/wakaria/dev/minecraft-server/mods/paradigm/.agents/skills/paradigm-config/SKILL.md).
+## 1. Configuration Scope (`server/mods/paradigm/configs/`)
+- Edit Paradigm Essentials settings directly inside `server/mods/paradigm/configs/`.
+- For module descriptions, schema conventions, formatting tags, and placeholders, activate the [`paradigm-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/paradigm/.agents/skills/paradigm-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **LuckPerms Single Source of Truth (`main.json`):**
@@ -12,6 +12,6 @@
    - `tablist.json` $\rightarrow$ `playerFormat.value` **must** contain `{prefix}{player_name}{suffix}`.
 
 ## 3. Sanitized & Excluded Files
-- `mods/paradigm/configs/cooldowns.json` must contain **only** `"commandCooldownSeconds"` and `"commandWarmupSeconds"` (never add `"cooldowns"` player UUID timestamps).
-- `mods/paradigm/configs/holograms.json` must contain **only** `"enabled"`, `"defaultViewDistance"`, `"defaultRefreshIntervalSeconds"`, and `"renderMode"` (never add `"holograms"` in-world coordinate definitions).
-- Never add `discord.json`, `storage.json`, `discovered_permissions.json`, `data/`, `libs/`, `icons/`, or `menus/` to `mods/paradigm/configs/`.
+- `server/mods/paradigm/configs/cooldowns.json` must contain **only** `"commandCooldownSeconds"` and `"commandWarmupSeconds"` (never add `"cooldowns"` player UUID timestamps).
+- `server/mods/paradigm/configs/holograms.json` must contain **only** `"enabled"`, `"defaultViewDistance"`, `"defaultRefreshIntervalSeconds"`, and `"renderMode"` (never add `"holograms"` in-world coordinate definitions).
+- Never add `discord.json`, `storage.json`, `discovered_permissions.json`, `data/`, `libs/`, `icons/`, or `menus/` to `server/mods/paradigm/configs/`.

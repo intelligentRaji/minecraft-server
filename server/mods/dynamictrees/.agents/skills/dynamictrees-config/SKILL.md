@@ -1,17 +1,17 @@
 ---
 name: dynamictrees-config
-description: Inspect and configure Dynamic Trees common and server settings (vanilla replacement, recipes, seasonal integration, seed drops/planting, tree growth/harvesting, falling trees, interaction, worldgen, and debug markers) in mods/dynamictrees/configs/.
+description: Inspect and configure Dynamic Trees common and server settings (vanilla replacement, recipes, seasonal integration, seed drops/planting, tree growth/harvesting, falling trees, interaction, worldgen, and debug markers) in server/mods/dynamictrees/configs/.
 ---
 
 # Dynamic Trees Configuration Guide (`dynamictrees-config`)
 
-Use this skill to inspect and modify **Dynamic Trees** (`modpack/server-client/DynamicTrees-1.20.1-1.4.11.jar`) configuration in `mods/dynamictrees/configs/`.
+Use this skill to inspect and modify **Dynamic Trees** (`modpack/server-client/DynamicTrees-1.20.1-1.4.11.jar`) configuration in `server/mods/dynamictrees/configs/`.
 
-> **Startup / World-Load Forge TOML Configs:** Both `config/dynamictrees-common.toml` and `world/serverconfig/dynamictrees-server.toml` are loaded at server startup / world load and are not live-reloadable via RCON. Restart `mc-forge-server` after making changes.
+> **Startup / World-Load Forge TOML Configs:** Both `config/dynamictrees-common.toml` and `world/serverconfig/dynamictrees-server.toml` are loaded at server startup / world load and are not live-reloadable via RCON. Restart the server after making changes.
 
 ---
 
-## 1. Configuration File Overview (`mods/dynamictrees/configs/`)
+## 1. Configuration File Overview (`server/mods/dynamictrees/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -125,6 +125,6 @@ Use this skill to inspect and modify **Dynamic Trees** (`modpack/server-client/D
    - Keep `swampOaksInWater` within `{"ROOTED", "SUNK", "DISABLED"}` and `axeDamageMode` within `{"VANILLA", "THICKNESS", "VOLUME"}`.
    - Keep all numeric keys within their Forge-defined ranges and keep `biocharBrewingBase`, `preferredSeasonMod`, and all `dimensionsBlacklist` entries as non-empty strings.
 2. **Restart Discipline:**
-   - Restart `mc-forge-server` after any edit to `config/dynamictrees-common.toml` or `world/serverconfig/dynamictrees-server.toml` so changes take effect.
+   - Restart the server after any edit to `config/dynamictrees-common.toml` or `world/serverconfig/dynamictrees-server.toml` so changes take effect.
 3. **Excluded Runtime & World State:**
-   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/dynamictrees/configs/`.
+   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/dynamictrees/configs/`.

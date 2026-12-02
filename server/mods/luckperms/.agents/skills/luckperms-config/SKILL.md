@@ -1,15 +1,15 @@
 ---
 name: luckperms-config
-description: Inspect and configure LuckPerms settings (storage, meta-formatting, inheritance, contexts, and OP behavior) in mods/luckperms/configs/.
+description: Inspect and configure LuckPerms settings (storage, meta-formatting, inheritance, contexts, and OP behavior) in server/mods/luckperms/configs/.
 ---
 
 # LuckPerms Configuration Guide (`luckperms-config`)
 
-Use this skill to inspect and modify **LuckPerms** configuration files in `mods/luckperms/configs/`.
+Use this skill to inspect and modify **LuckPerms** configuration files in `server/mods/luckperms/configs/`.
 
 ---
 
-## 1. Configuration Files Overview (`mods/luckperms/configs/`)
+## 1. Configuration Files Overview (`server/mods/luckperms/configs/`)
 
 | File | Purpose & Key Settings | Format |
 | :--- | :--- | :--- |
@@ -84,4 +84,4 @@ Use this skill to inspect and modify **LuckPerms** configuration files in `mods/
 5. **FCM Clans Suffix Reservation (Live LuckPerms Data):**
    - FCM Clans manages user suffixes at priority `100` (`lp user <uuid> meta setsuffix 100 "<tag>"`). Never overwrite or clear user suffixes.
 6. **Sanitized Configs Only:**
-   - Never add `*.db`, `*.mv.db`, `*.jar`, `libs/`, `translations/`, `*-storage/`, or `logs/` to `mods/luckperms/configs/`, and never commit non-empty database, Redis, or RabbitMQ credentials.
+   - Never add `*.db`, `*.mv.db`, `*.jar`, `libs/`, `translations/`, `*-storage/`, or `logs/` to `server/mods/luckperms/configs/`, and never commit non-empty database, Redis, or RabbitMQ credentials.

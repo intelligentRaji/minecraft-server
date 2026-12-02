@@ -1,8 +1,8 @@
-# AttributeFix — Configuration Rules (`mods/attributefix/`)
+# AttributeFix — Configuration Rules (`server/mods/attributefix/`)
 
-## 1. Configuration Scope (`mods/attributefix/configs/`)
-- Edit AttributeFix configuration directly inside `mods/attributefix/configs/attributefix.json`.
-- For schema details, active attribute overrides, and operational notes, activate the [`attributefix-config` skill](file:///home/wakaria/dev/minecraft-server/mods/attributefix/.agents/skills/attributefix-config/SKILL.md).
+## 1. Configuration Scope (`server/mods/attributefix/configs/`)
+- Edit AttributeFix configuration directly inside `server/mods/attributefix/configs/attributefix.json`.
+- For schema details, active attribute overrides, and operational notes, activate the [`attributefix-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/attributefix/.agents/skills/attributefix-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Valid JSON & Top-Level Schema (`attributefix.json`):**
@@ -14,7 +14,7 @@
    - Bounds must satisfy `min.default <= max.default` and `min.value <= max.value`.
 3. **Startup-Only Application & Restart Discipline:**
    - AttributeFix reads `attributefix.json` on server startup and does not support hot-reloading.
-   - Changes require restarting `mc-forge-server`. Before any restart, obtain explicit user confirmation and run `list` and `save-all` via RCON if players may be online.
+   - Changes require restarting the server (not hot-reloadable).
 
 ## 3. Sanitized & Excluded Files
-- Never place secrets, credentials, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `mods/attributefix/configs/`.
+- Never place secrets, credentials, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `server/mods/attributefix/configs/`.

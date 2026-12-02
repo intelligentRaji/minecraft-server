@@ -7,7 +7,7 @@ description: >-
 
 # Minecraft Google Drive Synchronization Runbook
 
-Procedures for keeping Google Drive in sync with the production modpack (`--env prod`, default: `$MC_PROD_DIR/modpack` or `deploy/prod/modpack/`) or dev modpack (`--env dev`: `$MC_DEV_DIR/modpack` or `deploy/dev/modpack/`).
+Procedures for keeping Google Drive in sync with the production modpack (`--env prod`, default: `$MC_PROD_DIR/modpack` or `deploy/prod/modpack/`) or local modpack (`--env local`: `$MC_LOCAL_DIR/modpack` or `deploy/local/modpack/`).
 
 ---
 
@@ -21,8 +21,8 @@ python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/s
 # Execute full two-way synchronization from production modpack:
 python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env prod
 
-# Optional: synchronize from dev modpack (deploy/dev/modpack/):
-python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env dev
+# Optional: synchronize from local modpack (deploy/local/modpack/):
+python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env local
 ```
 
 *(Note: `sync_mods_drive.py` checks filenames only. When replacing a mod patched in-place with the same filename, run Step 3 to trash the old remote jar before running `sync_mods_drive.py`.)*

@@ -74,11 +74,11 @@ def main() -> None:
     parser.add_argument("jars", nargs="*", help="Specific jar file names to trash on Google Drive")
     parser.add_argument(
         "--env",
-        choices=("prod", "dev"),
+        choices=("prod", "local"),
         default="prod",
         help=(
             "Source modpack environment for --prune: "
-            "prod ($MC_PROD_DIR/modpack, default) or dev ($MC_DEV_DIR/modpack)"
+            "prod ($MC_PROD_DIR/modpack, default) or local ($MC_LOCAL_DIR/modpack)"
         ),
     )
     parser.add_argument("--prune", action="store_true", help="Prune all files on Drive missing from local modpack/")

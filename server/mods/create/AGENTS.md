@@ -1,10 +1,10 @@
-# Create — Configuration Rules (`mods/create/`)
+# Create — Configuration Rules (`server/mods/create/`)
 
-## 1. Configuration Scope (`mods/create/configs/`)
-- Edit Create configuration directly inside `mods/create/configs/`:
+## 1. Configuration Scope (`server/mods/create/configs/`)
+- Edit Create configuration directly inside `server/mods/create/configs/`:
   - `config/create-common.toml` — Forge common configuration (`[worldgen]` terrain generation toggle).
   - `world/serverconfig/create-server.toml` — world server-side configuration (infrastructure, recipes, kinetics, stress values, contraptions, fluids, logistics, schematics, equipment, and trains).
-- For full section/key schemas, value ranges, enum options, and operational notes, activate the [`create-config` skill](file:///home/wakaria/dev/minecraft-server/mods/create/.agents/skills/create-config/SKILL.md).
+- For full section/key schemas, value ranges, enum options, and operational notes, activate the [`create-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/create/.agents/skills/create-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Valid Forge TOML Syntax & Numeric Ranges:**
@@ -19,4 +19,4 @@
    - `world/serverconfig/create-server.toml` is a world serverconfig; changes take effect on world/server restart (or via `/create config` / Forge config reload where supported).
 
 ## 3. Sanitized & Excluded Files
-- Never place runtime world or schematic state (`data/world/schematics/`, `data/world/data/`, `data/world/playerdata/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`, `*.nbt`) inside `mods/create/configs/`.
+- Never place runtime world or schematic state (`data/world/schematics/`, `data/world/data/`, `data/world/playerdata/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`, `*.nbt`) inside `server/mods/create/configs/`.

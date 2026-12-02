@@ -17,7 +17,7 @@
      - `I:"totalAllowedChunks"` — integer in `1..25` (default `25`)
      - `I:"chunksPerLoader"` — integer in `1..25` and `<= totalAllowedChunks` (default `25`)
 3. **Startup / Restart Behavior:**
-   - Static changes to `server/mods/chickenchunks/configs/ChickenChunks.cfg` take effect on `mc-forge-server` startup; coordinate with server restart rules if `mc-forge-server` is currently running.
+   - Static changes to `server/mods/chickenchunks/configs/ChickenChunks.cfg` take effect on server startup; coordinate with server restart rules if the server is currently running.
 
 ## 3. Security, Secrets & Runtime State Exclusions
 - **Mixed-File Runtime Isolation (`"playerRestrictions"`):** Never add a `"playerRestrictions" { ... }` block or key (nor its `# Specifies restrictions for each player...` runtime block) to `server/mods/chickenchunks/configs/ChickenChunks.cfg`. Per-player UUID chunkloader overrides are managed live in-game via `/chickenchunks restrict player ...` and belong exclusively to live server runtime state.

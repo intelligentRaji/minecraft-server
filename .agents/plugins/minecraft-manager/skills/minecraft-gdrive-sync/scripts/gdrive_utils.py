@@ -24,18 +24,18 @@ def find_repo_root() -> Path:
 
 
 def find_modpack_dir(env: str = "prod", *, must_exist: bool = True) -> Path:
-    """Resolve the modpack/ directory for 'prod' (default) or 'dev'."""
+    """Resolve the modpack/ directory for 'prod' (default) or 'local'."""
     repo_root = find_repo_root()
     if env == "prod":
         prod_env = os.environ.get("MC_PROD_DIR", "").strip()
         prod_dir = Path(prod_env) if prod_env else repo_root / "deploy" / "prod"
         modpack_dir = prod_dir / "modpack"
-    elif env == "dev":
-        dev_env = os.environ.get("MC_DEV_DIR", "").strip()
-        dev_dir = Path(dev_env) if dev_env else repo_root / "deploy" / "dev"
-        modpack_dir = dev_dir / "modpack"
+    elif env == "local":
+        local_env = os.environ.get("MC_LOCAL_DIR", "").strip()
+        local_dir = Path(local_env) if local_env else repo_root / "deploy" / "local"
+        modpack_dir = local_dir / "modpack"
     else:
-        raise ValueError(f"Unknown env '{env}' (expected 'prod' or 'dev').")
+        raise ValueError(f"Unknown env '{env}' (expected 'prod' or 'local').")
 
     if must_exist and not modpack_dir.is_dir():
         raise RuntimeError(f"Modpack directory does not exist for --env {env}: {modpack_dir}")

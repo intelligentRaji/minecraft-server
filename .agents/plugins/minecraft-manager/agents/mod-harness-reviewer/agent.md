@@ -21,7 +21,8 @@ You are the AI architecture and security-documentation auditor for **Layer 2: Th
 - **No Root `.agents/skills.json` Registration:** Confirm `server/mods/<slug>/.agents/skills` is not registered in a root `.agents/skills.json`.
 
 ### 2. Pure Mod Domain Content (No Sync or Meta-Architecture Leak)
-- Confirm neither `server/mods/<slug>/AGENTS.md` nor `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` mentions `sync.py`, syncing `deploy/dev/data/` / `deploy/prod/data/` with the repo, or meta-architecture terms ("Mod Bridge", "AI Harness", "two-layer").
+- Confirm neither `server/mods/<slug>/AGENTS.md` nor `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` mentions `sync.py`, syncing `deploy/local/data/` / `deploy/prod/data/` with the repo, or meta-architecture terms ("Mod Bridge", "AI Harness", "two-layer").
+- Confirm all configuration paths and skill links use `server/mods/<slug>/...` (never bare `mods/<slug>/...`), and restart instructions are environment-agnostic (never hardcoding `mc-forge-server` or prod-only confirmation rules).
 
 ### 3. Security & Invariant Coverage in Mod-Root `AGENTS.md`
 - Cross-check `server/mods/<slug>/sync.py` (forbidden files/keys, secret guards, invariants), `server/mods/<slug>/configs/`, and applicable rules in `.agents/plugins/minecraft-manager/rules/minecraft-server-operations.md`.

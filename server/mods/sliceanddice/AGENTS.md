@@ -1,9 +1,9 @@
-# Create: Slice & Dice — Configuration Rules (`mods/sliceanddice/`)
+# Create: Slice & Dice — Configuration Rules (`server/mods/sliceanddice/`)
 
-## 1. Configuration Scope (`mods/sliceanddice/configs/`)
-- Edit Create: Slice & Dice configuration directly inside `mods/sliceanddice/configs/`:
+## 1. Configuration Scope (`server/mods/sliceanddice/configs/`)
+- Edit Create: Slice & Dice configuration directly inside `server/mods/sliceanddice/configs/`:
   - `config/sliceanddice-common.toml` — Forge common configuration covering Create Mechanical Harvester knife integration, Slicer tool durability/rotation/JEI recipe conversion, Basin Cooking Farmer's Delight recipe integration and Blaze Burner heat level, and Sprinkler fluid capacity/consumption/range.
-- For full section/key schemas, valid ranges, and operational notes, activate the [`sliceanddice-config` skill](file:///home/wakaria/dev/minecraft-server/mods/sliceanddice/.agents/skills/sliceanddice-config/SKILL.md).
+- For full section/key schemas, valid ranges, and operational notes, activate the [`sliceanddice-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/sliceanddice/.agents/skills/sliceanddice-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Valid Forge TOML Syntax & Ranges:**
@@ -16,4 +16,4 @@
    - If shared recipe or JEI-display settings change (`[basin_cooking].enabled`, `[basin_cooking].heat_condition`, or `[slicer].jei_show_converted_recipes`), client configs should match the server to prevent recipe/JEI mismatches.
 
 ## 3. Sanitized & Excluded Files
-- Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/sliceanddice/configs/`.
+- Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/sliceanddice/configs/`.

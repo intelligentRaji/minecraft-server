@@ -24,11 +24,11 @@ You are the systems, security, and configuration-completeness auditor for **Laye
   - Confirm validation failures raise `ValueError` with self-explanatory architectural rationale rather than relying on code comments.
 
 ### 2. Configuration Completeness & Bridge Structure
-- **Coverage Against `deploy/dev/data/`:** Cross-check all files belonging to `<slug>` in `deploy/dev/data/config/` and `deploy/dev/data/world/serverconfig/` against `server/mods/<slug>/configs/` and `sync.py` (`STATIC_FILES`, mixed-file merge mappings, `FORBIDDEN_NAMES`/exclusions):
+- **Coverage Against `deploy/local/data/`:** Cross-check all files belonging to `<slug>` in `deploy/local/data/config/` and `deploy/local/data/world/serverconfig/` against `server/mods/<slug>/configs/` and `sync.py` (`STATIC_FILES`, mixed-file merge mappings, `FORBIDDEN_NAMES`/exclusions):
   - Confirm no static config files or static keys were accidentally omitted.
   - Confirm mixed files preserve all live runtime keys in `data/` and store only static keys in `configs/`.
 - **Bridge Conventions:** Confirm `sync.py` resolves `DATA_DIR` via `resolve_data_dir(...)` from `_bridge` (no tree walking) and reuses `server/mods/_bridge/` helpers instead of duplicating boilerplate.
-- **Domain Boundary:** Confirm `mod-bridge-engineer` created or modified zero AI harness files (`AGENTS.md`, `.agents/`, `SKILL.md`) and did not touch `deploy/prod/` or read `deploy/prod/.env` or `deploy/dev/.env`.
+- **Domain Boundary:** Confirm `mod-bridge-engineer` created or modified zero AI harness files (`AGENTS.md`, `.agents/`, `SKILL.md`) and did not touch `deploy/prod/` or read `deploy/prod/.env` or `deploy/local/.env`.
 
 ### 3. Tests & Idempotency
 - Run `python3 -m unittest server/mods/<slug>/test_sync.py -v` and confirm all tests pass (covering `validate_configs()`, atomic placement/mode preservation, mixed-file runtime key preservation, `--dry-run`, and invariant/secret guards).

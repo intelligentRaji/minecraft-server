@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reusable RCON helper for executing commands against mc-forge-dev or mc-forge-server."""
+"""Reusable RCON helper for executing commands against mc-forge-local or mc-forge-server."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ENV_CONTAINERS: dict[str, str] = {
-    "dev": "mc-forge-dev",
+    "local": "mc-forge-local",
     "prod": "mc-forge-server",
 }
 DEFAULT_TIMEOUT_SECONDS = 30
@@ -31,11 +31,11 @@ def run_rcon_batch(
     commands: list[str],
     dry_run: bool = False,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
-    env: str = "dev",
+    env: str = "local",
 ) -> str:
     """Execute one or more Minecraft commands sequentially via rcon-cli."""
     if env not in ENV_CONTAINERS:
-        raise ValueError(f"Unknown env '{env}' (expected 'dev' or 'prod').")
+        raise ValueError(f"Unknown env '{env}' (expected 'local' or 'prod').")
     container_name = ENV_CONTAINERS[env]
 
     cleaned = [cmd.strip().lstrip("/") for cmd in commands if cmd.strip()]
@@ -76,7 +76,7 @@ def run_rcon(
     command: str,
     dry_run: bool = False,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
-    env: str = "dev",
+    env: str = "local",
 ) -> str:
     """Execute a single Minecraft command via rcon-cli."""
     return run_rcon_batch([command], dry_run=dry_run, timeout=timeout, env=env)
@@ -84,7 +84,9 @@ def run_rcon(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Execute one or more Minecraft commands via RCON on dev (mc-forge-dev) or prod (mc-forge-server)."
+        description=(
+            "Execute one or more Minecraft commands via RCON on local (mc-forge-local) or prod (mc-forge-server)."
+        )
     )
     parser.add_argument(
         "commands",
@@ -93,9 +95,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--env",
-        choices=("dev", "prod"),
-        default="dev",
-        help="Target server environment: dev (mc-forge-dev, default) or prod (mc-forge-server)",
+        choices=("local", "prod"),
+        default="local",
+        help="Target server environment: local (mc-forge-local, default) or prod (mc-forge-server)",
     )
     parser.add_argument(
         "--dry-run",

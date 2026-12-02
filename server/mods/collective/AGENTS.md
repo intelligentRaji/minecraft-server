@@ -27,8 +27,8 @@
      - `serverLanguage` — non-empty Minecraft locale code matching `^[a-z0-9]+(_[a-z0-9]+)*$` (default `"en_us"`)
      - `itemNameTranslationMode` — one of `"auto"`, `"server"`, or `"client"` (default `"auto"`)
 3. **Startup-Only Application & Restart Discipline:**
-   - Static changes to `server/mods/collective/configs/config/serilum/collective.json` are startup-only and take effect after restarting `mc-forge-server`.
-   - Never restart a running `mc-forge-server` without explicit user confirmation; when players may be online, check `list` and run `save-all` via RCON before any planned restart.
+   - Static changes to `server/mods/collective/configs/config/serilum/collective.json` are startup-only and take effect after restarting the server.
+   - Coordinate with server restart rules before restarting a running server.
 
 ## 3. Sanitized & Excluded Files (Security & Runtime State Isolation)
 - **Shared Directory Isolation (`config/serilum/`):** `config/serilum/` is shared on the server with sibling Serilum mods such as `doubledoors.json`. Never add `doubledoors.json` or any other Serilum mod config to `server/mods/collective/configs/`.

@@ -1,10 +1,10 @@
-# Passive Skill Tree — Configuration Rules (`mods/skilltree/`)
+# Passive Skill Tree — Configuration Rules (`server/mods/skilltree/`)
 
-## 1. Configuration Scope (`mods/skilltree/configs/`)
-- Edit Passive Skill Tree configuration directly inside `mods/skilltree/configs/`:
+## 1. Configuration Scope (`server/mods/skilltree/configs/`)
+- Edit Passive Skill Tree configuration directly inside `server/mods/skilltree/configs/`:
   - `skilltree-common.toml` — shared Forge common configuration (skill points, gem drops, equipment sockets, amnesia scroll, grindstone XP, and mixtures).
   - `skilltree-server.toml` — world/server-side overrides for skill points, amnesia scroll, and grindstone XP.
-- For full section/key schemas, value ranges, and operational notes, activate the [`skilltree-config` skill](file:///home/wakaria/dev/minecraft-server/mods/skilltree/.agents/skills/skilltree-config/SKILL.md).
+- For full section/key schemas, value ranges, and operational notes, activate the [`skilltree-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/skilltree/.agents/skills/skilltree-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Valid Forge TOML Syntax & Ranges:**
@@ -17,4 +17,4 @@
    - `skilltree-server.toml` overrides server-side `["Skill Points"]`, `["Amnesia Scroll"]`, and `[Experience]` settings for the world. Keep `skilltree-common.toml` and `skilltree-server.toml` aligned when tuning those shared sections so client UI and server progression stay consistent.
 
 ## 3. Sanitized & Excluded Files
-- Never place runtime or player state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/skilltree/configs/`.
+- Never place runtime or player state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/skilltree/configs/`.

@@ -6,17 +6,17 @@ description: Declarative invariants for Minecraft server operations, permissions
 # Minecraft Server Operations & Plugin Architecture
 
 ### Zero-Downtime & Restart Discipline
-- **Live Changes First:** Never restart or stop `mc-forge-server` (`prod`) or `mc-forge-dev` (`dev`) for live-capable changes (LuckPerms groups/permissions, scoreboard teams, `op`/`deop`, gamerules, or whitelist updates).
-- **When Restarts Are Valid:** Only restart `mc` when server mods (`deploy/dev/modpack/` or `deploy/prod/modpack/` `server-only/` / `server-client/` synced to `data/mods/`) or startup-only configs (`server.properties`, `deploy/dev/docker-compose.yml`, `deploy/prod/docker-compose.prod.yml`, non-reloadable mod configs) change.
-- **Core `server.properties` Source of Truth:** Edit `server.properties` keys via environment variables in `deploy/dev/docker-compose.yml` / `deploy/dev/.env` (dev) or `deploy/prod/docker-compose.prod.yml` (prod; user-managed `deploy/prod/.env`). `itzg/minecraft-server` regenerates `server.properties` on startup—never edit `deploy/dev/data/server.properties` or `deploy/prod/data/server.properties` directly.
+- **Live Changes First:** Never restart or stop `mc-forge-server` (`prod`) or `mc-forge-local` (`local`) for live-capable changes (LuckPerms groups/permissions, scoreboard teams, `op`/`deop`, gamerules, or whitelist updates).
+- **When Restarts Are Valid:** Only restart `mc` when server mods (`server-only` / `server-client` synced from `modsync-api` into `data/mods/`) or startup-only configs (`server.properties`, `deploy/local/docker-compose.yml`, `deploy/prod/docker-compose.yml`, non-reloadable mod configs in `server/mods/<slug>/configs/`) change.
+- **Core `server.properties` Source of Truth:** Edit `server.properties` keys via environment variables in `deploy/local/docker-compose.yml` / `deploy/local/.env` (`local`) or `deploy/prod/docker-compose.yml` / `deploy/prod/.env` (`prod`). `itzg/minecraft-server` regenerates `server.properties` on startup—never edit `deploy/local/data/server.properties` or `deploy/prod/data/server.properties` directly.
 
 ### Production Isolation & Secret Guardrails
-- **Never Edit `deploy/prod/` Directly:** Production runtime files (`deploy/prod/runtime/`), modpack jars (`deploy/prod/modpack/`), and state (`deploy/prod/data/`) are managed solely via `python3 -m ci sync-prod` / `make prod-*` targets.
-- **Never Read `.env` Secret Files:** Do not inspect or read `deploy/prod/.env`, `deploy/dev/.env`, or `.env` secret values.
+- **Production Workflow & Isolation:** `deploy/prod/` runs published GHCR images (`mc-server:prod`, `modsync-api:prod`) with `MODSYNC_LOCKFILE_CHECK=strict`. Never hand-edit `deploy/prod/modpack/` or `deploy/prod/data/` config files; prod modpack updates are reconciled from the pulled `modsync-api` image via `make prod-modpack` and rolled out via `cd deploy/prod && make update` after merging changes to `main`.
+- **Never Read `.env` Secret Files:** Do not inspect or read `deploy/prod/.env`, `deploy/local/.env`, or `.env` secret values.
 
 ### Environment-Scoped Restarts & Disruptive Action Guardrails
-- **Dev (`mc-forge-dev`) Autonomous Restarts Allowed:** Agents may autonomously run `make dev-up`, `make dev-restart`, `make dev-reload`, `make dev-logs`, and `make dev-status` on `dev` (`mc-forge-dev`) when validating mod or configuration changes.
-- **Prod (`mc-forge-server`) Explicit Confirmation:** Obtain user confirmation before running `stop`, `kick`, `ban`, `whitelist off`, or restarting/stopping/updating `mc-forge-server` (`make prod-restart`, `make prod-down`, `make prod-update`).
+- **Local (`mc-forge-local`) Autonomous Operations Allowed:** Agents may autonomously run `make build`, `make local-up`, `make local-down`, `make local-restart`, `make local-reload`, `make local-logs`, `make local-status`, `make local-lock`, and `make local-sync-modpack` on `local` (`mc-forge-local`) when developing and validating mod or configuration changes.
+- **Prod (`mc-forge-server`) Explicit Confirmation:** Obtain user confirmation before running `stop`, `kick`, `ban`, `whitelist off`, `make prod-modpack`, or starting/restarting/stopping/updating `mc-forge-server` (`cd deploy/prod && make pull|up|restart|update|down|reload`).
 - **Prod Pre-Check:** When players may be online on `prod`, check `list` and run `save-all` via `minecraft-rcon` (`--env prod`) before any planned container restart or update.
 
 ### Skill & Script Decoupling

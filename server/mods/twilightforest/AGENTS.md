@@ -1,9 +1,9 @@
-# Twilight Forest — Configuration Rules (`mods/twilightforest/`)
+# Twilight Forest — Configuration Rules (`server/mods/twilightforest/`)
 
-## 1. Configuration Scope (`mods/twilightforest/configs/`)
-- Edit Twilight Forest configuration directly inside `mods/twilightforest/configs/`:
+## 1. Configuration Scope (`server/mods/twilightforest/configs/`)
+- Edit Twilight Forest configuration directly inside `server/mods/twilightforest/configs/`:
   - `config/twilightforest-common.toml` — Forge common configuration covering portal & dimension rules, Keepsake Casket UUID locking, Skull Candles, default item enchantments, boss drop chests, cloud block precipitation distance, Dimension Settings, Uncrafting Table rules, Magic Trees cores, and Shield Parrying.
-- For full section/key schemas, valid ranges, and operational notes, activate the [`twilightforest-config` skill](file:///home/wakaria/dev/minecraft-server/mods/twilightforest/.agents/skills/twilightforest-config/SKILL.md).
+- For full section/key schemas, valid ranges, and operational notes, activate the [`twilightforest-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/twilightforest/.agents/skills/twilightforest-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Exact Root Schema (18 Root Keys):**
@@ -22,5 +22,5 @@
    - `["Dimension Settings"]` (`newPlayersSpawnInTF`, `portalForNewPlayer`) are not reversible without world/player spawn consequences.
 
 ## 3. Excluded Files
-- Do not include client-only (`twilightforest-client.toml`) or per-world server (`twilightforest-server.toml`) config files in `mods/twilightforest/configs/`.
-- Never place runtime or world state (`world/`, `logs/`, `mods/`) or secrets, databases, or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/twilightforest/configs/`.
+- Do not include client-only (`twilightforest-client.toml`) or per-world server (`twilightforest-server.toml`) config files in `server/mods/twilightforest/configs/`.
+- Never place runtime or world state (`world/`, `logs/`, `mods/`) or secrets, databases, or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/twilightforest/configs/`.

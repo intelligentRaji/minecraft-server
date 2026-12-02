@@ -1,17 +1,17 @@
 ---
 name: ferritecore-config
-description: Inspect and configure FerriteCore server-side memory optimization mixin toggles (blockstate, model, multipart, neighbor lookup, and quad deduplication) in mods/ferritecore/configs/.
+description: Inspect and configure FerriteCore server-side memory optimization mixin toggles (blockstate, model, multipart, neighbor lookup, and quad deduplication) in server/mods/ferritecore/configs/.
 ---
 
 # FerriteCore Configuration Guide (`ferritecore-config`)
 
-Use this skill to inspect and modify **FerriteCore** (`ferritecore-6.0.1-forge.jar`, server-only memory optimization mod) configuration in `mods/ferritecore/configs/`.
+Use this skill to inspect and modify **FerriteCore** (`ferritecore-6.0.1-forge.jar`, server-only memory optimization mod) configuration in `server/mods/ferritecore/configs/`.
 
-> **Startup-Only Configuration:** FerriteCore mixin options are applied during JVM/Forge mixin bootstrap on server start and are not hot-reloadable. Changes in `mods/ferritecore/configs/config/ferritecore-mixin.toml` require a `mc-forge-server` restart to take effect. Always obtain explicit user confirmation and run `list` and `save-all` via RCON if players may be online before restarting.
+> **Startup-Only Configuration:** FerriteCore mixin options are applied during JVM/Forge mixin bootstrap on server start and are not hot-reloadable. Changes in `server/mods/ferritecore/configs/config/ferritecore-mixin.toml` require restarting the server to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/ferritecore/configs/`)
+## 1. Configuration File Overview (`server/mods/ferritecore/configs/`)
 
 | File | Purpose | Format |
 | :--- | :--- | :--- |
@@ -48,4 +48,4 @@ All 11 options are top-level TOML booleans (`true` or `false`).
    - `multipartDeduplication = true` requires `cacheMultipartPredicates = true`. If disabling `cacheMultipartPredicates`, you must also set `multipartDeduplication = false`.
    - `replacePropertyMap = true` requires `replaceNeighborLookup = true`. If disabling `replaceNeighborLookup`, you must also set `replacePropertyMap = false`.
 3. **Excluded Runtime State & Artifacts:**
-   - Never place secrets, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `mods/ferritecore/configs/`.
+   - Never place secrets, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `server/mods/ferritecore/configs/`.
