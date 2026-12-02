@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -73,6 +74,43 @@ class BuildImagesTests(unittest.TestCase):
             code = images.build_images(ROOT, ["modsync-api"], tag="dev", dry_run=True, runner=runner)
         self.assertEqual(code, 0)
         self.assertIn("[DRY-RUN] docker build --tag ghcr.io/intelligentraji/modsync-api:dev", out.getvalue())
+
+
+class StagingTests(unittest.TestCase):
+    def test_modsync_api_build_sees_lockfile_and_copy_is_removed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "modsync_api").mkdir()
+            (root / "modpack.lock.json").write_text('{"schema_version": 1}', encoding="utf-8")
+            staged = root / "modsync_api" / "modpack.lock.json"
+            seen: list[str] = []
+
+            def runner(cmd: list[str]) -> int:
+                seen.append(staged.read_text(encoding="utf-8"))
+                return 0
+
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = images.build_images(root, ["modsync-api"], runner=runner)
+
+            self.assertEqual(code, 0)
+            self.assertEqual(seen, ['{"schema_version": 1}'])
+            self.assertFalse(staged.exists())
+            self.assertIn("+ stage modpack.lock.json -> modsync_api/", out.getvalue())
+
+    def test_copy_is_removed_when_build_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "modsync_api").mkdir()
+            (root / "modpack.lock.json").write_text("{}", encoding="utf-8")
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = images.build_images(root, ["modsync-api"], runner=lambda cmd: 1)
+
+            self.assertEqual(code, 1)
+            self.assertFalse((root / "modsync_api" / "modpack.lock.json").exists())
+
+    def test_mc_server_stages_nothing(self) -> None:
+        self.assertEqual(images.staged_files(images.select_image_specs(["mc-server"])[0]), [])
 
 
 class BuildCliTests(unittest.TestCase):

@@ -12,7 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 from unittest.mock import patch
 
@@ -39,7 +39,7 @@ class SyncModsCliTest(unittest.TestCase):
         self,
         *,
         manifest_status: int = 200,
-    ) -> Iterator[tuple[str, list[tuple[str, str | None]], bytes]]:
+    ) -> Generator[tuple[str, list[tuple[str, str | None]], bytes]]:
         create_bytes = b"create-api-payload"
         requests_seen: list[tuple[str, str | None]] = []
         manifest_payload = {

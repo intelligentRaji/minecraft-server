@@ -8,6 +8,7 @@ environment gets the same commands through the image: `docker compose exec modsy
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import urllib.error
@@ -19,6 +20,7 @@ LOCAL_API_URL = "http://127.0.0.1:8080"
 INVITE_URL_SCHEME = "modsync"
 HTTP_URL_SCHEMES = frozenset({"http", "https"})
 HTTP_TIMEOUT_SECONDS = 10.0
+HTTP_CONFLICT = 409
 
 Sender = Callable[[urllib.request.Request], tuple[int, str]]
 
@@ -71,9 +73,22 @@ def reload_manifest(env: Mapping[str, str], *, base_url: str = LOCAL_API_URL, se
         headers={"X-Admin-Token": token, "User-Agent": "modsync-admin/1.0"},
     )
     status, body = send(request)
+    lockfile_summary = _lockfile_summary(body)
+    if status == HTTP_CONFLICT and lockfile_summary:
+        raise AdminError(f"Reloaded, but mods are blocked (strict lockfile check): {lockfile_summary}")
     if not 200 <= status < 300:
         raise AdminError(f"POST {request.full_url} returned HTTP {status}: {body}")
-    return body
+    return f"{body}\nLockfile: {lockfile_summary}" if lockfile_summary else body
+
+
+def _lockfile_summary(body: str) -> str:
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return ""
+    lockfile = data.get("lockfile") if isinstance(data, dict) else None
+    summary = lockfile.get("summary") if isinstance(lockfile, dict) else None
+    return summary if isinstance(summary, str) else ""
 
 
 def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) -> int:

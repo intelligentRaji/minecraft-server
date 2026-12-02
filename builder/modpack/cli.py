@@ -6,6 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .image_lock import load_lockfile_from_image
 from .reconcile import generate_lockfile, stage_assets_from_dir, sync_modpack_from_lock
 from .schema import ALL_CATEGORIES, DEFAULT_LOCK_FILENAME, dump_lockfile, load_lockfile
 
@@ -49,7 +50,15 @@ def parse_args(argv: list[str] | None = None, repo_root: Path | None = None) -> 
         "sync",
         help="Reconcile a modpack directory from assets/ matching modpack.lock.json.",
     )
-    sync_cmd.add_argument("--lock", type=Path, default=root / DEFAULT_LOCK_FILENAME)
+    lock_source = sync_cmd.add_mutually_exclusive_group()
+    lock_source.add_argument("--lock", type=Path, default=root / DEFAULT_LOCK_FILENAME)
+    lock_source.add_argument(
+        "--from-image",
+        metavar="IMAGE",
+        default=None,
+        help="Use the lockfile baked into a modsync-api image (e.g. ghcr.io/intelligentraji/modsync-api:prod) "
+        "instead of --lock.",
+    )
     sync_cmd.add_argument(
         "--modpack-dir",
         type=Path,
@@ -99,12 +108,17 @@ def main(argv: list[str] | None = None, *, repo_root: Path | None = None) -> int
             return 0
 
         if args.subcommand == "sync":
-            lock = load_lockfile(args.lock)
+            if args.from_image:
+                lock = load_lockfile_from_image(args.from_image)
+                lock_label = f"{args.from_image} lockfile"
+            else:
+                lock = load_lockfile(args.lock)
+                lock_label = str(args.lock)
             categories = _parse_categories(args.categories)
             modpack_dir = args.modpack_dir.resolve()
             assets_dir = args.assets_dir.resolve()
             mode = "DRY-RUN" if args.dry_run else "SYNC"
-            print(f"=== [{mode}] Reconciling {modpack_dir} from {assets_dir} ({args.lock}) ===")
+            print(f"=== [{mode}] Reconciling {modpack_dir} from {assets_dir} ({lock_label}) ===")
             _, updated, removed, unchanged = sync_modpack_from_lock(
                 lock,
                 modpack_dir,

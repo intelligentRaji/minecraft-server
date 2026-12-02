@@ -1,7 +1,8 @@
 .DEFAULT_GOAL := help
-.PHONY: help lint test build client-build client-e2e
+.PHONY: help lint test build prod-modpack client-build client-e2e
 
 MC_LOCAL_DIR ?= deploy/local
+MC_PROD_DIR ?= deploy/prod
 
 help: ## Show root targets and environment Makefile shortcuts
 	@echo "Usage: make <target>"
@@ -17,6 +18,11 @@ local-%:
 
 build: ## Build Docker images from source (IMAGES="mc-server modsync-api", TAG=dev)
 	python3 -m builder build $(IMAGES) --tag $(or $(TAG),dev)
+
+prod-modpack: ## Sync $(MC_PROD_DIR)/modpack from the lockfile in prod's pulled modsync-api image (DRY=1 previews)
+	@image="$$(docker compose --project-directory $(MC_PROD_DIR) config --images | grep '/modsync-api:')" && \
+	test -n "$$image" || { echo "ERROR: no modsync-api image in $(MC_PROD_DIR)/docker-compose.yml" >&2; exit 1; } && \
+	python3 -m builder modpack sync --from-image "$$image" --modpack-dir $(MC_PROD_DIR)/modpack $(if $(DRY),--dry-run)
 
 lint: ## Run Ruff and Pyright checks across the repository
 	uv run ruff check .

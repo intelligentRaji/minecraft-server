@@ -11,6 +11,7 @@ Keep the Git repository strictly focused on **source code, Dockerfiles, and `mod
 | 1 — `modsync-api` admin mod delivery & pull-based `sync_mods` | ✅ Done | |
 | 2 — `mc-server` image & builder | ✅ Done, simplified | The builder only builds images (`python3 -m builder build`) and manages the lockfile. It does not generate environment folders. Environments are hand-maintained standalone directories. |
 | 3 — `modpack.lock.json` | ✅ Done, partially | Lockfile tracked at the repo root. `source`/`url` fields and the generator's Modrinth/Drive lookup are **not** implemented: jars come from the gitignored `assets/mods/`. |
+| Lockfile in the `modsync-api` image | ✅ Done | `modpack.lock.json` is baked into the image; modsync-api checks `modpack/` against it (`strict` in prod, `warn` in local). |
 | Automated prod deploy | ❌ Dropped | The self-hosted-runner deploy job was removed (unsafe on a public repo). CI only publishes images; rollouts are a manual `make update` in `deploy/prod`. |
 
 ---
@@ -45,6 +46,7 @@ minecraft-server/
   - `GET /api/admin/mods/{server-client,server-only}/{filename}` streams a jar over the internal Docker network.
   - `POST /api/reload` re-reads `modpack/` and pushes a WebSocket update when `server-client` changed.
 - **Admin CLI (in the image):** `python -m app.admin reload | invite-link`, used by the environments' `make reload` / `make invite-link`.
+- **Lockfile check:** the image carries `/app/modpack.lock.json` (staged into the build context by `python3 -m builder build` and the publish workflow). On startup, on reload, and on `/health` while blocked, `modpack/` is compared with it. `MODSYNC_LOCKFILE_CHECK=strict` (image default, prod) answers 503 on `/health`, manifests, and downloads until they match. `warn` (local, which mounts the checkout's lockfile) only logs.
 
 #### `mc-server` (`server/Dockerfile`, `FROM itzg/minecraft-server:latest`)
 - Bakes `sync_mods/`, `sync_mod_configurations/`, and filtered `server/mods/` into `/opt/mc-sync/` (zero `.jar`s and no tests in image layers).
@@ -78,7 +80,8 @@ deploy/<env>/              # own git repo; .env, data/, modpack/ are gitignored 
 
 1. **Change (local):** Edit `deploy/local/modpack/<category>/`, then `make lock` in `deploy/local`. This stages the jars into `assets/mods/` and regenerates `modpack.lock.json` (`python3 -m builder modpack generate`).
 2. **Review:** Commit `modpack.lock.json`. CI validates it (`python3 -m builder modpack check`).
-3. **Roll out (prod):** `python3 -m builder modpack sync --modpack-dir deploy/prod/modpack` reconciles prod's modpack from the lockfile + `assets/mods/`. Then run `make update` (server-side changes) or `make reload` (`client-only` changes) in `deploy/prod`.
+3. **Publish:** merging to `main` rebuilds `modsync-api:prod` with the new lockfile baked in.
+4. **Roll out (prod):** `make pull` in `deploy/prod`. Then `make prod-modpack` at the repo root, which runs `python3 -m builder modpack sync --from-image <prod modsync-api image>` and reconciles prod's modpack from the image's lockfile + `assets/mods/`. Then `make update` in `deploy/prod`. The strict check keeps Minecraft from starting if this step is skipped.
 
 ## Open Items
 
@@ -91,4 +94,5 @@ deploy/<env>/              # own git repo; .env, data/, modpack/ are gitignored 
 - `make lint` (Ruff + Pyright) and `make test` (server, bridge, per-mod, CI, builder, `modsync_api`, client) pass.
 - Security tests verify the client token receives HTTP `401`/`403` on `/api/admin/*` and `404` on `/api/mods/server-only/*`.
 - `mc-server` unit tests verify `/data/mods/` skips unchanged jars, verifies SHA-256 on download, prunes stale jars, and fails closed if `modsync-api` is unreachable or returns corrupt bytes.
+- `modsync_api` lockfile tests cover strict (503 + recovery), warn, off, and invalid lockfiles. `builder` tests cover lockfile staging and `--from-image`.
 - Live smoke test: `mc-forge-local` (`deploy/local`, `make up`) and `mc-forge-server` (`deploy/prod`, `make update`) boot cleanly and report `(healthy)`.

@@ -44,8 +44,11 @@ class ImagesForChangedPathsTests(unittest.TestCase):
     def test_changes_in_both_contexts_select_both(self) -> None:
         self.assertEqual(_names(["./server/Dockerfile", "modsync_api/pyproject.toml"]), ALL_IMAGES)
 
+    def test_lockfile_change_selects_only_modsync_api(self) -> None:
+        self.assertEqual(_names(["modpack.lock.json"]), ["modsync-api"])
+
     def test_unrelated_changes_select_nothing(self) -> None:
-        self.assertEqual(_names(["modpack.lock.json", "client/src/x.py", "docs/a.md"]), [])
+        self.assertEqual(_names(["client/src/x.py", "docs/a.md", "client/modpack.lock.json"]), [])
 
     def test_test_only_changes_select_nothing(self) -> None:
         paths = [
@@ -100,8 +103,13 @@ class ResolvePublishMatrixOutputsTests(unittest.TestCase):
         self.assertEqual(
             json.loads(outputs["include"]),
             [
-                {"image": "mc-server", "context": "server", "dockerfile": "server/Dockerfile"},
-                {"image": "modsync-api", "context": "modsync_api", "dockerfile": "modsync_api/Dockerfile"},
+                {"image": "mc-server", "context": "server", "dockerfile": "server/Dockerfile", "stage": ""},
+                {
+                    "image": "modsync-api",
+                    "context": "modsync_api",
+                    "dockerfile": "modsync_api/Dockerfile",
+                    "stage": "modpack.lock.json",
+                },
             ],
         )
 

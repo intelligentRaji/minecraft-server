@@ -5,8 +5,10 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import io
+import json
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,7 +19,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from builder import modpack  # noqa: E402
-from builder.modpack import sources  # noqa: E402
+from builder.modpack import image_lock, sources  # noqa: E402
 
 
 class ModpackLockTests(unittest.TestCase):
@@ -241,6 +243,72 @@ class ModpackLockTests(unittest.TestCase):
         self.assertIn("[OK]", out)
         self.assertTrue((self.assets_dir / "client-only" / "iris.jar").is_file())
         self.assertFalse((self.modpack_dir / "client-only" / "iris.jar").exists())
+
+
+class ImageLockTests(unittest.TestCase):
+    IMAGE = "ghcr.io/owner/modsync-api:prod"
+
+    def test_reads_lockfile_from_image_without_network(self) -> None:
+        payload = b"create"
+        body = {
+            "schema_version": 1,
+            "mods": [
+                {
+                    "category": "server-client",
+                    "filename": "create.jar",
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                    "size": len(payload),
+                }
+            ],
+        }
+        calls: list[list[str]] = []
+
+        def run(cmd: list[str]) -> subprocess.CompletedProcess[bytes]:
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(body).encode(), b"")
+
+        lock = image_lock.load_lockfile_from_image(self.IMAGE, run=run)
+
+        self.assertEqual([mod.filename for mod in lock.mods], ["create.jar"])
+        self.assertEqual(
+            calls,
+            [
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "--network",
+                    "none",
+                    "--entrypoint",
+                    "cat",
+                    self.IMAGE,
+                    "/app/modpack.lock.json",
+                ]
+            ],
+        )
+
+    def test_docker_failure_is_reported_with_stderr(self) -> None:
+        def run(cmd: list[str]) -> subprocess.CompletedProcess[bytes]:
+            return subprocess.CompletedProcess(cmd, 1, b"", b"No such file or directory")
+
+        with self.assertRaisesRegex(RuntimeError, "Could not read /app/modpack.lock.json from .*No such file"):
+            image_lock.load_lockfile_from_image(self.IMAGE, run=run)
+
+    def test_invalid_lockfile_in_image_names_the_image(self) -> None:
+        def run(cmd: list[str]) -> subprocess.CompletedProcess[bytes]:
+            return subprocess.CompletedProcess(cmd, 0, b"{}", b"")
+
+        with self.assertRaisesRegex(ValueError, "modsync-api:prod:/app/modpack.lock.json"):
+            image_lock.load_lockfile_from_image(self.IMAGE, run=run)
+
+    def test_cli_rejects_lock_and_from_image_together(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            modpack.parse_args(
+                ["sync", "--lock", "x.json", "--from-image", self.IMAGE, "--modpack-dir", "m"],
+                repo_root=Path("/repo"),
+            )
+        self.assertIn("not allowed with argument", err.getvalue())
+
 
 
 if __name__ == "__main__":
