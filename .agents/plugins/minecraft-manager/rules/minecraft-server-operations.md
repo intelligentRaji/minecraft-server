@@ -5,6 +5,13 @@ description: Declarative invariants for Minecraft server operations, permissions
 
 # Minecraft Server Operations & Plugin Architecture
 
+### Environment Resolution & Dev-Only Fallback
+- **Never Guess Target Environment:** If the user does not explicitly specify `local` (`dev`) or `prod` (`live`) for an environment-scoped task (RCON commands, roles, permissions, logs, status, restarts), **ask the user which environment to target** before acting. Activate **`minecraft-env-manager`** for the environment matrix and status checks, and always pass `--env local` or `--env prod` explicitly.
+- **Dev-Only vs. Prod-Capable Boundaries:** Live RCON commands, roles, permissions, stack status/logs, and rollouts of already-published images work on `prod`. Modifying static mod configs (`server/mods/<slug>/configs/`), changing the modpack (`deploy/local/modpack/`, `modpack.lock.json`), onboarding/removing mod harnesses, and building images (`make build`) are **dev-only (`local`)** and cannot be done directly on `prod`.
+- **Ask Before Falling Back to Dev:** When a user requests a change on `prod` (e.g., altering mod behavior, permissions, or settings), first determine whether it must be implemented statically (`server/mods/<slug>/configs/`, `modpack/`, `make build`) or can be executed live (`minecraft-rcon`, LuckPerms, `gamerule`):
+  - **If static/dev-only:** Tell the user why `prod` blocks direct edits (baked `:prod` images + `MODSYNC_LOCKFILE_CHECK=strict`) and that it must be done in `local` (dev), and **ask whether they would like to do it in `local` instead**.
+  - **If live-capable:** Proceed on `prod` (respecting `prod` confirmation guardrails for disruptive commands).
+
 ### Zero-Downtime & Restart Discipline
 - **Live Changes First:** Never restart or stop `mc-forge-server` (`prod`) or `mc-forge-local` (`local`) for live-capable changes (LuckPerms groups/permissions, scoreboard teams, `op`/`deop`, gamerules, or whitelist updates).
 - **When Restarts Are Valid:** Only restart `mc` when server mods (`server-only` / `server-client` synced from `modsync-api` into `data/mods/`) or startup-only configs (`server.properties`, `deploy/local/docker-compose.yml`, `deploy/prod/docker-compose.yml`, non-reloadable mod configs in `server/mods/<slug>/configs/`) change.

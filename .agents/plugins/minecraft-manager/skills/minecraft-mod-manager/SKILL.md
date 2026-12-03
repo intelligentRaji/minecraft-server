@@ -9,6 +9,8 @@ description: >-
 
 Step-by-step procedure for installing and configuring mods in the `local` workspace, updating `modpack.lock.json` / `assets/mods/`, and rolling verified releases out to `prod`.
 
+> **Dev-Only Modification Gate:** Adding, upgrading, patching, or removing mods cannot be done directly on `prod` (`MODSYNC_LOCKFILE_CHECK=strict` enforces `modpack.lock.json` baked into `modsync-api:prod` from `main`). If the user asks to modify mods on `prod`, explain this and ask whether they would like to do it in `local` (dev) first.
+
 ---
 
 ### Step 1: Discover & Inspect Mod Compatibility

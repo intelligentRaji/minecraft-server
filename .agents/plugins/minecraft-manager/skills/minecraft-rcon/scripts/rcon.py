@@ -96,8 +96,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--env",
         choices=("local", "prod"),
-        default="local",
-        help="Target server environment: local (mc-forge-local, default) or prod (mc-forge-server)",
+        required=True,
+        help="Target server environment (required): local (mc-forge-local) or prod (mc-forge-server)",
     )
     parser.add_argument(
         "--dry-run",

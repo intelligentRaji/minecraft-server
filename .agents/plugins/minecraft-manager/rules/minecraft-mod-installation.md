@@ -6,6 +6,7 @@ description: Declarative invariants and constraints for Minecraft mod management
 # Minecraft Mod Governance & Invariants
 
 ### Platform Precedence & Fallback
+- **Dev-Only Mod Changes (`local` First):** Installing, upgrading, patching, or removing mods (`deploy/local/modpack/`, `modpack.lock.json`, `assets/mods/`) is a `local` (dev) workflow and cannot be done directly on `prod`. If the user asks to modify mods directly on `prod`, explain that `prod` enforces `MODSYNC_LOCKFILE_CHECK=strict` from `main` and ask whether they would like to do it in `local` (dev) first.
 - **Modrinth First:** Always query and install from Modrinth (API or catalog) for Minecraft 1.20.1 Forge by default.
 - **Explicit Consent for Alternatives:** If a mod is absent from Modrinth, the agent must obtain user approval before downloading from alternative sources (e.g. CurseForge, GitHub). The request must provide: mod name, reason for absence, source URL, version, and mod loader.
 

@@ -12,6 +12,8 @@ description: >-
 
 Lifecycle runbook for configuring onboarded mods on demand and onboarding, maintaining, or removing per-mod slices under `server/mods/<slug>/`.
 
+> **Dev-Only Static Config Gate:** Static mod configs in `server/mods/<slug>/configs/` are mounted live only on `local` and baked into `mc-server:prod` from `main`. When a user requests a change on `prod`, first determine (from the target mod's `AGENTS.md` and `<slug>-config/SKILL.md`) whether it must be implemented statically or can be done live (e.g., via RCON/LuckPerms). If it must be implemented statically, tell the user it must be done in `local` (dev) and ask whether to proceed there; if it can be done live, hand off to `minecraft-rcon` / `minecraft-permission-manager` on `prod`.
+
 ---
 
 ### Step 1: Configure an Onboarded Mod

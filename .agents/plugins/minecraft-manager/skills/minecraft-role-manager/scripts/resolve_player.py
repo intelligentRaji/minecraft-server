@@ -67,8 +67,11 @@ def main() -> int:
     parser.add_argument(
         "--env",
         choices=("local", "prod"),
-        default="local",
-        help="Target environment: local ($MC_LOCAL_DIR/data, default deploy/local/data) or prod ($MC_PROD_DIR/data)",
+        required=True,
+        help=(
+            "Target environment (required): "
+            "local ($MC_LOCAL_DIR/data, default deploy/local/data) or prod ($MC_PROD_DIR/data)"
+        ),
     )
     args = parser.parse_args()
 
