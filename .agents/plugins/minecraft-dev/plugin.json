@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "minecraft-dev",
+  "displayName": "Minecraft Server Development",
+  "version": "1.0.0",
+  "description": "Development toolkit for Minecraft Forge 1.20.1 mod installation, lockfile sync, per-mod configuration bridges, and Google Drive modpack backups."
+}
