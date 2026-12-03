@@ -1,17 +1,17 @@
 ---
 name: modernfix-config
-description: Inspect and configure ModernFix performance, bugfix, and memory-optimization settings (async JEI plugin blacklist, mixin toggles, and stability level) in mods/modernfix/configs/.
+description: Inspect and configure ModernFix performance, bugfix, and memory-optimization settings (async JEI plugin blacklist, mixin toggles, and stability level) in server/mods/modernfix/configs/.
 ---
 
 # ModernFix Configuration Guide (`modernfix-config`)
 
-Use this skill to inspect and modify **ModernFix** (`modernfix-forge-5.27.91+mc1.20.1.jar`, performance, bugfix, and memory-optimization mod) configuration in `mods/modernfix/configs/`.
+Use this skill to inspect and modify **ModernFix** (`modernfix-forge-5.27.91+mc1.20.1.jar`, performance, bugfix, and memory-optimization mod) configuration in `server/mods/modernfix/configs/`.
 
-> **Startup-Only Configuration:** ModernFix mixins and common settings are applied at JVM/Forge launch, so changes in `mods/modernfix/configs/` require a `mc-forge-server` restart to take effect. Always obtain explicit user confirmation and run `list` and `save-all` via RCON if players may be online before restarting.
+> **Startup-Only Configuration:** ModernFix mixins and common settings are applied at JVM/Forge launch, so changes in `server/mods/modernfix/configs/` require restarting the server to take effect.
 
 ---
 
-## 1. Configuration Files Overview (`mods/modernfix/configs/`)
+## 1. Configuration Files Overview (`server/mods/modernfix/configs/`)
 
 | File | Purpose & Key Settings | Format |
 | :--- | :--- | :--- |
@@ -52,4 +52,4 @@ The file lists all available mixin options as commented-out defaults (`#  <key>=
    - Only valid `mixin.*=true|false` and `stability_level=GA|BETA|ALPHA` keys are allowed.
    - No unexpected keys may be present.
 3. **Excluded Runtime State & Artifacts:**
-   - Never place secrets, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `mods/modernfix/configs/`.
+   - Never place secrets, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `server/mods/modernfix/configs/`.

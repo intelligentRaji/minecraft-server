@@ -1,17 +1,17 @@
 ---
 name: twilightforest-config
-description: Inspect and configure Twilight Forest common settings (portals, Keepsake Casket locking, skull candles, boss drop chests, cloud precipitation, dimension spawn settings, Uncrafting Table, Magic Trees, and Shield Parrying) in mods/twilightforest/configs/.
+description: Inspect and configure Twilight Forest common settings (portals, Keepsake Casket locking, skull candles, boss drop chests, cloud precipitation, dimension spawn settings, Uncrafting Table, Magic Trees, and Shield Parrying) in server/mods/twilightforest/configs/.
 ---
 
 # Twilight Forest Configuration Guide (`twilightforest-config`)
 
-Use this skill to inspect and modify **The Twilight Forest** (`modpack/server-client/twilightforest-1.20.1-4.3.2508-universal.jar`) configuration in `mods/twilightforest/configs/`.
+Use this skill to inspect and modify **The Twilight Forest** (`modpack/server-client/twilightforest-1.20.1-4.3.2508-universal.jar`) configuration in `server/mods/twilightforest/configs/`.
 
 > **Startup / World-Load Forge TOML Config:** `config/twilightforest-common.toml` is not live-reloadable via RCON; changes require a server restart to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/twilightforest/configs/`)
+## 1. Configuration File Overview (`server/mods/twilightforest/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -82,5 +82,5 @@ Use this skill to inspect and modify **The Twilight Forest** (`modpack/server-cl
 3. **Restart Discipline:**
    - `config/twilightforest-common.toml` is loaded at startup/world-load and is not live-reloadable via RCON; restart the server after changes.
 4. **Excluded Files & Runtime State:**
-   - Do not include `twilightforest-client.toml` or `twilightforest-server.toml` in `mods/twilightforest/configs/`.
-   - Never place runtime or world state (`world/`, `logs/`, `mods/`) or secrets, databases, or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/twilightforest/configs/`.
+   - Do not include `twilightforest-client.toml` or `twilightforest-server.toml` in `server/mods/twilightforest/configs/`.
+   - Never place runtime or world state (`world/`, `logs/`, `mods/`) or secrets, databases, or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/twilightforest/configs/`.

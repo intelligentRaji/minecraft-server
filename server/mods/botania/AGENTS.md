@@ -1,9 +1,9 @@
-# Botania — Configuration Rules (`mods/botania/`)
+# Botania — Configuration Rules (`server/mods/botania/`)
 
-## 1. Configuration Scope (`mods/botania/configs/`)
-- Edit Botania configuration directly inside `mods/botania/configs/`:
+## 1. Configuration Scope (`server/mods/botania/configs/`)
+- Edit Botania configuration directly inside `server/mods/botania/configs/`:
   - `config/botania-common.toml` — Forge common configuration covering mana animations, flower binding checks, Hand of Ender pickpocketing, Mana Enchanter, Relic system, Ring of Magnetization controls, block-breaking particles, mana spreader sound and raytrace prediction, Mana Lens harvest levels, Garden of Glass world/lexicon settings, and Rannuncarpus item/mod blacklists.
-- For full section/key schemas, valid ranges, and operational notes, activate the [`botania-config` skill](file:///home/wakaria/dev/minecraft-server/mods/botania/.agents/skills/botania-config/SKILL.md).
+- For full section/key schemas, valid ranges, and operational notes, activate the [`botania-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/botania/.agents/skills/botania-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Valid Forge TOML Syntax & Ranges:**
@@ -17,5 +17,5 @@
    - Keep shared gameplay settings (`manaEnchanter`, `relics`, `invertMagnetRing`, `harvestLevels`, `gardenOfGlass.spawnWithLexicon`) aligned with client configs when applicable to avoid progression or interaction discrepancies.
 
 ## 3. Excluded Files
-- Do not include client-only (`botania-client.toml`) or per-world server (`botania-server.toml`) config files in `mods/botania/configs/`.
-- Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/botania/configs/`.
+- Do not include client-only (`botania-client.toml`) or per-world server (`botania-server.toml`) config files in `server/mods/botania/configs/`.
+- Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/botania/configs/`.

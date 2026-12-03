@@ -1,23 +1,23 @@
 ---
 name: moonlight-config
-description: Inspect and configure Moonlight Lib common settings (dynamic resource clearing, multi-threaded asset generation, debug registry dumps, and global datapacks folder) in mods/moonlight/configs/.
+description: Inspect and configure Moonlight Lib common settings (dynamic resource clearing, multi-threaded asset generation, debug registry dumps, and global datapacks folder) in server/mods/moonlight/configs/.
 ---
 
 # Moonlight Lib Configuration Guide (`moonlight-config`)
 
-Use this skill to inspect and modify **Moonlight Lib** configuration in `mods/moonlight/configs/`.
+Use this skill to inspect and modify **Moonlight Lib** configuration in `server/mods/moonlight/configs/`.
 
 > **Startup Forge TOML Config:** `config/moonlight-common.toml` is loaded at startup and is not live-reloadable via RCON; changes require a server restart to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/moonlight/configs/`)
+## 1. Configuration File Overview (`server/mods/moonlight/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
 | `config/moonlight-common.toml` | Common settings for dynamic resource memory cleanup, multi-threaded asset generation, debug registry dumps, and global datapack loading. | TOML |
 
-Only `config/moonlight-common.toml` belongs in `mods/moonlight/configs/`.
+Only `config/moonlight-common.toml` belongs in `server/mods/moonlight/configs/`.
 
 ---
 
@@ -35,7 +35,7 @@ Only `config/moonlight-common.toml` belongs in `mods/moonlight/configs/`.
 ## 3. Mandatory Invariants
 
 1. **Single Config File Scope:**
-   - Only `config/moonlight-common.toml` belongs in `mods/moonlight/configs/`.
+   - Only `config/moonlight-common.toml` belongs in `server/mods/moonlight/configs/`.
 2. **Debug Flag Coupling:**
    - If `extra_children_debug = true`, then `extra_debug` **must** also be `true`.
    - Keep `extra_debug = false` and `extra_children_debug = false` in production unless actively debugging.
@@ -44,5 +44,5 @@ Only `config/moonlight-common.toml` belongs in `mods/moonlight/configs/`.
 4. **Restart Discipline:**
    - `config/moonlight-common.toml` is a startup-loaded Forge TOML file; restart the server after making changes.
 5. **Excluded Files & Runtime State:**
-   - Never place runtime datapack contents (e.g., `moonlight-global-datapacks/`), debug dumps (`blocktypes_debug.txt`), `logs/`, `world/`, `mods/`, or any credential/secret files in `mods/moonlight/configs/`.
-   - Never place binary or runtime artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/moonlight/configs/`.
+   - Never place runtime datapack contents (e.g., `moonlight-global-datapacks/`), debug dumps (`blocktypes_debug.txt`), `logs/`, `world/`, `mods/`, or any credential/secret files in `server/mods/moonlight/configs/`.
+   - Never place binary or runtime artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/moonlight/configs/`.

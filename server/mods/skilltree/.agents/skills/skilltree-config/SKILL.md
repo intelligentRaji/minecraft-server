@@ -1,17 +1,17 @@
 ---
 name: skilltree-config
-description: Inspect and configure Passive Skill Tree settings (skill points, levelup costs, gem drops, equipment sockets, amnesia scrolls, grindstone XP, and mixtures) in mods/skilltree/configs/.
+description: Inspect and configure Passive Skill Tree settings (skill points, levelup costs, gem drops, equipment sockets, amnesia scrolls, grindstone XP, and mixtures) in server/mods/skilltree/configs/.
 ---
 
 # Passive Skill Tree Configuration Guide (`skilltree-config`)
 
-Use this skill to inspect and modify **Passive Skill Tree** (`modpack/server-client/PassiveSkillTree-1.20.1-BETA-0.6.14a-all.jar`) configuration in `mods/skilltree/configs/`.
+Use this skill to inspect and modify **Passive Skill Tree** (`modpack/server-client/PassiveSkillTree-1.20.1-BETA-0.6.14a-all.jar`) configuration in `server/mods/skilltree/configs/`.
 
 > **Startup-Only Forge TOML Configs:** Changes to `skilltree-common.toml` and `skilltree-server.toml` take effect on server start/restart. Note that `skilltree-server.toml` overrides server-side `["Skill Points"]`, `["Amnesia Scroll"]`, and `[Experience]` settings for the world.
 
 ---
 
-## 1. Configuration Files Overview (`mods/skilltree/configs/`)
+## 1. Configuration Files Overview (`server/mods/skilltree/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -93,4 +93,4 @@ Use this skill to inspect and modify **Passive Skill Tree** (`modpack/server-cli
 3. **Common vs. Server Alignment:**
    - Because `skilltree-server.toml` overrides server-side `["Skill Points"]`, `["Amnesia Scroll"]`, and `[Experience]` settings, keep shared keys aligned across both files when adjusting progression or XP values.
 4. **Excluded Runtime & Player State:**
-   - Never place runtime or player state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/skilltree/configs/`.
+   - Never place runtime or player state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/skilltree/configs/`.

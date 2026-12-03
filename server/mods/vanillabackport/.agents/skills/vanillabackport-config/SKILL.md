@@ -1,17 +1,17 @@
 ---
 name: vanillabackport-config
-description: Inspect and configure Vanilla Backport common settings (Tricky Trials, Armored Paws, Bundles of Bravery, The Garden Awakens, Spring to Life, Chase the Skies, Hot as Lava, Copper Age, Mounts of Mayhem, Chaos Cubed, and Wilderness Bound) in mods/vanillabackport/configs/.
+description: Inspect and configure Vanilla Backport common settings (Tricky Trials, Armored Paws, Bundles of Bravery, The Garden Awakens, Spring to Life, Chase the Skies, Hot as Lava, Copper Age, Mounts of Mayhem, Chaos Cubed, and Wilderness Bound) in server/mods/vanillabackport/configs/.
 ---
 
 # Vanilla Backport Configuration Guide (`vanillabackport-config`)
 
-Use this skill to inspect and modify **Vanilla Backport** (`modpack/server-client/VanillaBackport-forge-1.20.1-1.2.2.jar`) configuration in `mods/vanillabackport/configs/`.
+Use this skill to inspect and modify **Vanilla Backport** (`modpack/server-client/VanillaBackport-forge-1.20.1-1.2.2.jar`) configuration in `server/mods/vanillabackport/configs/`.
 
 > **Startup & World-Generation Config:** `config/vanillabackport-common.toml` is a startup-only Forge common configuration (not live-reloadable via RCON); any edits require a server restart to take effect. Worldgen toggles (e.g., `pale_garden`, `has_sulfur_caves`, `has_dappled_forest`, `fallen_trees`, foliage, and loot/feature generation) only affect **newly generated chunks**—existing generated chunks remain unchanged.
 
 ---
 
-## 1. Configuration File Overview (`mods/vanillabackport/configs/`)
+## 1. Configuration File Overview (`server/mods/vanillabackport/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -129,4 +129,4 @@ Use this skill to inspect and modify **Vanilla Backport** (`modpack/server-clien
    - Restart the server after modifying `config/vanillabackport-common.toml`.
    - Worldgen toggles only affect newly generated chunks; existing chunks are unaffected.
 7. **Excluded Runtime & World State:**
-   - Never place runtime or world state (`logs/`, `world/`, `mods/`) or binary/log/secret artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/vanillabackport/configs/`.
+   - Never place runtime or world state (`logs/`, `world/`, `mods/`) or binary/log/secret artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/vanillabackport/configs/`.

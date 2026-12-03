@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "minecraft-ops",
+  "displayName": "Minecraft Server Operations",
+  "version": "1.0.0",
+  "description": "Runtime operations toolkit for environment resolution (local vs. prod), RCON administration, player roles, and LuckPerms permissions."
+}

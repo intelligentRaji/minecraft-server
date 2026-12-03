@@ -1,17 +1,17 @@
 ---
 name: simplebackups-config
-description: Inspect and configure SimpleBackups settings (backup schedule, retention, compression, error handling, ignore rules, mod compatibility, and command permissions) in mods/simplebackups/configs/.
+description: Inspect and configure SimpleBackups settings (backup schedule, retention, compression, error handling, ignore rules, mod compatibility, and command permissions) in server/mods/simplebackups/configs/.
 ---
 
 # SimpleBackups Configuration Guide (`simplebackups-config`)
 
-Use this skill to inspect and modify **SimpleBackups** configuration files in `mods/simplebackups/configs/`.
+Use this skill to inspect and modify **SimpleBackups** configuration files in `server/mods/simplebackups/configs/`.
 
 > **Restart Required:** Changes to SimpleBackups TOML configuration files require a server restart to take effect.
 
 ---
 
-## 1. Configuration Files Overview (`mods/simplebackups/configs/`)
+## 1. Configuration Files Overview (`server/mods/simplebackups/configs/`)
 
 | File | Purpose & Key Settings | Format |
 | :--- | :--- | :--- |
@@ -80,4 +80,4 @@ Paths and patterns in this section are relative to the world directory:
    - `compressionLevel` must be within `-1..9`.
    - `maxDiskSize` must match `<number> <B|KB|MB|GB|TB>`.
 4. **Sanitized Configs Only:**
-   - Never place backup archives (`*.zip`, `*.tar`, `*.gz`, `*.tgz`, `*.bak`, `*.tmp`, `*.lock`, `*.db`, `*.jar`) or `simplebackups/`, `logs/`, or `world/` directories inside `mods/simplebackups/configs/`.
+   - Never place backup archives (`*.zip`, `*.tar`, `*.gz`, `*.tgz`, `*.bak`, `*.tmp`, `*.lock`, `*.db`, `*.jar`) or `simplebackups/`, `logs/`, or `world/` directories inside `server/mods/simplebackups/configs/`.

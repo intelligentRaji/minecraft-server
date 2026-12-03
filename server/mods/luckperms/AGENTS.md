@@ -1,8 +1,8 @@
-# LuckPerms — Configuration Rules (`mods/luckperms/`)
+# LuckPerms — Configuration Rules (`server/mods/luckperms/`)
 
-## 1. Configuration Scope (`mods/luckperms/configs/`)
-- Edit LuckPerms configuration files directly inside `mods/luckperms/configs/` (`luckperms.conf` and `contexts.json`).
-- For section details, schema conventions, and invariants, activate the [`luckperms-config` skill](file:///home/wakaria/dev/minecraft-server/mods/luckperms/.agents/skills/luckperms-config/SKILL.md).
+## 1. Configuration Scope (`server/mods/luckperms/configs/`)
+- Edit LuckPerms configuration files directly inside `server/mods/luckperms/configs/` (`luckperms.conf` and `contexts.json`).
+- For section details, schema conventions, and invariants, activate the [`luckperms-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/luckperms/.agents/skills/luckperms-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Local H2 Storage (`luckperms.conf`):**
@@ -15,5 +15,5 @@
    - FCM Clans manages user suffixes at priority `100` (`lp user <uuid> meta setsuffix 100 "<tag>"`). Never overwrite or clear user suffixes.
 
 ## 3. Sanitized & Excluded Files
-- Never add `luckperms-h2-v2.mv.db` (or any `*.db`, `*.mv.db`, `*.jar`), `libs/`, `translations/`, `yaml-storage/`, `json-storage/`, `hocon-storage/`, `toml-storage/`, or `logs/` to `mods/luckperms/configs/`.
-- Never commit non-empty database, Redis, or RabbitMQ credentials in `mods/luckperms/configs/luckperms.conf`.
+- Never add `luckperms-h2-v2.mv.db` (or any `*.db`, `*.mv.db`, `*.jar`), `libs/`, `translations/`, `yaml-storage/`, `json-storage/`, `hocon-storage/`, `toml-storage/`, or `logs/` to `server/mods/luckperms/configs/`.
+- Never commit non-empty database, Redis, or RabbitMQ credentials in `server/mods/luckperms/configs/luckperms.conf`.

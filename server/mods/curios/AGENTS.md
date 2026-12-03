@@ -1,10 +1,10 @@
-# Curios — Configuration Rules (`mods/curios/`)
+# Curios — Configuration Rules (`server/mods/curios/`)
 
-## 1. Configuration Scope (`mods/curios/configs/`)
-- Edit Curios configuration directly inside `mods/curios/configs/`:
+## 1. Configuration Scope (`server/mods/curios/configs/`)
+- Edit Curios configuration directly inside `server/mods/curios/configs/`:
   - `config/curios-common.toml` — Forge common configuration defining custom or modified Curios slot definitions (`slots`).
   - `world/serverconfig/curios-server.toml` — Forge server/world configuration controlling death-retention behavior (`keepCurios`) and Curios menu layout (`[menu]` and `[menu.experimental]`).
-- For full section/key schemas, valid ranges, and operational notes, activate the [`curios-config` skill](file:///home/wakaria/dev/minecraft-server/mods/curios/.agents/skills/curios-config/SKILL.md).
+- For full section/key schemas, valid ranges, and operational notes, activate the [`curios-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/curios/.agents/skills/curios-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Valid Forge TOML Syntax, Enums & Ranges:**
@@ -18,4 +18,4 @@
    - If `slots` in `curios-common.toml` is modified, keep client configs aligned with the server to avoid slot/UI desyncs.
 
 ## 3. Sanitized & Excluded Files
-- Never place per-player curio inventories/tags (`data/world/playerdata/`), world/runtime state (`data/world/`, `data/logs/`, `data/mods/`), or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/curios/configs/`.
+- Never place per-player curio inventories/tags (`data/world/playerdata/`), world/runtime state (`data/world/`, `data/logs/`, `data/mods/`), or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/curios/configs/`.

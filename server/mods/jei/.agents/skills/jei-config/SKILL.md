@@ -1,19 +1,19 @@
 ---
 name: jei-config
-description: Inspect and configure Just Enough Items (JEI) server-side cheat-mode permissions (operator, creative mode, and /give permissions) in mods/jei/configs/.
+description: Inspect and configure Just Enough Items (JEI) server-side cheat-mode permissions (operator, creative mode, and /give permissions) in server/mods/jei/configs/.
 ---
 
 # Just Enough Items Configuration Guide (`jei-config`)
 
-Use this skill to inspect and configure **Just Enough Items** (`jei`) server-side cheat permissions in `mods/jei/configs/`.
+Use this skill to inspect and configure **Just Enough Items** (`jei`) server-side cheat permissions in `server/mods/jei/configs/`.
 
-> **Startup-Only Configuration:** JEI server-side settings are read during dedicated server initialization and world load; they are not hot-reloadable. Edits made in `mods/jei/configs/` require an `mc-forge-server` restart to take effect. Always obtain explicit user confirmation and run `list` and `save-all` via RCON if players may be online before restarting.
+> **Startup-Only Configuration:** JEI server-side settings are read during dedicated server initialization and world load; they are not hot-reloadable. Edits made in `server/mods/jei/configs/` require restarting the server to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/jei/configs/`)
+## 1. Configuration File Overview (`server/mods/jei/configs/`)
 
-JEI server configuration uses mezz's custom INI format (`mezz_config`). Two file paths are maintained in `mods/jei/configs/`:
+JEI server configuration uses mezz's custom INI format (`mezz_config`). Two file paths are maintained in `server/mods/jei/configs/`:
 
 | File | Purpose | Format |
 | :--- | :--- | :--- |
@@ -70,5 +70,5 @@ JEI server INI files define a single `[permissions]` section with inline comment
 2. **Dual-File Synchronization:**
    - Always update both `config/jei/server/world/default/jei-server.ini` and `world/serverconfig/jei/jei-server.ini` in tandem with identical values.
 3. **Excluded & Client-Only Files:**
-   - Do NOT add client-side JEI configs (`jei-client.ini`, `jei-mod-id-format.ini`, sort-order `.ini` files, or `blacklist.cfg`) to `mods/jei/configs/`.
-   - Never place runtime state directories (`logs/`, `mods/`, `playerdata/`, `region/`, `entities/`, `poi/`), world backups (`world_backup_*`), symlinks, secrets, or binary/archive artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `mods/jei/configs/`.
+   - Do NOT add client-side JEI configs (`jei-client.ini`, `jei-mod-id-format.ini`, sort-order `.ini` files, or `blacklist.cfg`) to `server/mods/jei/configs/`.
+   - Never place runtime state directories (`logs/`, `mods/`, `playerdata/`, `region/`, `entities/`, `poi/`), world backups (`world_backup_*`), symlinks, secrets, or binary/archive artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `server/mods/jei/configs/`.

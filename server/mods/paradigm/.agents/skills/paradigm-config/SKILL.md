@@ -1,15 +1,15 @@
 ---
 name: paradigm-config
-description: Inspect and configure Paradigm Essentials settings (chat, tablist, MOTD, AFK, announcements, restarts, tickets, commands, cooldowns, holograms, emojis, and language strings) in mods/paradigm/configs/.
+description: Inspect and configure Paradigm Essentials settings (chat, tablist, MOTD, AFK, announcements, restarts, tickets, commands, cooldowns, holograms, emojis, and language strings) in server/mods/paradigm/configs/.
 ---
 
 # Paradigm Essentials Configuration Guide (`paradigm-config`)
 
-Use this skill to inspect and modify **Paradigm Essentials** configuration files in `mods/paradigm/configs/`.
+Use this skill to inspect and modify **Paradigm Essentials** configuration files in `server/mods/paradigm/configs/`.
 
 ---
 
-## 1. Configuration Files Overview (`mods/paradigm/configs/`)
+## 1. Configuration Files Overview (`server/mods/paradigm/configs/`)
 
 | File | Purpose & Key Settings | Schema Format |
 | :--- | :--- | :--- |

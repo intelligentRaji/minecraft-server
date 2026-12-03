@@ -1,17 +1,17 @@
 ---
 name: sliceanddice-config
-description: Inspect and configure Create: Slice & Dice common settings (Mechanical Harvester knife behavior, Slicer, Basin Cooking, and Sprinkler) in mods/sliceanddice/configs/.
+description: Inspect and configure Create: Slice & Dice common settings (Mechanical Harvester knife behavior, Slicer, Basin Cooking, and Sprinkler) in server/mods/sliceanddice/configs/.
 ---
 
 # Create: Slice & Dice Configuration Guide (`sliceanddice-config`)
 
-Use this skill to inspect and modify **Create: Slice & Dice** (`modpack/server-client/sliceanddice-forge-3.6.0.jar`) configuration in `mods/sliceanddice/configs/`.
+Use this skill to inspect and modify **Create: Slice & Dice** (`modpack/server-client/sliceanddice-forge-3.6.0.jar`) configuration in `server/mods/sliceanddice/configs/`.
 
 > **Startup / World-Load Forge TOML Config:** `config/sliceanddice-common.toml` is not live-reloadable via RCON; changes require a server restart to take effect. When modifying shared recipe or JEI settings (`[basin_cooking].enabled`, `[basin_cooking].heat_condition`, or `[slicer].jei_show_converted_recipes`), keep client configurations aligned with the server to avoid recipe or JEI display mismatches.
 
 ---
 
-## 1. Configuration File Overview (`mods/sliceanddice/configs/`)
+## 1. Configuration File Overview (`server/mods/sliceanddice/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -53,4 +53,4 @@ Use this skill to inspect and modify **Create: Slice & Dice** (`modpack/server-c
    - `config/sliceanddice-common.toml` is loaded at startup/world-load and is not live-reloadable via RCON; restart the server after changes.
    - Keep client configurations aligned with the server when modifying `[basin_cooking].enabled`, `[basin_cooking].heat_condition`, or `[slicer].jei_show_converted_recipes`.
 3. **Excluded Runtime & World State:**
-   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/sliceanddice/configs/`.
+   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/sliceanddice/configs/`.

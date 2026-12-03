@@ -1,17 +1,17 @@
 ---
 name: everycomp-config
-description: Inspect and configure Every Compat (Wood Good) settings (dynamic assets, creative tabs, tooltips, safe recipe/tab entry toggles, and conditional registration blacklists) in mods/everycomp/configs/.
+description: Inspect and configure Every Compat (Wood Good) settings (dynamic assets, creative tabs, tooltips, safe recipe/tab entry toggles, and conditional registration blacklists) in server/mods/everycomp/configs/.
 ---
 
 # Every Compat (Wood Good) Configuration Guide (`everycomp-config`)
 
-Use this skill to inspect and modify **Every Compat (Wood Good)** configuration in `mods/everycomp/configs/`.
+Use this skill to inspect and modify **Every Compat (Wood Good)** configuration in `server/mods/everycomp/configs/`.
 
 > **Startup Forge TOML Configs:** `config/everycomp-common.toml`, `config/everycomp-entries.toml`, and `config/everycomp-hazardous.toml` are loaded at startup and are not live-reloadable via RCON; changes require a server restart to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/everycomp/configs/`)
+## 1. Configuration File Overview (`server/mods/everycomp/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -103,5 +103,5 @@ All `blacklist` keys accept a list of valid, non-empty regex strings (default `[
 3. **Restart Discipline:**
    - All `everycomp-*.toml` files are loaded at startup and are not live-reloadable via RCON; restart the server after changes.
 4. **Excluded Files & Runtime State:**
-   - Do not include generated debug resource dumps, `logs/`, `world/`, `mods/`, or any credential/secret files in `mods/everycomp/configs/`.
-   - Never place binary or runtime artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/everycomp/configs/`.
+   - Do not include generated debug resource dumps, `logs/`, `world/`, `mods/`, or any credential/secret files in `server/mods/everycomp/configs/`.
+   - Never place binary or runtime artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/everycomp/configs/`.

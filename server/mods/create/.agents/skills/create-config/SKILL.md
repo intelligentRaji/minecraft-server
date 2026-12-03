@@ -1,17 +1,17 @@
 ---
 name: create-config
-description: Inspect and configure Create settings (worldgen, recipes, kinetics, stress values, contraptions, fluids, logistics, schematics, equipment, and trains) in mods/create/configs/.
+description: Inspect and configure Create settings (worldgen, recipes, kinetics, stress values, contraptions, fluids, logistics, schematics, equipment, and trains) in server/mods/create/configs/.
 ---
 
 # Create Configuration Guide (`create-config`)
 
-Use this skill to inspect and modify **Create** (`modpack/server-client/create-1.20.1-6.0.8.jar`) configuration in `mods/create/configs/`.
+Use this skill to inspect and modify **Create** (`modpack/server-client/create-1.20.1-6.0.8.jar`) configuration in `server/mods/create/configs/`.
 
 > **Reload & Restart Behavior:** `config/create-common.toml` is a startup-only Forge common config (requires server restart). `world/serverconfig/create-server.toml` is a world serverconfig loaded on server/world start (or via `/create config` / Forge config reload where supported; restart the server to guarantee all changes apply cleanly).
 
 ---
 
-## 1. Configuration Files Overview (`mods/create/configs/`)
+## 1. Configuration Files Overview (`server/mods/create/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -168,4 +168,4 @@ Per-generator stress capacity in Stress Units (non-negative float `>= 0.0`):
 1. **Valid TOML & Numeric Bounds:** Keep all keys/types valid TOML and within documented Forge ranges (e.g., `tickrateSyncTimer > 5`, `vaultCapacity` `1 ~ 2048`, `brassTunnelTimer` `1 ~ 10`, `maxSchematicPacketSize` `256 ~ 32767`, `maxTrackPlacementLength` `16 ~ 128`).
 2. **Allowed Enum Values:** Only use documented enum strings for `ignoreDeployerAttacks`, contraption movement policies (`movableSpawners`, `amethystMovement`, `movableObsidian`, `movableReinforcedDeepslate`), and `bottomlessFluidMode`.
 3. **Non-Negative Stress Values:** Every entry in `[kinetics.stressValues.v2.impact]` and `[kinetics.stressValues.v2.capacity]` must be `>= 0.0`.
-4. **Excluded Runtime State:** Never place `data/world/schematics/`, `data/world/data/`, `data/world/playerdata/`, `data/logs/`, `data/mods/`, or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`, `*.nbt`) inside `mods/create/configs/`.
+4. **Excluded Runtime State:** Never place `data/world/schematics/`, `data/world/data/`, `data/world/playerdata/`, `data/logs/`, `data/mods/`, or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`, `*.nbt`) inside `server/mods/create/configs/`.

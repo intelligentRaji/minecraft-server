@@ -1,9 +1,9 @@
-# Vanilla Backport — Configuration Rules (`mods/vanillabackport/`)
+# Vanilla Backport — Configuration Rules (`server/mods/vanillabackport/`)
 
-## 1. Configuration Scope (`mods/vanillabackport/configs/`)
-- Edit Vanilla Backport configuration directly inside `mods/vanillabackport/configs/`:
+## 1. Configuration Scope (`server/mods/vanillabackport/configs/`)
+- Edit Vanilla Backport configuration directly inside `server/mods/vanillabackport/configs/`:
   - `config/vanillabackport-common.toml` — Forge common TOML configuration across 11 update sections (`["Tricky Trials"]`, `["Armored Paws"]`, `["Bundles of Bravery"]`, `["The Garden Awakens"]`, `["Spring to Life"]`, `["Chase the Skies"]`, `["Hot as Lava"]`, `["Copper Age"]`, `["Mounts of Mayhem"]`, `["Chaos Cubed"]`, and `["Wilderness Bound"]`).
-- For full section/key schemas, valid ranges, current server values, and operational notes, activate the [`vanillabackport-config` skill](file:///home/wakaria/dev/minecraft-server/mods/vanillabackport/.agents/skills/vanillabackport-config/SKILL.md).
+- For full section/key schemas, valid ranges, current server values, and operational notes, activate the [`vanillabackport-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/vanillabackport/.agents/skills/vanillabackport-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Valid Forge TOML Structure & Strict Types:**
@@ -23,4 +23,4 @@
    - Worldgen toggles (such as `pale_garden`, `has_sulfur_caves`, `has_sulfur_springs`, `has_dappled_forest`, `fallen_trees`, `bushes`, `firefly_bushes`, `wildflowers`, `dry_grass`, `leaf_litter`, and `cactus_flowers`) only affect newly generated chunks; existing generated chunks remain unchanged.
 
 ## 3. Sanitized & Excluded Files
-- Never place runtime or world state (`logs/`, `world/`, `mods/`) or binary/log/secret artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/vanillabackport/configs/`.
+- Never place runtime or world state (`logs/`, `world/`, `mods/`) or binary/log/secret artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/vanillabackport/configs/`.

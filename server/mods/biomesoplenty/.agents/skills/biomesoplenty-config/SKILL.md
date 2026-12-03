@@ -1,17 +1,17 @@
 ---
 name: biomesoplenty-config
-description: Inspect and configure Biomes O' Plenty server-side settings (biome generation toggles, Wandering Trader trades, and TerraBlender Overworld/Nether region weights) in mods/biomesoplenty/configs/.
+description: Inspect and configure Biomes O' Plenty server-side settings (biome generation toggles, Wandering Trader trades, and TerraBlender Overworld/Nether region weights) in server/mods/biomesoplenty/configs/.
 ---
 
 # Biomes O' Plenty Configuration Guide (`biomesoplenty-config`)
 
-Use this skill to inspect and modify **Biomes O' Plenty** (`modpack/server-client/BiomesOPlenty-forge-1.20.1-19.0.0.96.jar`) configuration in `mods/biomesoplenty/configs/`.
+Use this skill to inspect and modify **Biomes O' Plenty** (`modpack/server-client/BiomesOPlenty-forge-1.20.1-19.0.0.96.jar`) configuration in `server/mods/biomesoplenty/configs/`.
 
 > **Startup & World-Generation Config:** All three files under `config/biomesoplenty/` are static server-side configurations (not live-reloadable via RCON); changes require a server restart to take effect. Toggling biomes or changing region weights only affects **newly generated chunks**—existing generated chunks remain unchanged.
 
 ---
 
-## 1. Configuration File Overview (`mods/biomesoplenty/configs/`)
+## 1. Configuration File Overview (`server/mods/biomesoplenty/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -64,4 +64,4 @@ Controls TerraBlender region weights for Biomes O' Plenty. Higher values increas
    - Restart the server after modifying any file under `config/biomesoplenty/`.
    - Remember that biome toggle and region weight changes only apply to newly generated chunks; existing chunks are unaffected.
 3. **Excluded Runtime & World State:**
-   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/biomesoplenty/configs/`.
+   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/biomesoplenty/configs/`.

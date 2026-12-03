@@ -1,17 +1,17 @@
 ---
 name: curios-config
-description: Inspect and configure Curios common slot definitions and server-side death-retention and menu layout settings in mods/curios/configs/.
+description: Inspect and configure Curios common slot definitions and server-side death-retention and menu layout settings in server/mods/curios/configs/.
 ---
 
 # Curios Configuration Guide (`curios-config`)
 
-Use this skill to inspect and modify **Curios** (`modpack/server-client/curios-forge-5.14.1+1.20.1.jar`) configuration in `mods/curios/configs/`.
+Use this skill to inspect and modify **Curios** (`modpack/server-client/curios-forge-5.14.1+1.20.1.jar`) configuration in `server/mods/curios/configs/`.
 
 > **Startup / World-Load Forge TOML Configs:** `config/curios-common.toml` and `world/serverconfig/curios-server.toml` are not live-reloadable via RCON; changes require a server restart to take effect. Additionally, changes to `slots` in `config/curios-common.toml` should match client configs to prevent slot/UI desyncs.
 
 ---
 
-## 1. Configuration File Overview (`mods/curios/configs/`)
+## 1. Configuration File Overview (`server/mods/curios/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -57,5 +57,5 @@ Use this skill to inspect and modify **Curios** (`modpack/server-client/curios-f
    - Restart the server after modifying `config/curios-common.toml` or `world/serverconfig/curios-server.toml`.
    - Keep client `curios-common.toml` aligned if `slots` is modified.
 3. **Excluded Runtime & World State:**
-   - Per-player curio inventories and tags live in `data/world/playerdata/` and are not part of `mods/curios/configs/`.
-   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/curios/configs/`.
+   - Per-player curio inventories and tags live in `data/world/playerdata/` and are not part of `server/mods/curios/configs/`.
+   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/curios/configs/`.

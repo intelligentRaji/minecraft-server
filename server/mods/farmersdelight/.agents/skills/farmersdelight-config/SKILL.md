@@ -1,17 +1,17 @@
 ---
 name: farmersdelight-config
-description: Inspect and configure Farmer's Delight common settings (trades, canvas signs, farming, crafting, vanilla item overrides, world generation, and tomato rope debug behavior) in mods/farmersdelight/configs/.
+description: Inspect and configure Farmer's Delight common settings (trades, canvas signs, farming, crafting, vanilla item overrides, world generation, and tomato rope debug behavior) in server/mods/farmersdelight/configs/.
 ---
 
 # Farmer's Delight Configuration Guide (`farmersdelight-config`)
 
-Use this skill to inspect and modify **Farmer's Delight** (`modpack/server-client/FarmersDelight-1.20.1-1.3.4.jar`) configuration in `mods/farmersdelight/configs/`.
+Use this skill to inspect and modify **Farmer's Delight** (`modpack/server-client/FarmersDelight-1.20.1-1.3.4.jar`) configuration in `server/mods/farmersdelight/configs/`.
 
 > **Startup / World-Load Forge TOML Config:** `config/farmersdelight-common.toml` is not live-reloadable via RCON; changes require a server restart to take effect. Additionally, changing shared gameplay, recipe, or stack-size settings (`enableVanillaCropCrates`, `enableStackableSoupItems`, `soupItemList`, `enableCookingPotRecipeBook`, or `enablePumpkinPieSneakToPlace`) requires matching client configs to prevent recipe/UI or stack-size desyncs.
 
 ---
 
-## 1. Configuration File Overview (`mods/farmersdelight/configs/`)
+## 1. Configuration File Overview (`server/mods/farmersdelight/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -68,4 +68,4 @@ Use this skill to inspect and modify **Farmer's Delight** (`modpack/server-clien
    - `config/farmersdelight-common.toml` is loaded at startup/world-load and is not live-reloadable via RCON; restart the server after changes.
    - Keep client configurations aligned with the server whenever modifying `enableVanillaCropCrates`, `enableStackableSoupItems`, `soupItemList`, `enableCookingPotRecipeBook`, or `enablePumpkinPieSneakToPlace`.
 3. **Excluded Runtime & World State:**
-   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/farmersdelight/configs/`.
+   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/farmersdelight/configs/`.

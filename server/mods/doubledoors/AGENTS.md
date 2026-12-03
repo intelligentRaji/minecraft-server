@@ -20,8 +20,8 @@
    - `"doorBlockBlacklist"` (`str`): Must be `""` (empty string) or a comma-separated list of Minecraft block resource locations matching `^[a-z0-9_.-]+:[a-z0-9_./-]+$` (no whitespace-only strings, no empty or trailing comma entries, and no un-namespaced block IDs).
    - `"enableModIncompatibilityCheck"` (`bool`): Strict JSON boolean (`true` or `false`).
 3. **Startup / Restart Discipline:**
-   - Double Doors settings (especially `"Enable Double Doors"`) are loaded on startup and require restarting `mc-forge-server` to take effect.
-   - Always obtain explicit user confirmation before restarting `mc-forge-server`, and run `list` and `save-all` via RCON if players may be online.
+   - Double Doors settings (especially `"Enable Double Doors"`) are loaded on startup and require restarting the server to take effect.
+   - Coordinate with server restart rules before restarting a running server.
 
 ## 3. Security, Secrets & Runtime State Exclusions
 - **Sibling Serilum Isolation:** Never place `collective.json` or any other sibling Serilum mod configs into `server/mods/doubledoors/configs/`; this directory exclusively owns `config/serilum/doubledoors.json`.

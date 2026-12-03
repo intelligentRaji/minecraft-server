@@ -1,17 +1,17 @@
 ---
 name: botania-config
-description: Inspect and configure Botania common settings (animations, flower binding, Hand of Ender, Mana Enchanter, Relics, Magnet Ring, particles, mana spreaders, lens harvest levels, Garden of Glass, and Rannuncarpus blacklists) in mods/botania/configs/.
+description: Inspect and configure Botania common settings (animations, flower binding, Hand of Ender, Mana Enchanter, Relics, Magnet Ring, particles, mana spreaders, lens harvest levels, Garden of Glass, and Rannuncarpus blacklists) in server/mods/botania/configs/.
 ---
 
 # Botania Configuration Guide (`botania-config`)
 
-Use this skill to inspect and modify **Botania** (`modpack/server-client/Botania-1.20.1-456-FORGE.jar`) configuration in `mods/botania/configs/`.
+Use this skill to inspect and modify **Botania** (`modpack/server-client/Botania-1.20.1-456-FORGE.jar`) configuration in `server/mods/botania/configs/`.
 
 > **Startup / World-Load Forge TOML Config:** `config/botania-common.toml` is not live-reloadable via RCON; changes require a server restart to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/botania/configs/`)
+## 1. Configuration File Overview (`server/mods/botania/configs/`)
 
 | File | Scope & Purpose | Format |
 | :--- | :--- | :--- |
@@ -61,5 +61,5 @@ Use this skill to inspect and modify **Botania** (`modpack/server-client/Botania
 2. **Restart Discipline:**
    - `config/botania-common.toml` is loaded at startup/world-load and is not live-reloadable via RCON; restart the server after changes.
 3. **Excluded Files & Runtime State:**
-   - Do not include `botania-client.toml` or `botania-server.toml` in `mods/botania/configs/`.
-   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `mods/botania/configs/`.
+   - Do not include `botania-client.toml` or `botania-server.toml` in `server/mods/botania/configs/`.
+   - Never place runtime or world state (`data/world/playerdata/`, `data/world/`, `data/logs/`, `data/mods/`) or binary/log artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`) inside `server/mods/botania/configs/`.

@@ -8,8 +8,8 @@ description: Inspect and configure Double Doors (1.20.1-7.5, Serilum) static set
 Use this skill to inspect and configure **Double Doors 1.20.1-7.5** (Serilum) in `server/mods/doubledoors/configs/config/serilum/doubledoors.json`.
 
 > **Operational & Restart Notes:**
-> - Double Doors settings (especially `"Enable Double Doors"`) are loaded on startup and require restarting **`mc-forge-server`** to take effect.
-> - Always obtain **explicit user confirmation** before restarting `mc-forge-server`, and run `list` and `save-all` via RCON if players may be online.
+> - Double Doors settings (especially `"Enable Double Doors"`) are loaded on startup and require restarting the server to take effect.
+> - Coordinate with server restart rules before restarting a running server.
 > - When `"Enable Double Doors"` is set to `false`, none of Double Doors' features run and its other settings are hidden in-game.
 
 ---

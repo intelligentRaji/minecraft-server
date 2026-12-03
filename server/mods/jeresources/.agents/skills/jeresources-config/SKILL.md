@@ -1,17 +1,17 @@
 ---
 name: jeresources-config
-description: Inspect and configure Just Enough Resources (JER) settings (JEI layout grid, DIY data, dev tooltips, enchantment/dimension blacklists, hidden tabs, and loot manager reloading) in mods/jeresources/configs/.
+description: Inspect and configure Just Enough Resources (JER) settings (JEI layout grid, DIY data, dev tooltips, enchantment/dimension blacklists, hidden tabs, and loot manager reloading) in server/mods/jeresources/configs/.
 ---
 
 # Just Enough Resources Configuration Guide (`jeresources-config`)
 
-Use this skill to inspect and modify **Just Enough Resources** (`jeresources`, server-client JEI resource/loot/world-gen integration mod) configuration in `mods/jeresources/configs/`.
+Use this skill to inspect and modify **Just Enough Resources** (`jeresources`, server-client JEI resource/loot/world-gen integration mod) configuration in `server/mods/jeresources/configs/`.
 
-> **Startup-Only Configuration:** Just Enough Resources settings are loaded during Forge startup and JEI plugin initialization and are not hot-reloadable. Changes in `mods/jeresources/configs/` require a `mc-forge-server` restart to take effect. Always obtain explicit user confirmation and run `list` and `save-all` via RCON if players may be online before restarting.
+> **Startup-Only Configuration:** Just Enough Resources settings are loaded during Forge startup and JEI plugin initialization and are not hot-reloadable. Changes in `server/mods/jeresources/configs/` require restarting the server to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/jeresources/configs/`)
+## 1. Configuration File Overview (`server/mods/jeresources/configs/`)
 
 | File | Purpose | Format |
 | :--- | :--- | :--- |
@@ -48,4 +48,4 @@ Both files share the exact same 8 top-level TOML keys:
 2. **Cross-File Consistency:**
    - Update both `config/jeresources-common.toml` and `config/jeresources.toml` together when changing shared settings unless an intentional divergence is required.
 3. **Excluded Runtime State & Artifacts:**
-   - Never place secrets, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `mods/jeresources/configs/`.
+   - Never place secrets, symlinks, runtime state directories (`logs/`, `world/`, `mods/`), or binary/archive/database artifacts (`*.jar`, `*.db`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar.gz`) inside `server/mods/jeresources/configs/`.

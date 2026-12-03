@@ -1,17 +1,17 @@
 ---
 name: corecommands-config
-description: Inspect and configure Core Commands static settings (/back command toggle and /rules list) in mods/corecommands/configs/.
+description: Inspect and configure Core Commands static settings (/back command toggle and /rules list) in server/mods/corecommands/configs/.
 ---
 
 # Core Commands Configuration Guide (`corecommands-config`)
 
-Use this skill to inspect and modify **Core Commands** (`corecommands-2.0.1.jar`) static configuration in `mods/corecommands/configs/`.
+Use this skill to inspect and modify **Core Commands** (`corecommands-2.0.1.jar`) static configuration in `server/mods/corecommands/configs/`.
 
-> **Restart & Live Operations:** `mods/corecommands/configs/config.json` and `mods/corecommands/configs/rules.json` are startup-loaded, so changes require a server restart (or mod reload if supported). Runtime features such as warps, spawn, homes, TPA requests, and AFK status are managed live via in-game/RCON commands (`/setwarp`, `/delwarp`, `/setspawn`, `/sethome`, `/tpa`, `/afk`) rather than editing runtime state files.
+> **Restart & Live Operations:** `server/mods/corecommands/configs/config.json` and `server/mods/corecommands/configs/rules.json` are startup-loaded, so changes require a server restart (or mod reload if supported). Runtime features such as warps, spawn, homes, TPA requests, and AFK status are managed live via in-game/RCON commands (`/setwarp`, `/delwarp`, `/setspawn`, `/sethome`, `/tpa`, `/afk`) rather than editing runtime state files.
 
 ---
 
-## 1. Configuration Files Overview (`mods/corecommands/configs/`)
+## 1. Configuration Files Overview (`server/mods/corecommands/configs/`)
 
 | File | Purpose & Key Settings | Format |
 | :--- | :--- | :--- |
@@ -49,4 +49,4 @@ Current entries:
 2. **Valid JSON & Element Types (`rules.json`):**
    - Must be a JSON array where every element is a non-empty string.
 3. **Excluded Runtime State:**
-   - Never place runtime player/world state files (`afkstatus.json`, `deathlocation.json`, `homes.json`, `lastlocation.json`, `lastmessagerecipient.json`, `logoutposition.json`, `playerjoinstatus.json`, `spawn.json`, `tparequests.json`, `warps.json`) or binary/log/archive artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar`, `*.gz`, `*.tgz`, `*.bak`) inside `mods/corecommands/configs/`.
+   - Never place runtime player/world state files (`afkstatus.json`, `deathlocation.json`, `homes.json`, `lastlocation.json`, `lastmessagerecipient.json`, `logoutposition.json`, `playerjoinstatus.json`, `spawn.json`, `tparequests.json`, `warps.json`) or binary/log/archive artifacts (`*.db`, `*.jar`, `*.log`, `*.tmp`, `*.lock`, `*.zip`, `*.tar`, `*.gz`, `*.tgz`, `*.bak`) inside `server/mods/corecommands/configs/`.

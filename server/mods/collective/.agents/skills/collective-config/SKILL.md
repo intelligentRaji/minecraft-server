@@ -8,8 +8,8 @@ description: Inspect and configure Collective (Serilum library mod for Forge 1.2
 Use this skill to inspect and modify **Collective 1.20.1-8.88** static server configuration in `server/mods/collective/configs/config/serilum/collective.json`.
 
 > **Operational & Restart Notes:**
-> - Collective reads `config/serilum/collective.json` on startup. Edits to `server/mods/collective/configs/config/serilum/collective.json` require restarting `mc-forge-server` to take effect.
-> - Obtain explicit user confirmation before restarting a running `mc-forge-server`. If players may be online, run `list` and `save-all` via RCON first.
+> - Collective reads `config/serilum/collective.json` on startup. Edits to `server/mods/collective/configs/config/serilum/collective.json` require restarting the server to take effect.
+> - Coordinate with server restart rules before restarting a running server.
 
 ---
 

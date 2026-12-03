@@ -1,19 +1,19 @@
 ---
 name: jade-config
-description: Inspect and configure Jade server-side plugin overrides and tooltip provider sort-order priorities in mods/jade/configs/.
+description: Inspect and configure Jade server-side plugin overrides and tooltip provider sort-order priorities in server/mods/jade/configs/.
 ---
 
 # Jade Configuration Guide (`jade-config`)
 
-Use this skill to inspect and configure **Jade** (`jade`, 1.20.1-Forge-11.13.3) server-side HUD/tooltip inspection settings in `mods/jade/configs/`.
+Use this skill to inspect and configure **Jade** (`jade`, 1.20.1-Forge-11.13.3) server-side HUD/tooltip inspection settings in `server/mods/jade/configs/`.
 
-> **Startup-Only Configuration:** Jade server-side settings are loaded during dedicated server initialization and are not hot-reloadable. Edits made in `mods/jade/configs/` require an `mc-forge-server` restart to take effect. Always obtain explicit user confirmation and run `list` and `save-all` via RCON if players may be online before restarting.
+> **Startup-Only Configuration:** Jade server-side settings are loaded during dedicated server initialization and are not hot-reloadable. Edits made in `server/mods/jade/configs/` require restarting the server to take effect.
 
 ---
 
-## 1. Configuration File Overview (`mods/jade/configs/`)
+## 1. Configuration File Overview (`server/mods/jade/configs/`)
 
-On a dedicated Forge server, Jade maintains two JSON configuration files in `mods/jade/configs/`:
+On a dedicated Forge server, Jade maintains two JSON configuration files in `server/mods/jade/configs/`:
 
 | File | Purpose | Format |
 | :--- | :--- | :--- |
@@ -68,10 +68,10 @@ Default providers (`20` entries, all mapped to `null`):
 ## 3. Mandatory Server Invariants
 
 1. **Exact Allowed Files:**
-   - Only `server-plugin-overrides.json` and `sort-order.json` belong in `mods/jade/configs/`.
+   - Only `server-plugin-overrides.json` and `sort-order.json` belong in `server/mods/jade/configs/`.
 2. **Valid JSON & Key Constraints:**
    - Both files must parse as JSON objects (`dict`) with non-empty string keys.
    - `sort-order.json` values must strictly be `null` or finite numbers (`int`/`float`, not `bool`).
    - No credentials, tokens, or secrets may be stored in either file.
 3. **Excluded Client-Only Files:**
-   - Do NOT add client-only Jade configurations (`jade.json`, `disabled_plugins.json`, `hide-blocks.json`, `hide-entities.json`, `hide-mob-effects.json`, `profiles/`, or `themes/`) to `mods/jade/configs/`.
+   - Do NOT add client-only Jade configurations (`jade.json`, `disabled_plugins.json`, `hide-blocks.json`, `hide-entities.json`, `hide-mob-effects.json`, `profiles/`, or `themes/`) to `server/mods/jade/configs/`.
