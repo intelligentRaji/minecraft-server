@@ -29,7 +29,7 @@ Before reading, editing, or answering questions about an onboarded mod under `se
 
 ### Step 2: Onboard a Mod (Build Layer 1 Bridge + Layer 2 AI Harness)
 1. Ensure the mod has booted at least once on `mc-forge-local` (`local`) so its default configuration files exist in `deploy/local/data/config/` or `deploy/local/data/world/serverconfig/`.
-2. Read the coordinator definition in [minecraft-mod-harness-manager/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/agents/minecraft-mod-harness-manager/agent.md) (and specialist definitions in [mod-bridge-engineer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/agents/mod-bridge-engineer/agent.md), [mod-bridge-reviewer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/agents/mod-bridge-reviewer/agent.md), [mod-harness-architect/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/agents/mod-harness-architect/agent.md), [mod-harness-reviewer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/agents/mod-harness-reviewer/agent.md) as needed).
+2. Read the coordinator definition in [minecraft-mod-harness-manager/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/minecraft-mod-harness-manager/agent.md) (and specialist definitions in [mod-bridge-engineer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/mod-bridge-engineer/agent.md), [mod-bridge-reviewer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/mod-bridge-reviewer/agent.md), [mod-harness-architect/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/mod-harness-architect/agent.md), [mod-harness-reviewer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/mod-harness-reviewer/agent.md) as needed).
 3. Register `minecraft-mod-harness-manager` via `define_subagent` (`EnableSubagentTools: true`, `EnableWriteTools: false`) if not already registered, and invoke it via `invoke_subagent` for `<slug>`.
 
 ---
@@ -49,8 +49,8 @@ When a mod is uninstalled from `deploy/local/modpack/`, remove its `server/mods/
 
 ```bash
 # Preview removal:
-python3 .agents/plugins/minecraft-manager/skills/minecraft-mod-harness-manager/scripts/remove_mod_harness.py <slug> --dry-run
+python3 .agents/plugins/minecraft-dev/skills/minecraft-mod-harness-manager/scripts/remove_mod_harness.py <slug> --dry-run
 
 # Remove mod slice:
-python3 .agents/plugins/minecraft-manager/skills/minecraft-mod-harness-manager/scripts/remove_mod_harness.py <slug>
+python3 .agents/plugins/minecraft-dev/skills/minecraft-mod-harness-manager/scripts/remove_mod_harness.py <slug>
 ```

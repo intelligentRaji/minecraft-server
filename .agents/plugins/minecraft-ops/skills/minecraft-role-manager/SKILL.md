@@ -28,7 +28,7 @@ Step-by-step procedure for assigning or revoking player roles by nickname on the
 Run `resolve_player.py` with an explicit `--env` (`local` or `prod`) to get the player's exact `name` and offline `uuid` from `$MC_LOCAL_DIR/data/usercache.json` (`--env local`, defaulting to `deploy/local/data/`) or `$MC_PROD_DIR/data/usercache.json` (`--env prod`, defaulting to `deploy/prod/data/`):
 
 ```bash
-python3 .agents/plugins/minecraft-manager/skills/minecraft-role-manager/scripts/resolve_player.py --env <local|prod> <nickname>
+python3 .agents/plugins/minecraft-ops/skills/minecraft-role-manager/scripts/resolve_player.py --env <local|prod> <nickname>
 ```
 
 ---

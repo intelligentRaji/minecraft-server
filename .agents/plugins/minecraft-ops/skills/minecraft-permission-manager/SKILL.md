@@ -16,9 +16,9 @@ Step-by-step procedure for inspecting, granting, and revoking LuckPerms permissi
 ### Step 1: Discover or Select Permission Nodes
 - To look up available vanilla/modded command nodes without reading the full 300 KB JSON file, run `search_permissions.py` with an explicit `--env` (`--env local` reads `$MC_LOCAL_DIR/data/...`, defaulting to `deploy/local/data/`; `--env prod` reads `$MC_PROD_DIR/data/...`, defaulting to `deploy/prod/data/`):
   ```bash
-  python3 .agents/plugins/minecraft-manager/skills/minecraft-permission-manager/scripts/search_permissions.py --env <local|prod> <query>
+  python3 .agents/plugins/minecraft-ops/skills/minecraft-permission-manager/scripts/search_permissions.py --env <local|prod> <query>
   ```
-- For a role-agnostic OP 3-equivalent command preset, see [op3-command-nodes.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/skills/minecraft-permission-manager/references/op3-command-nodes.md).
+- For a role-agnostic OP 3-equivalent command preset, see [op3-command-nodes.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-ops/skills/minecraft-permission-manager/references/op3-command-nodes.md).
 - For full-access groups (`owner`, `admin`), use the root wildcard `*` (`lp group <group> permission set * true`) to grant all Paradigm, vanilla, and modded permission nodes.
 
 ---

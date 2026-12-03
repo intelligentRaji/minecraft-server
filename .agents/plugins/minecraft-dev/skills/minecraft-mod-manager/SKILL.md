@@ -16,9 +16,9 @@ Step-by-step procedure for installing and configuring mods in the `local` worksp
 ### Step 1: Discover & Inspect Mod Compatibility
 Query the mod on Modrinth for Forge 1.20.1 compatibility and inspect any required dependencies *(requires network access — use `BypassSandbox: true`)*:
 ```bash
-python3 .agents/plugins/minecraft-manager/skills/minecraft-mod-manager/scripts/query_modrinth.py <slug>
+python3 .agents/plugins/minecraft-dev/skills/minecraft-mod-manager/scripts/query_modrinth.py <slug>
 ```
-*(For raw API specifications, see [references/modrinth_api.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/skills/minecraft-mod-manager/references/modrinth_api.md)).*
+*(For raw API specifications, see [references/modrinth_api.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/skills/minecraft-mod-manager/references/modrinth_api.md)).*
 
 ---
 
@@ -29,7 +29,7 @@ Download or place the `.jar` file directly into the appropriate folder inside `d
 * UI / HUD / Rendering $\rightarrow$ `deploy/local/modpack/client-only/`
 
 ```bash
-python3 .agents/plugins/minecraft-manager/skills/minecraft-mod-manager/scripts/query_modrinth.py <slug> --download-to deploy/local/modpack/<category>
+python3 .agents/plugins/minecraft-dev/skills/minecraft-mod-manager/scripts/query_modrinth.py <slug> --download-to deploy/local/modpack/<category>
 ```
 Repeat for any required dependencies reported in Step 1.
 

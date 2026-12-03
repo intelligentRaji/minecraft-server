@@ -17,20 +17,20 @@ Shared procedure and helper script for running live server commands on the Docke
 
 ## Quick Usage
 
-Ensure the target server is running (`make local-status` for `local`, `cd deploy/prod && make status` for `prod`), then use [rcon.py](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/skills/minecraft-rcon/scripts/rcon.py) with an explicit `--env` (`local` or `prod`):
+Ensure the target server is running (`make local-status` for `local`, `cd deploy/prod && make status` for `prod`), then use [rcon.py](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-ops/skills/minecraft-rcon/scripts/rcon.py) with an explicit `--env` (`local` or `prod`):
 
 ```bash
 # Preview without executing:
-python3 .agents/plugins/minecraft-manager/skills/minecraft-rcon/scripts/rcon.py --env local --dry-run "list"
+python3 .agents/plugins/minecraft-ops/skills/minecraft-rcon/scripts/rcon.py --env local --dry-run "list"
 
 # Run a single command on local (mc-forge-local):
-python3 .agents/plugins/minecraft-manager/skills/minecraft-rcon/scripts/rcon.py --env local "list"
+python3 .agents/plugins/minecraft-ops/skills/minecraft-rcon/scripts/rcon.py --env local "list"
 
 # Run on prod (mc-forge-server):
-python3 .agents/plugins/minecraft-manager/skills/minecraft-rcon/scripts/rcon.py --env prod "give Wakaria minecraft:diamond 25"
+python3 .agents/plugins/minecraft-ops/skills/minecraft-rcon/scripts/rcon.py --env prod "give Wakaria minecraft:diamond 25"
 
 # Batch multiple commands in a single invocation:
-python3 .agents/plugins/minecraft-manager/skills/minecraft-rcon/scripts/rcon.py --env prod "save-all" "say Server saved!"
+python3 .agents/plugins/minecraft-ops/skills/minecraft-rcon/scripts/rcon.py --env prod "save-all" "say Server saved!"
 ```
 
 ---

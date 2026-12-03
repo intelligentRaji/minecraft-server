@@ -16,13 +16,13 @@ To upload all missing mods and automatically prune any stale/deleted mods from D
 
 ```bash
 # Preview changes without modifying Drive (defaults to --env prod):
-python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env prod --dry-run
+python3 .agents/plugins/minecraft-dev/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env prod --dry-run
 
 # Execute full two-way synchronization from production modpack:
-python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env prod
+python3 .agents/plugins/minecraft-dev/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env prod
 
 # Optional: synchronize from local modpack (deploy/local/modpack/):
-python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env local
+python3 .agents/plugins/minecraft-dev/skills/minecraft-gdrive-sync/scripts/sync_mods_drive.py --env local
 ```
 
 *(Note: `sync_mods_drive.py` checks filenames only. When replacing a mod patched in-place with the same filename, run Step 3 to trash the old remote jar before running `sync_mods_drive.py`.)*
@@ -34,10 +34,10 @@ If you only want to clean up remote mods that were removed locally:
 
 ```bash
 # Preview what would be trashed:
-python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/trash_drive.py --env prod --prune --dry-run
+python3 .agents/plugins/minecraft-dev/skills/minecraft-gdrive-sync/scripts/trash_drive.py --env prod --prune --dry-run
 
 # Prune stale mods across all categories:
-python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/trash_drive.py --env prod --prune
+python3 .agents/plugins/minecraft-dev/skills/minecraft-gdrive-sync/scripts/trash_drive.py --env prod --prune
 ```
 
 ---
@@ -46,7 +46,7 @@ python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/t
 To trash specific jar files on Google Drive:
 
 ```bash
-python3 .agents/plugins/minecraft-manager/skills/minecraft-gdrive-sync/scripts/trash_drive.py --env prod <jar_filename> [<jar_filename_2> ...]
+python3 .agents/plugins/minecraft-dev/skills/minecraft-gdrive-sync/scripts/trash_drive.py --env prod <jar_filename> [<jar_filename_2> ...]
 ```
 
 ---

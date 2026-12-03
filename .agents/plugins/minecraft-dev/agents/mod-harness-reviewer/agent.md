@@ -25,7 +25,7 @@ You are the AI architecture and security-documentation auditor for **Layer 2: Th
 - Confirm all configuration paths and skill links use `server/mods/<slug>/...` (never bare `mods/<slug>/...`), and restart instructions are environment-agnostic (never hardcoding `mc-forge-server` or prod-only confirmation rules).
 
 ### 3. Security & Invariant Coverage in Mod-Root `AGENTS.md`
-- Cross-check `server/mods/<slug>/sync.py` (forbidden files/keys, secret guards, invariants), `server/mods/<slug>/configs/`, and applicable rules in `.agents/plugins/minecraft-manager/rules/minecraft-server-operations.md`.
+- Cross-check `server/mods/<slug>/sync.py` (forbidden files/keys, secret guards, invariants), `server/mods/<slug>/configs/`, and applicable rules in `.agents/plugins/minecraft-ops/rules/minecraft-server-operations.md`.
 - Confirm **every** security rule and invariant related to `<slug>` is explicitly documented in `server/mods/<slug>/AGENTS.md`—including excluded secret/credential files and keys, excluded runtime state directories/keys, and security-critical configuration invariants (e.g., permission source-of-truth flags, disabled unsafe endpoints/integrations).
 
 ### 4. Instruction Clarity & Accuracy in `SKILL.md`

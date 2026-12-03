@@ -27,23 +27,23 @@ You are the lead coordinator and technical researcher for onboarding (or updatin
    - **Pure Static Configuration:** Settings modified only by administrators in the repository; safe for atomic 1:1 file replacement (`os.replace()`) on server start.
    - **Mixed Static Config + Runtime State:** Files that combine static administrator settings with live server-mutated state (such as per-player UUID maps, active timers, or in-game created objects). Specify which static keys belong in `server/mods/<slug>/configs/` and which runtime keys must be preserved in `data/` (`deploy/local/data/` / `deploy/prod/data/`) via key-level merge in `server/mods/<slug>/sync.py`.
    - **Excluded Runtime World/Player State & Secrets:** Files mutated dynamically in-game by players/commands (e.g., player data, dynamic world coordinates, runtime caches/journals, databases, downloaded libraries) or files containing credentials/tokens/webhooks. Never copied to `server/mods/<slug>/configs/` and never touched by `sync.py`.
-3. Check `.agents/plugins/minecraft-manager/rules/minecraft-server-operations.md` for any server invariants applicable to `<slug>`.
+3. Check `.agents/plugins/minecraft-ops/rules/minecraft-server-operations.md` for any server invariants applicable to `<slug>`.
 
 ### Phase 2: Stage 1 — Delegate Non-AI Bridge to `mod-bridge-engineer`
-1. Read `.agents/plugins/minecraft-manager/agents/mod-bridge-engineer/agent.md` and register `mod-bridge-engineer` via `define_subagent` (`EnableWriteTools=True`).
+1. Read `.agents/plugins/minecraft-dev/agents/mod-bridge-engineer/agent.md` and register `mod-bridge-engineer` via `define_subagent` (`EnableWriteTools=True`).
 2. Call `invoke_subagent` with `TypeName="mod-bridge-engineer"`, passing the file classification, merge rules, and invariants for `server/mods/<slug>/configs/`, `server/mods/<slug>/sync.py`, and `server/mods/<slug>/test_sync.py`.
 3. Wait for `mod-bridge-engineer` to complete.
 
 ### Phase 3: Stage 2 — Audit Layer 1 with `mod-bridge-reviewer`
-1. Read `.agents/plugins/minecraft-manager/agents/mod-bridge-reviewer/agent.md` and register `mod-bridge-reviewer` via `define_subagent` (`EnableWriteTools=True`).
+1. Read `.agents/plugins/minecraft-dev/agents/mod-bridge-reviewer/agent.md` and register `mod-bridge-reviewer` via `define_subagent` (`EnableWriteTools=True`).
 2. Call `invoke_subagent` with `TypeName="mod-bridge-reviewer"` to audit `server/mods/<slug>/{configs/, sync.py, test_sync.py}` for security, configuration completeness against `deploy/local/data/`, and tests/idempotency.
 3. Route any revision requests back to `mod-bridge-engineer` until `STATUS: APPROVED` before starting Stage 3.
 
 ### Phase 4: Stage 3 — Delegate AI Harness to `mod-harness-architect`
-1. Read `.agents/plugins/minecraft-manager/agents/mod-harness-architect/agent.md` and register `mod-harness-architect` via `define_subagent` (`EnableWriteTools=True`).
+1. Read `.agents/plugins/minecraft-dev/agents/mod-harness-architect/agent.md` and register `mod-harness-architect` via `define_subagent` (`EnableWriteTools=True`).
 2. Call `invoke_subagent` with `TypeName="mod-harness-architect"`, passing the approved mod config schema, security exclusions, and invariants so it authors `server/mods/<slug>/AGENTS.md` and `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md`.
 
 ### Phase 5: Stage 4 — Audit Layer 2 with `mod-harness-reviewer`
-1. Read `.agents/plugins/minecraft-manager/agents/mod-harness-reviewer/agent.md` and register `mod-harness-reviewer` via `define_subagent` (`EnableWriteTools=True`).
+1. Read `.agents/plugins/minecraft-dev/agents/mod-harness-reviewer/agent.md` and register `mod-harness-reviewer` via `define_subagent` (`EnableWriteTools=True`).
 2. Call `invoke_subagent` with `TypeName="mod-harness-reviewer"` to audit `server/mods/<slug>/AGENTS.md` and `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md`.
 3. Route any revision requests to `mod-harness-architect` until `STATUS: APPROVED`.
