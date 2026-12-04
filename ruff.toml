@@ -27,6 +27,7 @@ select = [
 [lint.isort]
 known-first-party = [
   "modsync_client",
+  "mc_ai_sidecar",
   "app",
   "helpers",
   "ci",

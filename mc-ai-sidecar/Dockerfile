@@ -1,0 +1,21 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    SIDECAR_DB_PATH=/app/data/sidecar.db \
+    FASTEMBED_CACHE_PATH=/app/cache
+
+COPY pyproject.toml ./
+COPY src ./src
+RUN pip install --no-cache-dir . && \
+    adduser --system --no-create-home --group appuser && \
+    mkdir -p /app/data /app/cache && \
+    chown -R appuser:appuser /app/data /app/cache
+
+USER appuser
+
+EXPOSE 8000
+
+CMD ["uvicorn", "mc_ai_sidecar.main:app", "--host", "0.0.0.0", "--port", "8000"]
