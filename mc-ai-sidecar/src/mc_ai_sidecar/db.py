@@ -24,7 +24,7 @@ class SyncState:
 class SidecarDatabase:
     """Thread-safe SQLite database wrapper loading sqlite-vec and managing schema."""
 
-    def __init__(self, db_path: Path, *, embedding_dimensions: int = 384) -> None:
+    def __init__(self, db_path: Path, *, embedding_dimensions: int) -> None:
         self._db_path = db_path
         self._embedding_dimensions = embedding_dimensions
         self._lock = threading.RLock()

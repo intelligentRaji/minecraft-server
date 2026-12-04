@@ -46,6 +46,7 @@ def create_app(
         cooldown_seconds=resolved_settings.issue_cooldown_seconds,
         daily_limit=resolved_settings.issue_daily_limit,
         global_hourly_limit=resolved_settings.issue_global_hourly_limit,
+        max_players=resolved_settings.rate_limit_max_players,
     )
     issue_index = HybridIssueIndex(db, resolved_embedder)
 

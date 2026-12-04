@@ -25,6 +25,7 @@ class SidecarSettings(BaseSettings):
     issue_cooldown_seconds: int = Field(default=60, ge=0, description="Per-player cooldown between /issue requests.")
     issue_daily_limit: int = Field(default=5, ge=1, description="Max created issues per player per 24 hours.")
     issue_global_hourly_limit: int = Field(default=20, ge=1, description="Max created issues server-wide per hour.")
+    rate_limit_max_players: int = Field(default=1000, ge=1, description="Max distinct players tracked in TTLCache.")
     issue_include_coords: bool = Field(default=False, description="Whether player XYZ coords may be included.")
     issue_comment_on_duplicate: bool = Field(default=True, description="Whether to comment on duplicate GitHub issues.")
     issue_sync_interval_minutes: int = Field(default=15, ge=1, description="Periodic GitHub issue sync interval.")

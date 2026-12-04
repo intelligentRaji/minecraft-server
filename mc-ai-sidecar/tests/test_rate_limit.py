@@ -18,7 +18,9 @@ class FakeClock:
 
 def test_per_player_cooldown_blocks_then_expires() -> None:
     clock = FakeClock()
-    limiter = SidecarRateLimiter(cooldown_seconds=60, daily_limit=5, global_hourly_limit=20, timer=clock)
+    limiter = SidecarRateLimiter(
+        cooldown_seconds=60, daily_limit=5, global_hourly_limit=20, max_players=100, timer=clock
+    )
 
     assert limiter.check_cooldown("player-1").allowed is True
     limiter.record_request("player-1")
@@ -35,7 +37,9 @@ def test_per_player_cooldown_blocks_then_expires() -> None:
 
 def test_duplicate_requests_do_not_consume_daily_create_quota() -> None:
     clock = FakeClock()
-    limiter = SidecarRateLimiter(cooldown_seconds=10, daily_limit=2, global_hourly_limit=20, timer=clock)
+    limiter = SidecarRateLimiter(
+        cooldown_seconds=10, daily_limit=2, global_hourly_limit=20, max_players=100, timer=clock
+    )
 
     for _ in range(5):
         assert limiter.check_cooldown("player-1").allowed is True
@@ -47,7 +51,9 @@ def test_duplicate_requests_do_not_consume_daily_create_quota() -> None:
 
 def test_daily_player_quota_enforced_and_resets_after_24h() -> None:
     clock = FakeClock()
-    limiter = SidecarRateLimiter(cooldown_seconds=0, daily_limit=2, global_hourly_limit=20, timer=clock)
+    limiter = SidecarRateLimiter(
+        cooldown_seconds=0, daily_limit=2, global_hourly_limit=20, max_players=100, timer=clock
+    )
 
     limiter.record_created("player-1")
     limiter.record_created("player-1")
@@ -64,7 +70,9 @@ def test_daily_player_quota_enforced_and_resets_after_24h() -> None:
 
 def test_global_hourly_circuit_breaker_blocks_all_players() -> None:
     clock = FakeClock()
-    limiter = SidecarRateLimiter(cooldown_seconds=0, daily_limit=10, global_hourly_limit=2, timer=clock)
+    limiter = SidecarRateLimiter(
+        cooldown_seconds=0, daily_limit=10, global_hourly_limit=2, max_players=100, timer=clock
+    )
 
     limiter.record_created("player-1")
     limiter.record_created("player-2")

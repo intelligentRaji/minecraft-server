@@ -31,10 +31,10 @@ class SidecarRateLimiter:
     def __init__(
         self,
         *,
-        cooldown_seconds: int = 60,
-        daily_limit: int = 5,
-        global_hourly_limit: int = 20,
-        max_players: int = 1000,
+        cooldown_seconds: int,
+        daily_limit: int,
+        global_hourly_limit: int,
+        max_players: int,
         timer: Callable[[], float] = time.monotonic,
     ) -> None:
         self._cooldown_seconds = cooldown_seconds
