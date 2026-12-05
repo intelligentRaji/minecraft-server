@@ -55,7 +55,7 @@ Run commands from inside an environment (`cd deploy/<env> && make <command>`). L
 | `make invite-link` | Print the `modsync://` invite link for players |
 | `make chunky-*` | Chunky pre-generation: `progress`, `start`, `pause`, `continue`, `cancel`, `selection` |
 
-Prod's `up`, `restart`, and `update` refuse to run unless `make check-env` and `make wg-check` pass. Local checks `.env` only, because it binds `modsync-api` to loopback by default.
+Both `local` and `prod` refuse to run `up`, `restart`, and (`prod`) `update` unless `make check-env` and `make wg-check` pass.
 
 ---
 
@@ -71,6 +71,8 @@ Prod's `up`, `restart`, and `update` refuse to run unless `make check-env` and `
 | `make client-e2e` | Run client end-to-end tests against the built binary |
 | `make prod-modpack` | Sync `deploy/prod/modpack` from the lockfile in prod's pulled `modsync-api` image (`DRY=1` previews) |
 | `make local-<target>` | Shortcut for `make -C deploy/local <target>` |
+| `make prod-<target>` | Shortcut for `make -C deploy/prod <target>` |
+| `make wg-<target>` | Shortcut for `make -C deploy/wireguard <target>` |
 
 ### Local Server Loop
 ```bash

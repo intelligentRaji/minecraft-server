@@ -3,6 +3,7 @@
 
 MC_LOCAL_DIR ?= deploy/local
 MC_PROD_DIR ?= deploy/prod
+MC_WIREGUARD_DIR ?= deploy/wireguard
 
 help: ## Show root targets and environment Makefile shortcuts
 	@echo "Usage: make <target>"
@@ -13,12 +14,16 @@ help: ## Show root targets and environment Makefile shortcuts
 	@echo "Environment Shortcuts (forward to MC_*_DIR / deploy/<env>/Makefile):"
 	@echo "  local-<target>           Forward to $(MC_LOCAL_DIR)/Makefile"
 	@echo "  prod-<target>            Forward to $(MC_PROD_DIR)/Makefile"
+	@echo "  wg-<target>              Forward to $(MC_WIREGUARD_DIR)/Makefile"
 
 local-%:
 	@$(MAKE) --no-print-directory REPO_ROOT="$(CURDIR)" -C "$(MC_LOCAL_DIR)" $*
 
 prod-%:
 	@$(MAKE) --no-print-directory -C "$(MC_PROD_DIR)" $*
+
+wg-%:
+	@$(MAKE) --no-print-directory -C "$(MC_WIREGUARD_DIR)" $*
 
 build: ## Build Docker images from source (IMAGES="mc-server modsync-api mc-ai-sidecar", TAG=dev)
 	python3 -m builder build $(IMAGES) --tag $(or $(TAG),dev)
