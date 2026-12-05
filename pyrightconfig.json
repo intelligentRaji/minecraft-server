@@ -20,6 +20,13 @@
       ]
     },
     {
+      "root": "mc-ai-sidecar",
+      "extraPaths": [
+        "mc-ai-sidecar/src",
+        "mc-ai-sidecar/.venv/lib/python3.12/site-packages"
+      ]
+    },
+    {
       "root": "client",
       "extraPaths": [
         "client/src",

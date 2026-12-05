@@ -39,6 +39,11 @@ jobs:
         run: |
           uv sync --group dev
           uv run pytest -v
+      - name: Run mc-ai-sidecar tests
+        working-directory: mc-ai-sidecar
+        run: |
+          uv sync --group dev --python 3.12
+          uv run pytest -v
       - name: Run client tests
         working-directory: client
         run: |

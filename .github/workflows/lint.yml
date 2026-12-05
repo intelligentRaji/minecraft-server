@@ -40,6 +40,7 @@ jobs:
       - name: Install subproject dependencies for type resolution
         run: |
           uv --directory modsync_api sync --locked --group dev --python 3.12
+          uv --directory mc-ai-sidecar sync --locked --group dev --python 3.12
           uv --directory client sync --locked --group dev --python 3.12
           uv --directory client-e2e sync --locked --python 3.12
       - name: Run Pyright type checks

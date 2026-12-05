@@ -20,7 +20,7 @@ local-%:
 prod-%:
 	@$(MAKE) --no-print-directory -C "$(MC_PROD_DIR)" $*
 
-build: ## Build Docker images from source (IMAGES="mc-server modsync-api", TAG=dev)
+build: ## Build Docker images from source (IMAGES="mc-server modsync-api mc-ai-sidecar", TAG=dev)
 	python3 -m builder build $(IMAGES) --tag $(or $(TAG),dev)
 
 prod-modpack: ## Sync $(MC_PROD_DIR)/modpack from the lockfile in prod's pulled modsync-api image (DRY=1 previews)
@@ -40,6 +40,7 @@ test: ## Run server, bridge, per-mod, CI, modsync-api, and client unit tests
 	python3 -m unittest discover -s ci/tests -p "test_*.py" -v
 	python3 -m unittest discover -s builder/tests -p "test_*.py" -v
 	uv --directory modsync_api run pytest -v
+	uv --directory mc-ai-sidecar run pytest -v
 	uv --directory client run pytest -v
 
 client-build: ## Build standalone client binary via PyInstaller (host OS)

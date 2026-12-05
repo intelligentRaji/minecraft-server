@@ -22,11 +22,11 @@ ROOT = Path("/repo")
 class SelectImageSpecsTests(unittest.TestCase):
     def test_empty_selection_returns_all_images_in_order(self) -> None:
         names = [spec["image"] for spec in images.select_image_specs([])]
-        self.assertEqual(names, ["mc-server", "modsync-api"])
+        self.assertEqual(names, ["mc-server", "modsync-api", "mc-ai-sidecar"])
 
     def test_selection_keeps_canonical_order(self) -> None:
-        names = [spec["image"] for spec in images.select_image_specs(["modsync-api", "mc-server"])]
-        self.assertEqual(names, ["mc-server", "modsync-api"])
+        names = [spec["image"] for spec in images.select_image_specs(["mc-ai-sidecar", "modsync-api", "mc-server"])]
+        self.assertEqual(names, ["mc-server", "modsync-api", "mc-ai-sidecar"])
 
     def test_unknown_image_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "Unknown image\\(s\\): nope"):
