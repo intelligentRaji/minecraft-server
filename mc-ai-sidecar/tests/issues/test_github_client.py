@@ -7,7 +7,8 @@ import json
 import httpx
 import pytest
 
-from mc_ai_sidecar.issues.github_client import GitHubClientError, GitHubIssuesClient
+from mc_ai_sidecar.issues.github_client import GitHubClientError
+from tests.issues.conftest import GitHubClientFactory
 
 
 def _issue_json(number: int, *, is_pr: bool = False, state: str = "open") -> dict[str, object]:
@@ -35,20 +36,36 @@ def _issue_json(number: int, *, is_pr: bool = False, state: str = "open") -> dic
         pytest.param("ghp_tok", "org/repo", True, id="valid-config"),
     ],
 )
-async def test_github_client_is_configured(token: str, repo: str, expected: bool) -> None:
-    client = GitHubIssuesClient(
-        token=token,
-        repo=repo,
-        api_base_url="https://api.github.com",
-        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=[])),
-    )
-    try:
-        assert client.is_configured is expected, f"is_configured mismatch for token={token!r}, repo={repo!r}"
-    finally:
-        await client.aclose()
+async def test_github_client_is_configured(
+    make_github_client: GitHubClientFactory,
+    token: str,
+    repo: str,
+    expected: bool,
+) -> None:
+    client = make_github_client(lambda req: httpx.Response(200, json=[]), token=token, repo=repo)
+
+    assert client.is_configured is expected, f"is_configured mismatch for token={token!r}, repo={repo!r}"
 
 
-async def test_fetch_issues_filters_pull_requests_and_follows_pagination() -> None:
+async def test_unconfigured_client_raises_before_making_http_request(make_github_client: GitHubClientFactory) -> None:
+    transport_called = False
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal transport_called
+        transport_called = True
+        return httpx.Response(200, json=[])
+
+    client = make_github_client(handler, token="", repo="org/repo")
+
+    with pytest.raises(GitHubClientError, match="not configured"):
+        await client.fetch_issues()
+
+    assert transport_called is False, "Unconfigured client must fail fast without hitting HTTP transport"
+
+
+async def test_fetch_issues_filters_pull_requests_and_follows_pagination(
+    make_github_client: GitHubClientFactory,
+) -> None:
     seen_urls: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -65,16 +82,9 @@ async def test_fetch_issues_filters_pull_requests_and_follows_pagination() -> No
             )
         return httpx.Response(200, json=[_issue_json(12)])
 
-    client = GitHubIssuesClient(
-        token="test-token",
-        repo="org/repo",
-        api_base_url="https://api.github.com",
-        transport=httpx.MockTransport(handler),
-    )
-    try:
-        page = await client.fetch_issues()
-    finally:
-        await client.aclose()
+    client = make_github_client(handler, token="test-token")
+
+    page = await client.fetch_issues()
 
     assert page.not_modified is False
     assert page.etag == 'W/"page1-etag"', f"Expected first-page ETag preserved, got {page.etag!r}"
@@ -84,23 +94,16 @@ async def test_fetch_issues_filters_pull_requests_and_follows_pagination() -> No
     assert len(seen_urls) == 2, f"Expected 2 paginated requests, got {seen_urls}"
 
 
-async def test_fetch_issues_returns_not_modified_on_304() -> None:
+async def test_fetch_issues_returns_not_modified_on_304(make_github_client: GitHubClientFactory) -> None:
     captured_headers: dict[str, str] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured_headers.update(dict(request.headers))
         return httpx.Response(304)
 
-    client = GitHubIssuesClient(
-        token="test-token",
-        repo="org/repo",
-        api_base_url="https://api.github.com",
-        transport=httpx.MockTransport(handler),
-    )
-    try:
-        page = await client.fetch_issues(since="2026-12-05T00:00:00Z", etag='W/"abc"')
-    finally:
-        await client.aclose()
+    client = make_github_client(handler, token="test-token")
+
+    page = await client.fetch_issues(since="2026-12-05T00:00:00Z", etag='W/"abc"')
 
     assert page.not_modified is True, f"Expected not_modified=True on 304, got {page}"
     assert page.issues == []
@@ -108,7 +111,28 @@ async def test_fetch_issues_returns_not_modified_on_304() -> None:
     assert captured_headers.get("if-none-match") == 'W/"abc"'
 
 
-async def test_get_issue_with_comments_returns_live_issue_and_tail_comments() -> None:
+@pytest.mark.parametrize(
+    ("response", "error_fragment"),
+    [
+        pytest.param(httpx.Response(200, text="not-json"), "Invalid JSON", id="invalid-json"),
+        pytest.param(httpx.Response(200, json={"unexpected": "dict"}), "Expected JSON list", id="non-list-json"),
+        pytest.param(httpx.Response(200, json=[{"missing": "fields"}]), "Unexpected GitHub issue item", id="bad-item"),
+    ],
+)
+async def test_fetch_issues_raises_github_client_error_on_malformed_payload(
+    make_github_client: GitHubClientFactory,
+    response: httpx.Response,
+    error_fragment: str,
+) -> None:
+    client = make_github_client(lambda req: response, token="test-token")
+
+    with pytest.raises(GitHubClientError, match=error_fragment):
+        await client.fetch_issues()
+
+
+async def test_get_issue_with_comments_returns_live_issue_and_tail_comments(
+    make_github_client: GitHubClientFactory,
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/issues/14"):
             return httpx.Response(200, json=_issue_json(14))
@@ -123,16 +147,9 @@ async def test_get_issue_with_comments_returns_live_issue_and_tail_comments() ->
             )
         return httpx.Response(404)
 
-    client = GitHubIssuesClient(
-        token="test-token",
-        repo="org/repo",
-        api_base_url="https://api.github.com",
-        transport=httpx.MockTransport(handler),
-    )
-    try:
-        live = await client.get_issue_with_comments(14, recent_comments=2)
-    finally:
-        await client.aclose()
+    client = make_github_client(handler, token="test-token")
+
+    live = await client.get_issue_with_comments(14, recent_comments=2)
 
     assert live.issue_number == 14
     assert [c.body for c in live.recent_comments] == ["second", "third"], (
@@ -140,7 +157,9 @@ async def test_get_issue_with_comments_returns_live_issue_and_tail_comments() ->
     )
 
 
-async def test_get_issue_with_comments_default_retains_maintainer_update_behind_bot_comments() -> None:
+async def test_get_issue_with_comments_default_retains_maintainer_update_behind_bot_comments(
+    make_github_client: GitHubClientFactory,
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/issues/14"):
             return httpx.Response(200, json=_issue_json(14))
@@ -168,16 +187,9 @@ async def test_get_issue_with_comments_default_retains_maintainer_update_behind_
             )
         return httpx.Response(404)
 
-    client = GitHubIssuesClient(
-        token="test-token",
-        repo="org/repo",
-        api_base_url="https://api.github.com",
-        transport=httpx.MockTransport(handler),
-    )
-    try:
-        live = await client.get_issue_with_comments(14)
-    finally:
-        await client.aclose()
+    client = make_github_client(handler, token="test-token")
+
+    live = await client.get_issue_with_comments(14)
 
     assert live.recent_comments[0].body == "Fix coming soon.", (
         f"Expected default recent_comments window to keep admin comment behind bot comments, got {live.recent_comments}"
@@ -185,7 +197,36 @@ async def test_get_issue_with_comments_default_retains_maintainer_update_behind_
     assert len(live.recent_comments) == 4
 
 
-async def test_create_issue_sends_payload_and_returns_indexed_issue() -> None:
+@pytest.mark.parametrize(
+    ("comments_response", "expected_authors_and_bodies"),
+    [
+        pytest.param(
+            httpx.Response(200, json=[{"user": None, "body": None, "created_at": "2026-12-01T00:00:00Z"}]),
+            [("unknown", "")],
+            id="ghost-user-and-null-body",
+        ),
+        pytest.param(httpx.Response(500, text="comments error"), [], id="non-200-comments-ignored"),
+        pytest.param(httpx.Response(200, json={"not": "a-list"}), [], id="non-list-comments-ignored"),
+    ],
+)
+async def test_get_issue_with_comments_handles_ghost_user_and_comment_degradation(
+    make_github_client: GitHubClientFactory,
+    comments_response: httpx.Response,
+    expected_authors_and_bodies: list[tuple[str, str]],
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/issues/14"):
+            return httpx.Response(200, json=_issue_json(14))
+        return comments_response
+
+    client = make_github_client(handler, token="test-token")
+
+    live = await client.get_issue_with_comments(14)
+
+    assert [(c.author, c.body) for c in live.recent_comments] == expected_authors_and_bodies
+
+
+async def test_create_issue_sends_payload_and_returns_indexed_issue(make_github_client: GitHubClientFactory) -> None:
     captured_body: dict[str, object] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -194,53 +235,34 @@ async def test_create_issue_sends_payload_and_returns_indexed_issue() -> None:
         captured_body.update(json.loads(request.content.decode("utf-8")))
         return httpx.Response(201, json=_issue_json(47))
 
-    client = GitHubIssuesClient(
-        token="test-token",
-        repo="org/repo",
-        api_base_url="https://api.github.com",
-        transport=httpx.MockTransport(handler),
+    client = make_github_client(handler, token="test-token")
+
+    created = await client.create_issue(
+        title="Bug title",
+        body="## Summary\nDetails",
+        labels=["bug", "player-report"],
     )
-    try:
-        created = await client.create_issue(
-            title="Bug title",
-            body="## Summary\nDetails",
-            labels=["bug", "player-report"],
-        )
-    finally:
-        await client.aclose()
 
     assert created.issue_number == 47
     assert captured_body == {"title": "Bug title", "body": "## Summary\nDetails", "labels": ["bug", "player-report"]}
 
 
-async def test_create_comment_raises_github_client_error_on_http_failure() -> None:
-    client = GitHubIssuesClient(
-        token="test-token",
-        repo="org/repo",
-        api_base_url="https://api.github.com",
-        transport=httpx.MockTransport(lambda req: httpx.Response(403, text="rate limit exceeded")),
-    )
-    try:
-        with pytest.raises(GitHubClientError) as exc_info:
-            await client.create_comment(14, body="test")
-    finally:
-        await client.aclose()
+async def test_create_comment_raises_github_client_error_on_http_failure(
+    make_github_client: GitHubClientFactory,
+) -> None:
+    client = make_github_client(lambda req: httpx.Response(403, text="rate limit exceeded"), token="test-token")
+
+    with pytest.raises(GitHubClientError) as exc_info:
+        await client.create_comment(14, body="test")
 
     assert exc_info.value.status_code == 403, f"Expected status_code=403, got {exc_info.value.status_code}"
 
 
-async def test_network_error_is_wrapped_in_github_client_error() -> None:
+async def test_network_error_is_wrapped_in_github_client_error(make_github_client: GitHubClientFactory) -> None:
     def failing_handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused", request=request)
 
-    client = GitHubIssuesClient(
-        token="test-token",
-        repo="org/repo",
-        api_base_url="https://api.github.com",
-        transport=httpx.MockTransport(failing_handler),
-    )
-    try:
-        with pytest.raises(GitHubClientError, match="GitHub HTTP request failed"):
-            await client.fetch_issues()
-    finally:
-        await client.aclose()
+    client = make_github_client(failing_handler, token="test-token")
+
+    with pytest.raises(GitHubClientError, match="GitHub HTTP request failed"):
+        await client.fetch_issues()

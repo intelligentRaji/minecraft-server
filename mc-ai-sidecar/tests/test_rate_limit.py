@@ -5,21 +5,7 @@ from __future__ import annotations
 import pytest
 
 from mc_ai_sidecar.rate_limit import SidecarRateLimiter
-
-
-class FakeClock:
-    """Monotonic virtual clock for deterministic TTL and sliding-window tests."""
-
-    def __init__(self, start: float = 1000.0) -> None:
-        self.now = start
-
-    def __call__(self) -> float:
-        return self.now
-
-    def advance(self, seconds: float) -> None:
-        if seconds < 0:
-            raise ValueError(f"Monotonic clock cannot move backwards by {seconds}s.")
-        self.now += seconds
+from tests.fakes import FakeClock
 
 
 def _make_limiter(

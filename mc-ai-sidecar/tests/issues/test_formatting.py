@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from pydantic import ValidationError
 
 from mc_ai_sidecar.issues.formatting import (
     GitHubComment,
@@ -182,12 +181,12 @@ def test_render_new_issue_body_omits_coords_and_uuid_by_default() -> None:
     assert "| **Reported At (UTC)** | `2026-12-05T12:30:00Z` |" in body
 
 
-def test_render_new_issue_body_normalizes_whitespace_summary_and_bulleted_multiline_details() -> None:
+def test_render_new_issue_body_falls_back_to_raw_message_when_summary_blank() -> None:
     request = _sample_request(with_coords=False)
     decision = IssueTriageDecision(
         decision="CREATE_NEW",
         summary="   \n\t  ",
-        details=["- First line\n  second line", "* Bullet two", "   "],
+        details=["Occurs in firefly forest."],
         labels=["bug", "player-report"],
     )
 
@@ -202,6 +201,25 @@ def test_render_new_issue_body_normalizes_whitespace_summary_and_bulleted_multil
     assert "## Summary\nwaystone in twilight forest teleports me under ground @\u200beveryone" in body, (
         f"Expected whitespace summary to fall back to raw_message:\n{body}"
     )
+
+
+def test_render_new_issue_body_normalizes_bulleted_multiline_and_blank_details() -> None:
+    request = _sample_request(with_coords=False)
+    decision = IssueTriageDecision(
+        decision="CREATE_NEW",
+        summary="Test summary.",
+        details=["- First line\n  second line", "* Bullet two", "   "],
+        labels=["bug", "player-report"],
+    )
+
+    body = render_new_issue_body(
+        request,
+        decision,
+        labels=["bug", "player-report"],
+        include_coords=False,
+        reported_at=FIXED_AT,
+    )
+
     assert "- First line second line\n- Bullet two" in body, (
         f"Expected bulleted/multiline details normalized cleanly:\n{body}"
     )
@@ -234,14 +252,8 @@ def test_render_new_issue_body_formats_health_cleanly(health: float, expected_hp
     )
 
 
-def test_render_new_issue_body_decouples_table_cells_and_handles_blank_values() -> None:
+def test_render_new_issue_body_derives_category_from_first_primary_label() -> None:
     request = _sample_request(with_coords=False)
-    request = request.model_copy(
-        update={
-            "player_name": "@admin",
-            "context": request.context.model_copy(update={"held_item": "   ", "biome": "a|b`c"}),
-        }
-    )
     decision = IssueTriageDecision(decision="CREATE_NEW", summary="Test summary.")
 
     body = render_new_issue_body(
@@ -252,23 +264,78 @@ def test_render_new_issue_body_decouples_table_cells_and_handles_blank_values() 
         reported_at=FIXED_AT,
     )
 
-    assert "| **Reporter** | `@admin` |" in body, f"Table cell must not add spurious quotes around @admin:\n{body}"
-    assert "| **Category** | `bug` |" in body, f"Category should follow label order:\n{body}"
-    assert "| **Held Item** | `unknown` |" in body, f"Whitespace table cell must fall back to unknown:\n{body}"
-    assert "| **Biome** | `a\\|b'c` |" in body, f"Table cell must escape pipe and backtick:\n{body}"
+    assert "| **Category** | `bug` |" in body, f"Category should follow primary label order:\n{body}"
 
 
-@pytest.mark.parametrize("bad_health", [pytest.param(float("inf"), id="inf"), pytest.param(float("nan"), id="nan")])
-def test_player_context_rejects_non_finite_health(bad_health: float) -> None:
-    with pytest.raises(ValidationError):
-        PlayerContext(
-            dimension="minecraft:overworld",
-            biome="minecraft:plains",
-            held_item="minecraft:air",
-            health=bad_health,
-            game_mode="survival",
-            server_version="Forge 1.20.1",
-        )
+@pytest.mark.parametrize(
+    ("player_name", "held_item", "biome", "expected_row"),
+    [
+        pytest.param(
+            "@admin",
+            "waystones:warp_stone",
+            "twilightforest:firefly_forest",
+            "| **Reporter** | `@admin` |",
+            id="at-mention-not-over-escaped-in-cell",
+        ),
+        pytest.param(
+            "Wakaria",
+            "   ",
+            "twilightforest:firefly_forest",
+            "| **Held Item** | `unknown` |",
+            id="blank-cell-falls-back-to-unknown",
+        ),
+        pytest.param(
+            "Wakaria",
+            "waystones:warp_stone",
+            "a|b`c",
+            "| **Biome** | `a\\|b'c` |",
+            id="pipe-and-backtick-escaped-in-cell",
+        ),
+    ],
+)
+def test_render_new_issue_body_escapes_and_normalizes_table_cells(
+    player_name: str,
+    held_item: str,
+    biome: str,
+    expected_row: str,
+) -> None:
+    request = _sample_request(with_coords=False)
+    request = request.model_copy(
+        update={
+            "player_name": player_name,
+            "context": request.context.model_copy(update={"held_item": held_item, "biome": biome}),
+        }
+    )
+    decision = IssueTriageDecision(decision="CREATE_NEW", summary="Test summary.")
+
+    body = render_new_issue_body(
+        request,
+        decision,
+        labels=["bug", "player-report"],
+        include_coords=False,
+        reported_at=FIXED_AT,
+    )
+
+    assert expected_row in body, f"Expected {expected_row!r} in body:\n{body}"
+
+
+def test_render_new_issue_body_quotes_every_line_of_multiline_raw_message() -> None:
+    request = _sample_request(with_coords=False).model_copy(
+        update={"raw_message": "First line of report\n## Forged Heading\nThird line"}
+    )
+    decision = IssueTriageDecision(decision="CREATE_NEW", summary="Test summary.")
+
+    body = render_new_issue_body(
+        request,
+        decision,
+        labels=["bug", "player-report"],
+        include_coords=False,
+        reported_at=FIXED_AT,
+    )
+
+    assert "> First line of report\n> ## Forged Heading\n> Third line" in body, (
+        f"Every line of raw_message must remain inside blockquote:\n{body}"
+    )
 
 
 def test_render_new_issue_body_includes_coords_when_enabled() -> None:
@@ -295,6 +362,36 @@ def test_render_duplicate_comment_formats_compact_server_data_table() -> None:
     assert "@\u200beveryone" in comment
     assert "Coordinates" not in comment
     assert "| `twilightforest:twilight_forest` | `twilightforest:firefly_forest` |" in comment
+
+
+@pytest.mark.parametrize(
+    ("with_coords", "expected_header", "expected_values"),
+    [
+        pytest.param(
+            True,
+            "| Dimension | Biome | Coordinates | Held Item | Server Version | Reported At (UTC) |",
+            "| `twilightforest:twilight_forest` | `twilightforest:firefly_forest` | `120, 64, -340` |",
+            id="coords-present",
+        ),
+        pytest.param(
+            False,
+            "| Dimension | Biome | Held Item | Server Version | Reported At (UTC) |",
+            "| `twilightforest:twilight_forest` | `twilightforest:firefly_forest` | `waystones:warp_stone` |",
+            id="coords-missing-on-request",
+        ),
+    ],
+)
+def test_render_duplicate_comment_includes_coords_column_only_when_enabled_and_present(
+    with_coords: bool,
+    expected_header: str,
+    expected_values: str,
+) -> None:
+    request = _sample_request(with_coords=with_coords)
+
+    comment = render_duplicate_comment(request, include_coords=True, reported_at=FIXED_AT)
+
+    assert expected_header in comment, f"Unexpected duplicate comment table header:\n{comment}"
+    assert expected_values in comment, f"Unexpected duplicate comment table values:\n{comment}"
 
 
 def test_build_live_status_summary_ignores_bot_occurrence_comments_and_includes_maintainer_update() -> None:

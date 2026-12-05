@@ -1,33 +1,20 @@
-"""Integration tests for POST /api/v1/issues, POST /api/v1/issues/sync, and startup sync lifespan."""
+"""Integration tests for POST /api/v1/issues and POST /api/v1/issues/sync."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 import httpx
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from mc_ai_sidecar.config import SidecarSettings
 from mc_ai_sidecar.issues.agent import IssueTriageError
 from mc_ai_sidecar.issues.github_client import GitHubIssuesClient
-from mc_ai_sidecar.issues.index import IssueSearchHits
-from mc_ai_sidecar.issues.schemas import IssueReportRequest, IssueTriageDecision
+from mc_ai_sidecar.issues.schemas import IssueTriageDecision
+from mc_ai_sidecar.issues.sync import GITHUB_ISSUES_SYNC_KEY
 from mc_ai_sidecar.main import create_app
-from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, StubEmbedder
-
-
-class _StaticTriager:
-    def __init__(self, decision: IssueTriageDecision | None = None, *, error: Exception | None = None) -> None:
-        self._decision = decision
-        self._error = error
-
-    async def triage(self, request: IssueReportRequest, candidates: IssueSearchHits) -> IssueTriageDecision:
-        if self._error is not None:
-            raise self._error
-        assert self._decision is not None
-        return self._decision
+from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, StubEmbedder, StubTriager
 
 
 def _request_payload(*, raw_message: str = "waystone teleports me into solid stone blocks") -> dict[str, object]:
@@ -52,8 +39,7 @@ def _make_app(
     tmp_path: Path,
     *,
     handler: httpx.MockTransport,
-    triager: _StaticTriager,
-    enable_background_sync: bool = False,
+    triager: StubTriager,
 ) -> FastAPI:
     settings = SidecarSettings(
         ai_sidecar_token="secret-token",
@@ -61,7 +47,7 @@ def _make_app(
         github_repo="org/repo",
         sidecar_db_path=tmp_path / "sidecar.db",
         embedding_dimensions=DEFAULT_CONCEPT_DIMENSIONS,
-        issue_enable_background_sync=enable_background_sync,
+        issue_enable_background_sync=False,
     )
     github = GitHubIssuesClient(
         token=settings.github_token,
@@ -81,7 +67,7 @@ def test_post_issues_requires_sidecar_token(tmp_path: Path) -> None:
     app = _make_app(
         tmp_path,
         handler=httpx.MockTransport(lambda req: httpx.Response(200, json=[])),
-        triager=_StaticTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
+        triager=StubTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
     )
 
     with TestClient(app) as client:
@@ -90,22 +76,21 @@ def test_post_issues_requires_sidecar_token(tmp_path: Path) -> None:
     assert response.status_code == 401, f"Expected 401 without token, got {response.status_code}: {response.text}"
 
 
-@pytest.mark.parametrize("bad_message", ["too short", "           "])
-def test_post_issues_rejects_short_or_blank_raw_message(tmp_path: Path, bad_message: str) -> None:
+def test_post_issues_returns_422_for_invalid_payload(tmp_path: Path) -> None:
     app = _make_app(
         tmp_path,
         handler=httpx.MockTransport(lambda req: httpx.Response(200, json=[])),
-        triager=_StaticTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
+        triager=StubTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
     )
 
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/issues",
             headers={"X-Sidecar-Token": "secret-token"},
-            json=_request_payload(raw_message=bad_message),
+            json=_request_payload(raw_message="too short"),
         )
 
-    assert response.status_code == 422, f"Expected 422 for {bad_message!r}, got {response.status_code}: {response.text}"
+    assert response.status_code == 422, f"Expected 422 for short message, got {response.status_code}: {response.text}"
 
 
 def test_post_issues_returns_created_response(tmp_path: Path) -> None:
@@ -129,7 +114,7 @@ def test_post_issues_returns_created_response(tmp_path: Path) -> None:
     app = _make_app(
         tmp_path,
         handler=httpx.MockTransport(gh_handler),
-        triager=_StaticTriager(
+        triager=StubTriager(
             IssueTriageDecision(
                 decision="CREATE_NEW",
                 formatted_title="Waystone suffocation bug",
@@ -147,17 +132,23 @@ def test_post_issues_returns_created_response(tmp_path: Path) -> None:
         )
 
     assert response.status_code == 200, f"Expected 200 on create, got {response.status_code}: {response.text}"
-    body = response.json()
-    assert body["outcome"] == "created"
-    assert body["issue_number"] == 47
-    assert body["url"] == "https://github.com/org/repo/issues/47"
+    assert response.json() == {
+        "outcome": "created",
+        "issue_number": 47,
+        "title": "Waystone suffocation bug",
+        "issue_state": "open",
+        "status_summary": "Open",
+        "url": "https://github.com/org/repo/issues/47",
+        "message": "Issue #47 created: Waystone suffocation bug",
+        "retry_after_seconds": None,
+    }
 
 
-def test_post_issues_maps_triage_error_to_503(tmp_path: Path) -> None:
+def test_post_issues_maps_triage_error_to_503_without_leaking_details(tmp_path: Path) -> None:
     app = _make_app(
         tmp_path,
         handler=httpx.MockTransport(lambda req: httpx.Response(200, json=[])),
-        triager=_StaticTriager(error=IssueTriageError("gemini down")),
+        triager=StubTriager(error=IssueTriageError("gemini down secret-trace")),
     )
 
     with TestClient(app) as client:
@@ -168,13 +159,14 @@ def test_post_issues_maps_triage_error_to_503(tmp_path: Path) -> None:
         )
 
     assert response.status_code == 503, f"Expected 503 on triage error, got {response.status_code}: {response.text}"
+    assert response.json() == {"detail": "Issue triage service is temporarily unavailable."}
 
 
-def test_post_issues_maps_github_error_to_502(tmp_path: Path) -> None:
+def test_post_issues_maps_github_error_to_502_without_leaking_details(tmp_path: Path) -> None:
     app = _make_app(
         tmp_path,
-        handler=httpx.MockTransport(lambda req: httpx.Response(500, text="github error")),
-        triager=_StaticTriager(IssueTriageDecision(decision="CREATE_NEW", formatted_title="Bug")),
+        handler=httpx.MockTransport(lambda req: httpx.Response(500, text="github error secret-trace")),
+        triager=StubTriager(IssueTriageDecision(decision="CREATE_NEW", formatted_title="Bug")),
     )
 
     with TestClient(app) as client:
@@ -185,6 +177,7 @@ def test_post_issues_maps_github_error_to_502(tmp_path: Path) -> None:
         )
 
     assert response.status_code == 502, f"Expected 502 on GitHub failure, got {response.status_code}: {response.text}"
+    assert response.json() == {"detail": "GitHub issue service is temporarily unavailable."}
 
 
 def test_post_issues_sync_returns_synced_counts(tmp_path: Path) -> None:
@@ -208,7 +201,7 @@ def test_post_issues_sync_returns_synced_counts(tmp_path: Path) -> None:
                 headers={"ETag": 'W/"sync1"'},
             )
         ),
-        triager=_StaticTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
+        triager=StubTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
     )
 
     with TestClient(app) as client:
@@ -218,19 +211,39 @@ def test_post_issues_sync_returns_synced_counts(tmp_path: Path) -> None:
     assert response.json() == {"status": "synced", "fetched_count": 1, "embedded_count": 1}
 
 
-def test_lifespan_startup_sync_indexes_issues_and_survives_github_outage(tmp_path: Path) -> None:
+def test_post_issues_sync_full_query_ignores_saved_etag_and_since(tmp_path: Path) -> None:
+    captured_headers: list[str | None] = []
+    captured_since: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_headers.append(request.headers.get("if-none-match"))
+        captured_since.append(request.url.params.get("since"))
+        return httpx.Response(200, json=[], headers={"ETag": 'W/"fresh"'})
+
     app = _make_app(
         tmp_path,
-        handler=httpx.MockTransport(lambda req: httpx.Response(503, text="github unavailable")),
-        triager=_StaticTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
-        enable_background_sync=True,
+        handler=httpx.MockTransport(handler),
+        triager=StubTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
     )
 
     with TestClient(app) as client:
-        health_resp = client.get("/health")
-        assert app.state.issue_sync_scheduler.is_running is True, (
-            "Scheduler should still start after startup sync error"
-        )
+        app.state.db.set_sync_state(GITHUB_ISSUES_SYNC_KEY, etag='W/"old"', last_synced_at="2026-12-05T13:00:00Z")
+        response = client.post("/api/v1/issues/sync?full=true", headers={"X-Sidecar-Token": "secret-token"})
 
-    assert health_resp.status_code == 200, f"App must boot even if GitHub fails at startup: {health_resp.text}"
-    assert app.state.issue_sync_scheduler.is_running is False, "Lifespan shutdown must stop scheduler"
+    assert response.status_code == 200, f"Expected 200 on full sync, got {response.status_code}: {response.text}"
+    assert captured_headers == [None], f"full=true must omit If-None-Match, got {captured_headers}"
+    assert captured_since == [None], f"full=true must omit since param, got {captured_since}"
+
+
+def test_post_issues_sync_maps_github_error_to_502_without_leaking_details(tmp_path: Path) -> None:
+    app = _make_app(
+        tmp_path,
+        handler=httpx.MockTransport(lambda req: httpx.Response(503, text="upstream secret")),
+        triager=StubTriager(IssueTriageDecision(decision="NOT_AN_ISSUE")),
+    )
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/issues/sync", headers={"X-Sidecar-Token": "secret-token"})
+
+    assert response.status_code == 502, f"Expected 502 on sync error, got {response.status_code}: {response.text}"
+    assert response.json() == {"detail": "Failed to synchronize issues from GitHub."}

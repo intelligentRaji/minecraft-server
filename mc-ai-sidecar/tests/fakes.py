@@ -7,6 +7,8 @@ import re
 from collections.abc import Sequence
 
 from mc_ai_sidecar.embeddings import EmbeddingBatch, EmbeddingVector
+from mc_ai_sidecar.issues.index import IssueSearchHits
+from mc_ai_sidecar.issues.schemas import IssueReportRequest, IssueTriageDecision
 
 WORD_PATTERN = re.compile(r"\w+")
 
@@ -80,3 +82,34 @@ class StubEmbedder:
         batch = list(texts)
         self.embed_documents_calls.append(batch)
         return [[1.0] + [0.0] * max(self._actual_vector_length - 1, 0) for _ in batch]
+
+
+class FakeClock:
+    """Monotonic virtual clock for deterministic TTL and sliding-window tests."""
+
+    def __init__(self, start: float = 1000.0) -> None:
+        self.now = start
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        if seconds < 0:
+            raise ValueError(f"Monotonic clock cannot move backwards by {seconds}s.")
+        self.now += seconds
+
+
+class StubTriager:
+    """Deterministic offline IssueTriager returning a fixed decision or raising a configured error."""
+
+    def __init__(self, decision: IssueTriageDecision | None = None, *, error: Exception | None = None) -> None:
+        self._decision = decision
+        self._error = error
+        self.calls: list[tuple[IssueReportRequest, IssueSearchHits]] = []
+
+    async def triage(self, request: IssueReportRequest, candidates: IssueSearchHits) -> IssueTriageDecision:
+        self.calls.append((request, candidates))
+        if self._error is not None:
+            raise self._error
+        assert self._decision is not None
+        return self._decision
