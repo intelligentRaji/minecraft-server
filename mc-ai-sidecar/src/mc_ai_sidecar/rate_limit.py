@@ -115,7 +115,9 @@ class SidecarRateLimiter:
         if not existing:
             return []
         active = [ts for ts in existing if ts > cutoff]
-        if len(active) != len(existing):
+        if not active:
+            self._daily_counts.pop(player_uuid, None)
+        elif len(active) != len(existing):
             self._daily_counts[player_uuid] = active
         return active
 

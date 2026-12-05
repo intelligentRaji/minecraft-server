@@ -42,16 +42,20 @@ class SidecarDatabase:
             if str(self._db_path) != ":memory:":
                 self._db_path.parent.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA journal_mode=WAL;")
-            conn.execute("PRAGMA busy_timeout=5000;")
-            conn.enable_load_extension(True)
             try:
-                sqlite_vec.load(conn)
-            finally:
-                conn.enable_load_extension(False)
+                conn.row_factory = sqlite3.Row
+                conn.execute("PRAGMA journal_mode=WAL;")
+                conn.execute("PRAGMA busy_timeout=5000;")
+                conn.enable_load_extension(True)
+                try:
+                    sqlite_vec.load(conn)
+                finally:
+                    conn.enable_load_extension(False)
 
-            self._create_schema(conn)
+                self._create_schema(conn)
+            except Exception:
+                conn.close()
+                raise
             self._conn = conn
 
     def close(self) -> None:

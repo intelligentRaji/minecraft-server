@@ -5,17 +5,20 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sqlite3
 import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from mc_ai_sidecar.db import SidecarDatabase
-from mc_ai_sidecar.embeddings import EmbeddingBatch, EmbeddingProvider
+from mc_ai_sidecar.embeddings import EmbeddingBatch, EmbeddingProvider, EmbeddingVector
 
 MAX_BODY_SUMMARY_CHARS = 1500
 FTS_TOKEN_PATTERN = re.compile(r"\w+")
 DEFAULT_RRF_K = 60
+CANDIDATE_POOL_MULTIPLIER = 4
+MIN_CANDIDATE_POOL_SIZE = 20
 OPEN_STATE_TIEBREAK_BONUS = 1e-4
 
 type IssueLabels = tuple[str, ...]
@@ -54,11 +57,28 @@ class _PendingIssueUpsert:
 
 
 @dataclass(frozen=True)
+class _UpsertPartition:
+    """Issues split into rows requiring re-embedding vs. metadata-only updates."""
+
+    to_embed: list[_PendingIssueUpsert]
+    metadata_only: list[_PendingIssueUpsert]
+
+
+@dataclass(frozen=True)
 class _RankedCandidate:
     """Internal search result from either the vector or FTS5 branch."""
 
     issue_number: int
     metric: float
+
+
+@dataclass(frozen=True)
+class _CandidateBatch:
+    """Raw vector and FTS5 candidates loaded alongside their issue metadata."""
+
+    vec_candidates: list[_RankedCandidate]
+    fts_candidates: list[_RankedCandidate]
+    issues_by_num: dict[int, IndexedIssue]
 
 
 type IssueSearchHits = list[IssueSearchHit]
@@ -104,6 +124,10 @@ def _format_embedding_text(issue: IndexedIssue) -> str:
     return f"{issue.title}\n{label_text}{issue.body_summary}".strip()
 
 
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
 def _parse_iso_datetime(value: str) -> datetime | None:
     try:
         normalized = value.replace("Z", "+00:00")
@@ -128,6 +152,43 @@ class HybridIssueIndex:
         if not issues:
             return 0
 
+        partition = self._partition_upserts(issues)
+        vectors = await self._embed_upserts(partition.to_embed)
+
+        with self._db.connection() as conn:
+            for entry in partition.metadata_only:
+                self._update_metadata_row(conn, entry.issue)
+            for entry, vec in zip(partition.to_embed, vectors, strict=True):
+                self._upsert_indexed_row(conn, entry, vec)
+
+        return len(partition.to_embed)
+
+    async def search(
+        self,
+        query: str,
+        *,
+        top_k: int = 5,
+        closed_window_days: int = 30,
+        rrf_k: int = DEFAULT_RRF_K,
+    ) -> IssueSearchHits:
+        """Run hybrid sqlite-vec cosine + FTS5 BM25 search fused with Reciprocal Rank Fusion."""
+        if top_k <= 0 or not query.strip() or self._db.count_indexed_issues() == 0:
+            return []
+
+        query_vec = await self._embed_query(query)
+        batch = self._fetch_candidates(
+            query_vec=query_vec,
+            fts_query=build_fts_query(query),
+            candidate_limit=max(top_k * CANDIDATE_POOL_MULTIPLIER, MIN_CANDIDATE_POOL_SIZE),
+        )
+        if not batch.issues_by_num:
+            return []
+
+        closed_cutoff = _utc_now() - timedelta(days=closed_window_days)
+        hits = self._fuse_candidates(batch, closed_cutoff=closed_cutoff, rrf_k=rrf_k)
+        return hits[:top_k]
+
+    def _partition_upserts(self, issues: Sequence[IndexedIssue]) -> _UpsertPartition:
         existing_hashes = self._fetch_existing_hashes([issue.issue_number for issue in issues])
         to_embed: list[_PendingIssueUpsert] = []
         metadata_only: list[_PendingIssueUpsert] = []
@@ -139,111 +200,101 @@ class HybridIssueIndex:
                 metadata_only.append(entry)
             else:
                 to_embed.append(entry)
+        return _UpsertPartition(to_embed=to_embed, metadata_only=metadata_only)
 
-        vectors: EmbeddingBatch = []
-        if to_embed:
-            texts = [_format_embedding_text(entry.issue) for entry in to_embed]
-            vectors = await self._embedder.embed_documents(texts)
-            for vec in vectors:
-                if len(vec) != self._embedder.dimensions:
-                    raise ValueError(
-                        f"Expected embedding length {self._embedder.dimensions}, got {len(vec)}."
-                    )
-
-        with self._db.connection() as conn:
-            for entry in metadata_only:
-                issue = entry.issue
-                conn.execute(
-                    """
-                    UPDATE github_issues
-                    SET state = ?, state_reason = ?, labels_json = ?, html_url = ?, updated_at = ?
-                    WHERE issue_number = ?
-                    """,
-                    (
-                        issue.state,
-                        issue.state_reason,
-                        json.dumps(list(issue.labels)),
-                        issue.html_url,
-                        issue.updated_at,
-                        issue.issue_number,
-                    ),
-                )
-
-            for entry, vec in zip(to_embed, vectors, strict=True):
-                issue = entry.issue
-                content_hash = entry.content_hash
-                labels_json = json.dumps(list(issue.labels))
-                labels_text = " ".join(issue.labels)
-                conn.execute(
-                    """
-                    INSERT INTO github_issues (
-                        issue_number, title, body_summary, state, state_reason,
-                        labels_json, html_url, updated_at, content_hash
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(issue_number) DO UPDATE SET
-                        title = excluded.title,
-                        body_summary = excluded.body_summary,
-                        state = excluded.state,
-                        state_reason = excluded.state_reason,
-                        labels_json = excluded.labels_json,
-                        html_url = excluded.html_url,
-                        updated_at = excluded.updated_at,
-                        content_hash = excluded.content_hash
-                    """,
-                    (
-                        issue.issue_number,
-                        issue.title,
-                        issue.body_summary,
-                        issue.state,
-                        issue.state_reason,
-                        labels_json,
-                        issue.html_url,
-                        issue.updated_at,
-                        content_hash,
-                    ),
-                )
-                conn.execute("DELETE FROM github_issues_vec WHERE issue_number = ?", (issue.issue_number,))
-                conn.execute(
-                    "INSERT INTO github_issues_vec (issue_number, embedding) VALUES (?, ?)",
-                    (issue.issue_number, serialize_float32(vec)),
-                )
-                conn.execute("DELETE FROM github_issues_fts WHERE issue_number = ?", (issue.issue_number,))
-                conn.execute(
-                    """
-                    INSERT INTO github_issues_fts (issue_number, title, body_summary, labels)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (issue.issue_number, issue.title, issue.body_summary, labels_text),
-                )
-
-        return len(to_embed)
-
-    async def search(
-        self,
-        query: str,
-        *,
-        top_k: int = 5,
-        closed_window_days: int = 30,
-        now: datetime | None = None,
-        rrf_k: int = DEFAULT_RRF_K,
-    ) -> IssueSearchHits:
-        """Run hybrid sqlite-vec cosine + FTS5 BM25 search fused with Reciprocal Rank Fusion."""
-        if top_k <= 0 or not query.strip():
+    async def _embed_upserts(self, entries: Sequence[_PendingIssueUpsert]) -> EmbeddingBatch:
+        if not entries:
             return []
+        texts = [_format_embedding_text(entry.issue) for entry in entries]
+        vectors = await self._embedder.embed_documents(texts)
+        for vec in vectors:
+            if len(vec) != self._embedder.dimensions:
+                raise ValueError(f"Expected embedding length {self._embedder.dimensions}, got {len(vec)}.")
+        return vectors
 
-        if self._db.count_indexed_issues() == 0:
-            return []
-
+    async def _embed_query(self, query: str) -> EmbeddingVector:
         query_vec = await self._embedder.embed_query(query)
         if len(query_vec) != self._embedder.dimensions:
-            raise ValueError(
-                f"Expected query embedding length {self._embedder.dimensions}, got {len(query_vec)}."
+            raise ValueError(f"Expected query embedding length {self._embedder.dimensions}, got {len(query_vec)}.")
+        return query_vec
+
+    @staticmethod
+    def _update_metadata_row(conn: sqlite3.Connection, issue: IndexedIssue) -> None:
+        conn.execute(
+            """
+            UPDATE github_issues
+            SET state = ?, state_reason = ?, labels_json = ?, html_url = ?, updated_at = ?
+            WHERE issue_number = ?
+            """,
+            (
+                issue.state,
+                issue.state_reason,
+                json.dumps(list(issue.labels)),
+                issue.html_url,
+                issue.updated_at,
+                issue.issue_number,
+            ),
+        )
+
+    @staticmethod
+    def _upsert_indexed_row(
+        conn: sqlite3.Connection,
+        entry: _PendingIssueUpsert,
+        vec: EmbeddingVector,
+    ) -> None:
+        issue = entry.issue
+        labels_json = json.dumps(list(issue.labels))
+        labels_text = " ".join(issue.labels)
+        conn.execute(
+            """
+            INSERT INTO github_issues (
+                issue_number, title, body_summary, state, state_reason,
+                labels_json, html_url, updated_at, content_hash
             )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(issue_number) DO UPDATE SET
+                title = excluded.title,
+                body_summary = excluded.body_summary,
+                state = excluded.state,
+                state_reason = excluded.state_reason,
+                labels_json = excluded.labels_json,
+                html_url = excluded.html_url,
+                updated_at = excluded.updated_at,
+                content_hash = excluded.content_hash
+            """,
+            (
+                issue.issue_number,
+                issue.title,
+                issue.body_summary,
+                issue.state,
+                issue.state_reason,
+                labels_json,
+                issue.html_url,
+                issue.updated_at,
+                entry.content_hash,
+            ),
+        )
+        conn.execute("DELETE FROM github_issues_vec WHERE issue_number = ?", (issue.issue_number,))
+        conn.execute(
+            "INSERT INTO github_issues_vec (issue_number, embedding) VALUES (?, ?)",
+            (issue.issue_number, serialize_float32(vec)),
+        )
+        conn.execute("DELETE FROM github_issues_fts WHERE issue_number = ?", (issue.issue_number,))
+        conn.execute(
+            """
+            INSERT INTO github_issues_fts (issue_number, title, body_summary, labels)
+            VALUES (?, ?, ?, ?)
+            """,
+            (issue.issue_number, issue.title, issue.body_summary, labels_text),
+        )
 
-        candidate_limit = max(top_k * 4, 20)
-        fts_query = build_fts_query(query)
-
+    def _fetch_candidates(
+        self,
+        *,
+        query_vec: EmbeddingVector,
+        fts_query: str | None,
+        candidate_limit: int,
+    ) -> _CandidateBatch:
         with self._db.connection() as conn:
             vec_rows = conn.execute(
                 """
@@ -270,13 +321,17 @@ class HybridIssueIndex:
                 else []
             )
 
+            vec_candidates = [
+                _RankedCandidate(issue_number=int(r["issue_number"]), metric=float(r["distance"])) for r in vec_rows
+            ]
+            fts_candidates = [
+                _RankedCandidate(issue_number=int(r["issue_number"]), metric=float(r["rank"])) for r in fts_rows
+            ]
             candidate_numbers = list(
-                dict.fromkeys(
-                    [int(r["issue_number"]) for r in vec_rows] + [int(r["issue_number"]) for r in fts_rows]
-                )
+                dict.fromkeys([c.issue_number for c in vec_candidates] + [c.issue_number for c in fts_candidates])
             )
             if not candidate_numbers:
-                return []
+                return _CandidateBatch(vec_candidates=[], fts_candidates=[], issues_by_num={})
 
             placeholders = ", ".join("?" for _ in candidate_numbers)
             issue_rows = conn.execute(
@@ -301,23 +356,31 @@ class HybridIssueIndex:
             )
             for row in issue_rows
         }
+        return _CandidateBatch(
+            vec_candidates=vec_candidates,
+            fts_candidates=fts_candidates,
+            issues_by_num=issues_by_num,
+        )
 
-        reference_now = now or datetime.now(UTC)
-        closed_cutoff = reference_now - timedelta(days=closed_window_days)
-
-        eligible_vec: list[_RankedCandidate] = []
-        for row in vec_rows:
-            num = int(row["issue_number"])
-            issue = issues_by_num.get(num)
-            if issue is not None and self._is_eligible(issue, closed_cutoff):
-                eligible_vec.append(_RankedCandidate(issue_number=num, metric=float(row["distance"])))
-
-        eligible_fts: list[_RankedCandidate] = []
-        for row in fts_rows:
-            num = int(row["issue_number"])
-            issue = issues_by_num.get(num)
-            if issue is not None and self._is_eligible(issue, closed_cutoff):
-                eligible_fts.append(_RankedCandidate(issue_number=num, metric=float(row["rank"])))
+    def _fuse_candidates(
+        self,
+        batch: _CandidateBatch,
+        *,
+        closed_cutoff: datetime,
+        rrf_k: int,
+    ) -> IssueSearchHits:
+        eligible_vec = [
+            c
+            for c in batch.vec_candidates
+            if (issue := batch.issues_by_num.get(c.issue_number)) is not None
+            and self._is_eligible(issue, closed_cutoff)
+        ]
+        eligible_fts = [
+            c
+            for c in batch.fts_candidates
+            if (issue := batch.issues_by_num.get(c.issue_number)) is not None
+            and self._is_eligible(issue, closed_cutoff)
+        ]
 
         scores: dict[int, float] = {}
         vec_distances: dict[int, float] = {}
@@ -333,7 +396,7 @@ class HybridIssueIndex:
 
         hits: IssueSearchHits = []
         for num, score in scores.items():
-            issue = issues_by_num[num]
+            issue = batch.issues_by_num[num]
             adjusted_score = score + (OPEN_STATE_TIEBREAK_BONUS if issue.state == "open" else 0.0)
             hits.append(
                 IssueSearchHit(
@@ -345,7 +408,7 @@ class HybridIssueIndex:
             )
 
         hits.sort(key=lambda h: (-h.rrf_score, h.issue.issue_number))
-        return hits[:top_k]
+        return hits
 
     def _fetch_existing_hashes(self, issue_numbers: Sequence[int]) -> dict[int, str]:
         placeholders = ", ".join("?" for _ in issue_numbers)

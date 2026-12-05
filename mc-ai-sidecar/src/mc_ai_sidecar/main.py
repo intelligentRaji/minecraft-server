@@ -61,6 +61,3 @@ def create_app(
     fastapi_app.include_router(v1.router)
 
     return fastapi_app
-
-
-app = create_app()

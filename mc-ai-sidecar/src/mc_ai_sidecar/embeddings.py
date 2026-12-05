@@ -5,10 +5,9 @@ from __future__ import annotations
 import asyncio
 import threading
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
-if TYPE_CHECKING:
-    from fastembed import TextEmbedding
+from fastembed import TextEmbedding
 
 type EmbeddingVector = list[float]
 type EmbeddingBatch = list[EmbeddingVector]
@@ -48,8 +47,6 @@ class FastEmbedProvider:
     def _get_model(self) -> TextEmbedding:
         with self._lock:
             if self._model is None:
-                from fastembed import TextEmbedding
-
                 if self._cache_dir:
                     self._model = TextEmbedding(model_name=self._model_name, cache_dir=self._cache_dir)
                 else:
