@@ -15,8 +15,8 @@ from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, DeterministicConceptEmbedder
 
 @pytest.fixture(autouse=True)
 def _isolate_sidecar_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Strip any ambient SidecarSettings env vars so host/CI shell state cannot leak into tests."""
-    setting_keys = {name.upper() for name in SidecarSettings.model_fields}
+    """Strip any ambient SidecarSettings or GenAI env vars so host/CI shell state cannot leak into tests."""
+    setting_keys = {name.upper() for name in SidecarSettings.model_fields} | {"GOOGLE_API_KEY"}
     for env_key in list(os.environ):
         if env_key.upper() in setting_keys:
             monkeypatch.delenv(env_key, raising=False)

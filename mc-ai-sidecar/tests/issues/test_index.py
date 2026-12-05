@@ -263,9 +263,7 @@ async def test_upsert_issues_reembeds_and_replaces_index_when_searchable_content
     new_query: str,
 ) -> None:
     index = HybridIssueIndex(initialized_db, concept_embedder)
-    await index.upsert_issues(
-        [_make_issue(14, title="Original title", body_summary="Original body.", labels=("bug",))]
-    )
+    await index.upsert_issues([_make_issue(14, title="Original title", body_summary="Original body.", labels=("bug",))])
     edited = _make_issue(14, title=updated_title, body_summary=updated_body, labels=updated_labels)
 
     reembedded = await index.upsert_issues([edited])

@@ -8,9 +8,12 @@ version = "0.1.0"
 description = "Shared FastAPI + Google ADK AI sidecar with hybrid sqlite-vec/FTS5 search for Minecraft server mods"
 requires-python = ">=3.12"
 dependencies = [
+  "apscheduler>=3.10.4,<4.0.0",
   "cachetools>=5.5.0,<6.0.0",
   "fastapi>=0.115.0,<1.0.0",
   "fastembed>=0.6.0,<1.0.0",
+  "google-adk>=1.0.0,<2.0.0",
+  "httpx>=0.27.0,<1.0.0",
   "pydantic-settings>=2.6.0,<3.0.0",
   "sqlite-vec>=0.1.6,<1.0.0",
   "uvicorn[standard]>=0.32.0,<1.0.0",
@@ -18,7 +21,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-  "httpx>=0.27.0,<1.0.0",
   "pytest>=8.0.0,<9.0.0",
   "pytest-asyncio>=0.24.0,<1.0.0",
   "types-cachetools>=5.5.0,<6.0.0",
@@ -26,6 +28,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mc_ai_sidecar = ["**/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
