@@ -12,9 +12,13 @@ help: ## Show root targets and environment Makefile shortcuts
 	@echo ""
 	@echo "Environment Shortcuts (forward to MC_*_DIR / deploy/<env>/Makefile):"
 	@echo "  local-<target>           Forward to $(MC_LOCAL_DIR)/Makefile"
+	@echo "  prod-<target>            Forward to $(MC_PROD_DIR)/Makefile"
 
 local-%:
 	@$(MAKE) --no-print-directory REPO_ROOT="$(CURDIR)" -C "$(MC_LOCAL_DIR)" $*
+
+prod-%:
+	@$(MAKE) --no-print-directory -C "$(MC_PROD_DIR)" $*
 
 build: ## Build Docker images from source (IMAGES="mc-server modsync-api mc-ai-sidecar", TAG=dev)
 	python3 -m builder build $(IMAGES) --tag $(or $(TAG),dev)
