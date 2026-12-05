@@ -74,6 +74,8 @@ def test_settings_ignores_unrelated_environment_variables(monkeypatch: pytest.Mo
         ("ISSUE_DAILY_LIMIT", "0"),
         ("ISSUE_GLOBAL_HOURLY_LIMIT", "0"),
         ("RATE_LIMIT_MAX_PLAYERS", "0"),
+        ("ISSUE_CLOSED_WINDOW_DAYS", "0"),
+        ("ISSUE_SEARCH_TOP_K", "0"),
         ("ISSUE_SYNC_INTERVAL_MINUTES", "0"),
     ],
 )

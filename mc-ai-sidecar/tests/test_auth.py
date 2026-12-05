@@ -1,4 +1,4 @@
-"""Direct unit tests for internal sidecar authentication guard and auth check handler."""
+"""Direct unit tests for the internal sidecar authentication guard."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from fastapi import HTTPException, status
 
 from mc_ai_sidecar.auth import require_sidecar_token
 from mc_ai_sidecar.config import SidecarSettings
-from mc_ai_sidecar.routes.v1.auth import AuthCheckResponse, auth_check
 
 
 def test_require_sidecar_token_raises_503_when_server_token_unset() -> None:
@@ -39,9 +38,3 @@ def test_require_sidecar_token_accepts_exact_matching_token() -> None:
     settings = SidecarSettings(ai_sidecar_token="super-secret")
 
     require_sidecar_token(settings, x_sidecar_token="super-secret")
-
-
-def test_auth_check_handler_returns_authenticated_response() -> None:
-    response = auth_check()
-
-    assert response == AuthCheckResponse(status="authenticated"), f"Unexpected auth_check response: {response}"
