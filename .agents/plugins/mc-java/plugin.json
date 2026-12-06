@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mc-java",
+  "displayName": "Minecraft Java Mod Development",
+  "version": "1.0.0",
+  "description": "Development and testing standards for custom Java Forge mods under mods/."
+}
