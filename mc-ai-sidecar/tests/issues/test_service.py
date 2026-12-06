@@ -347,26 +347,49 @@ async def test_handle_report_duplicate_skips_comment_when_comment_on_duplicate_d
     assert post_calls == 0, f"Expected zero POST comment calls when comment_on_duplicate=False, got {post_calls}"
 
 
-async def test_handle_report_falls_back_to_create_new_when_duplicate_returns_404(
+@pytest.mark.parametrize("missing_status", [404, 410], ids=["not-found-404", "deleted-410"])
+async def test_handle_report_falls_back_to_create_new_and_prunes_index_when_duplicate_missing(
     initialized_db: SidecarDatabase,
     concept_embedder: DeterministicConceptEmbedder,
     make_github_client: GitHubClientFactory,
+    missing_status: int,
 ) -> None:
+    index = HybridIssueIndex(initialized_db, concept_embedder)
+    await index.upsert_issues(
+        [
+            IndexedIssue(
+                issue_number=33,
+                title="Deleted waystone issue",
+                body_summary="Waystone drops player underground in twilight forest.",
+                state="open",
+                labels=("bug",),
+                html_url="https://github.com/org/repo/issues/33",
+                updated_at="2026-06-01T10:00:00Z",
+            )
+        ]
+    )
+
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.method == "GET" and request.url.path == "/repos/org/repo/issues/999":
-            return httpx.Response(404, text="not found")
+        if request.method == "GET" and request.url.path == "/repos/org/repo/issues/33":
+            return httpx.Response(missing_status, json={"message": "This issue was deleted"})
         if request.method == "POST" and request.url.path == "/repos/org/repo/issues":
             return httpx.Response(201, json=_gh_issue_json(50))
         return httpx.Response(500)
 
     github = make_github_client(handler)
-    triager = StubTriager(IssueTriageDecision(decision="DUPLICATE_FOUND", duplicate_issue_number=999))
+    triager = StubTriager(IssueTriageDecision(decision="DUPLICATE_FOUND", duplicate_issue_number=33))
     service = _make_service(initialized_db, concept_embedder, github=github, triager=triager)
 
     response = await service.handle_report(_sample_request())
 
-    assert response.outcome == "created", f"404 on duplicate lookup should fall back to CREATE_NEW, got {response}"
+    assert response.outcome == "created", (
+        f"HTTP {missing_status} on duplicate lookup should fall back to CREATE_NEW, got {response}"
+    )
     assert response.issue_number == 50
+    remaining_hits = await index.search("Deleted waystone issue", top_k=5)
+    assert all(hit.issue.issue_number != 33 for hit in remaining_hits), (
+        f"Deleted issue #33 should have been pruned from local index, got {remaining_hits}"
+    )
 
 
 async def test_handle_report_reraises_non_404_github_error_on_duplicate_lookup(
@@ -409,13 +432,18 @@ async def test_handle_report_not_an_issue_skips_github_and_preserves_create_quot
     limiter = SidecarRateLimiter(
         cooldown_seconds=0, daily_limit=1, global_hourly_limit=20, max_players=100, timer=FakeClock()
     )
-    triager = StubTriager(IssueTriageDecision(decision="NOT_AN_ISSUE", player_guidance="Try /ask for boss help!"))
+    triager = StubTriager(
+        IssueTriageDecision(
+            decision="NOT_AN_ISSUE",
+            player_guidance="Please use /issue only for server bugs or improvement ideas.",
+        )
+    )
     service = _make_service(initialized_db, concept_embedder, github=github, triager=triager, limiter=limiter)
 
     response = await service.handle_report(_sample_request(raw_message="how do I summon the twilight lich boss?"))
 
     assert response.outcome == "not_an_issue"
-    assert response.message == "Try /ask for boss help!"
+    assert response.message == "Please use /issue only for server bugs or improvement ideas."
     assert github_calls == 0, "NOT_AN_ISSUE must never call GitHub API"
     assert limiter.check_create_quota("player-uuid-1").allowed is True
 

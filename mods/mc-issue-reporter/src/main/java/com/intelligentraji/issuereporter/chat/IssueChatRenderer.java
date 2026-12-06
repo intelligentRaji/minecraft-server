@@ -13,8 +13,8 @@ import net.minecraft.network.chat.MutableComponent;
  */
 public final class IssueChatRenderer {
     public static final String PREFIX_LABEL = "IssueReporter";
-    private static final String DEFAULT_NOT_AN_ISSUE =
-            "That looks like a gameplay question rather than a bug report. Try /ask instead!";
+    private static final String DEFAULT_NOT_AN_ISSUE = "That looks like a gameplay question rather than a bug report. "
+            + "Please use /issue only for server bugs or improvement ideas.";
 
     private IssueChatRenderer() {}
 

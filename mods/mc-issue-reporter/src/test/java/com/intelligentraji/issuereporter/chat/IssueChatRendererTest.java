@@ -103,13 +103,15 @@ class IssueChatRendererTest {
                 null,
                 null,
                 null,
-                "Try /ask for boss help!",
+                "Please use /issue only for server bugs or improvement ideas.",
                 null);
 
         List<Component> lines = IssueChatRenderer.renderOutcome(response);
 
         assertEquals(1, lines.size());
-        assertEquals("[IssueReporter] Try /ask for boss help!", lines.get(0).getString());
+        assertEquals(
+                "[IssueReporter] Please use /issue only for server bugs or improvement ideas.",
+                lines.get(0).getString());
     }
 
     @Test
@@ -121,7 +123,8 @@ class IssueChatRendererTest {
 
         assertEquals(1, lines.size());
         assertEquals(
-                "[IssueReporter] That looks like a gameplay question rather than a bug report. Try /ask instead!",
+                "[IssueReporter] That looks like a gameplay question rather than a bug report. "
+                        + "Please use /issue only for server bugs or improvement ideas.",
                 lines.get(0).getString());
     }
 

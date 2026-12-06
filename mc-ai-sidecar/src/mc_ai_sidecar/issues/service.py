@@ -27,8 +27,11 @@ from mc_ai_sidecar.rate_limit import SidecarRateLimiter
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_NOT_AN_ISSUE_GUIDANCE = "That looks like a gameplay question rather than a bug report. Try /ask instead!"
-HTTP_NOT_FOUND = 404
+DEFAULT_NOT_AN_ISSUE_GUIDANCE = (
+    "That looks like a gameplay question rather than a bug report. "
+    "Please use /issue only for server bugs or improvement ideas."
+)
+HTTP_MISSING_ISSUE_STATUSES = frozenset({404, 410})
 
 
 def _utc_now() -> datetime:
@@ -122,11 +125,14 @@ class IssueReportService:
         try:
             live_issue = await self._github.get_issue_with_comments(issue_number)
         except GitHubClientError as err:
-            if err.status_code == HTTP_NOT_FOUND:
+            if err.status_code in HTTP_MISSING_ISSUE_STATUSES:
                 logger.warning(
-                    "Matched duplicate #%d returned 404 on GitHub; falling back to CREATE_NEW.",
+                    "Matched duplicate #%d returned HTTP %s on GitHub; "
+                    "pruning from local index and falling back to CREATE_NEW.",
                     issue_number,
+                    err.status_code,
                 )
+                self._best_effort_index_delete(issue_number)
                 return None
             raise
 
@@ -199,3 +205,9 @@ class IssueReportService:
             await self._index.upsert_issues([issue])
         except Exception:
             logger.exception("Write-through index upsert failed for GitHub issue #%d.", issue.issue_number)
+
+    def _best_effort_index_delete(self, issue_number: int) -> None:
+        try:
+            self._index.delete_issue(issue_number)
+        except Exception:
+            logger.exception("Failed to prune deleted GitHub issue #%d from local index.", issue_number)
