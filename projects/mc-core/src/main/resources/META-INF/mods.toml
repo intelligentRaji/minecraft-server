@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="mccore"
+version="${mod_version}"
+displayName="MC Core"
+authors="${mod_author}"
+displayTest="IGNORE_SERVER_VERSION"
+description='''
+Shared server-only Forge library mod providing sidecar HTTP transport,
+Tellraw chat helpers, and ServerPlayer context snapshots for custom server mods.
+'''
+
+[[dependencies.mccore]]
+modId="forge"
+mandatory=true
+versionRange="${forge_version_range}"
+ordering="NONE"
+side="SERVER"
+
+[[dependencies.mccore]]
+modId="minecraft"
+mandatory=true
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="SERVER"

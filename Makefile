@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help lint test build prod-modpack client-build client-e2e
+.PHONY: help lint test build prod-modpack client-build client-e2e mods-build
 
 MC_LOCAL_DIR ?= deploy/local
 MC_PROD_DIR ?= deploy/prod
@@ -54,3 +54,6 @@ client-build: ## Build standalone client binary via PyInstaller (host OS)
 client-e2e: ## Run cross-platform client E2E tests against built binary
 	@if [ ! -d modsync_api/.venv ]; then uv --directory modsync_api sync; fi
 	uv --directory client-e2e run pytest -v
+
+mods-build: ## Build and test Forge 1.20.1 server-only mods under projects/ via JDK 17 container
+	docker run --rm --user $$(id -u):$$(id -g) -v "$(CURDIR)/projects:/workspace" -v mc-forge-gradle-cache:/home/gradle/.gradle -w /workspace gradle:8.8-jdk17 ./gradlew build --no-daemon

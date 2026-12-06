@@ -1,0 +1,51 @@
+version = project.mc_core_version
+
+base {
+    archivesName = 'mc-core'
+}
+
+configurations {
+    deobf {
+        canBeConsumed = true
+        canBeResolved = false
+    }
+}
+
+def deobfJar = tasks.register('deobfJar', Jar) {
+    archiveClassifier = 'deobf'
+    from sourceSets.main.output
+}
+
+artifacts {
+    deobf(deobfJar)
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    def replaceProperties = [
+        minecraft_version      : project.minecraft_version,
+        minecraft_version_range: project.minecraft_version_range,
+        forge_version_range    : project.forge_version_range,
+        loader_version_range   : project.loader_version_range,
+        mod_version            : project.version,
+        mod_author             : project.mod_author,
+        mod_license            : project.mod_license,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+            'Specification-Title'     : 'mccore',
+            'Specification-Vendor'    : project.mod_author,
+            'Specification-Version'   : '1',
+            'Implementation-Title'    : project.name,
+            'Implementation-Version'  : project.version,
+            'Implementation-Vendor'   : project.mod_author,
+        ])
+    }
+    finalizedBy 'reobfJar'
+}
