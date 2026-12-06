@@ -6,10 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SidecarConfigTest {
@@ -40,7 +45,31 @@ class SidecarConfigTest {
         assertFalse(config.isUrlConfigured());
         assertFalse(config.isTokenConfigured());
         assertFalse(config.isConfigured());
-        assertEquals("", config.resolveUrl("/api/v1/issues"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("partialConfigCases")
+    void fromEnvironmentRequiresBothUrlAndTokenToBeConfigured(
+            String envUrl, String envToken, boolean expectedUrl, boolean expectedToken) {
+        Map<String, String> env = new HashMap<>();
+        if (envUrl != null) {
+            env.put(SidecarConfig.ENV_SIDECAR_URL, envUrl);
+        }
+        if (envToken != null) {
+            env.put(SidecarConfig.ENV_SIDECAR_TOKEN, envToken);
+        }
+
+        SidecarConfig config = SidecarConfig.fromEnvironment(env::get, 15_000);
+
+        assertEquals(expectedUrl, config.isUrlConfigured());
+        assertEquals(expectedToken, config.isTokenConfigured());
+        assertFalse(config.isConfigured());
+    }
+
+    private static Stream<Arguments> partialConfigCases() {
+        return Stream.of(
+                Arguments.of("http://mc-ai-sidecar:8000", null, true, false),
+                Arguments.of(null, "secret-token", false, true));
     }
 
     @ParameterizedTest
@@ -52,15 +81,34 @@ class SidecarConfigTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-        "/api/v1/issues, http://mc-ai-sidecar:8000/api/v1/issues",
-        "api/v1/issues, http://mc-ai-sidecar:8000/api/v1/issues",
-        "'', http://mc-ai-sidecar:8000"
-    })
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "///"})
+    void normalizeBaseUrlReturnsEmptyStringForBlankOrSlashOnlyInputs(String rawUrl) {
+        assertEquals("", SidecarConfig.normalizeBaseUrl(rawUrl));
+    }
+
+    @ParameterizedTest
+    @MethodSource("resolveUrlCases")
     void resolveUrlJoinsPathWithoutDoubleSlashes(String path, String expectedUrl) {
         SidecarConfig config = new SidecarConfig("http://mc-ai-sidecar:8000/", "tok", Duration.ofSeconds(10));
 
         assertEquals(expectedUrl, config.resolveUrl(path));
+    }
+
+    private static Stream<Arguments> resolveUrlCases() {
+        return Stream.of(
+                Arguments.of("/api/v1/issues", "http://mc-ai-sidecar:8000/api/v1/issues"),
+                Arguments.of("api/v1/issues", "http://mc-ai-sidecar:8000/api/v1/issues"),
+                Arguments.of("", "http://mc-ai-sidecar:8000"),
+                Arguments.of("   ", "http://mc-ai-sidecar:8000"),
+                Arguments.of(null, "http://mc-ai-sidecar:8000"));
+    }
+
+    @Test
+    void resolveUrlReturnsEmptyStringWhenBaseUrlBlank() {
+        SidecarConfig config = new SidecarConfig("", "tok", Duration.ofSeconds(10));
+
+        assertEquals("", config.resolveUrl("/api/v1/issues"));
     }
 
     @ParameterizedTest

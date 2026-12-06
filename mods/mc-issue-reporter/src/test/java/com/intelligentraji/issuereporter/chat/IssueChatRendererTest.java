@@ -2,13 +2,17 @@ package com.intelligentraji.issuereporter.chat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.intelligentraji.issuereporter.api.IssueReportResponse;
 import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class IssueChatRendererTest {
     @Test
@@ -26,14 +30,26 @@ class IssueChatRendererTest {
         List<Component> lines = IssueChatRenderer.renderOutcome(response);
 
         assertEquals(1, lines.size());
-        String text = lines.get(0).getString();
-        assertTrue(text.contains("[IssueReporter]"));
-        assertTrue(text.contains("Issue #47 created: Waystone teleport causes suffocation"));
-        assertTrue(text.contains("[Open on GitHub]"));
+        assertEquals(
+                "[IssueReporter] Issue #47 created: Waystone teleport causes suffocation [Open on GitHub]",
+                lines.get(0).getString());
         ClickEvent clickEvent = findClickEvent(lines.get(0));
         assertNotNull(clickEvent);
         assertEquals(ClickEvent.Action.OPEN_URL, clickEvent.getAction());
         assertEquals("https://github.com/intelligentRaji/minecraft-server/issues/47", clickEvent.getValue());
+    }
+
+    @Test
+    void renderOutcomeCreatedOmitsLinkForUnsafeUrlAndHandlesBlankTitle() {
+        IssueReportResponse response = new IssueReportResponse(
+                IssueReportResponse.OUTCOME_CREATED, null, "   ", "open", "Open", "javascript:alert(1)", "   ", null);
+
+        List<Component> lines = IssueChatRenderer.renderOutcome(response);
+
+        assertEquals(1, lines.size());
+        assertEquals(
+                "[IssueReporter] Issue created: Report created", lines.get(0).getString());
+        assertNull(findClickEvent(lines.get(0)));
     }
 
     @Test
@@ -51,12 +67,31 @@ class IssueChatRendererTest {
         List<Component> lines = IssueChatRenderer.renderOutcome(response);
 
         assertEquals(2, lines.size());
-        assertTrue(lines.get(0).getString().contains("Already reported as #14 (Waystone teleport underground)"));
-        assertTrue(lines.get(1).getString().contains("Status: Open (in-progress) — Fix scheduled for next restart."));
-        assertTrue(lines.get(1).getString().contains("[View #14]"));
+        assertEquals(
+                "[IssueReporter] Already reported as #14 (Waystone teleport underground)",
+                lines.get(0).getString());
+        assertEquals(
+                " • Status: Open (in-progress) — Fix scheduled for next restart. [View #14]",
+                lines.get(1).getString());
         ClickEvent clickEvent = findClickEvent(lines.get(1));
         assertNotNull(clickEvent);
+        assertEquals(ClickEvent.Action.OPEN_URL, clickEvent.getAction());
         assertEquals("https://github.com/intelligentRaji/minecraft-server/issues/14", clickEvent.getValue());
+    }
+
+    @Test
+    void renderOutcomeDuplicateOmitsUnsafeUrlAndHandlesMissingTitleOrStatus() {
+        IssueReportResponse response = new IssueReportResponse(
+                IssueReportResponse.OUTCOME_DUPLICATE, null, "  ", "open", "  ", null, "  ", null);
+
+        List<Component> lines = IssueChatRenderer.renderOutcome(response);
+
+        assertEquals(2, lines.size());
+        assertEquals(
+                "[IssueReporter] Already reported as an existing issue",
+                lines.get(0).getString());
+        assertEquals(" • Status: Open", lines.get(1).getString());
+        assertNull(findClickEvent(lines.get(1)));
     }
 
     @Test
@@ -78,15 +113,62 @@ class IssueChatRendererTest {
     }
 
     @Test
-    void renderOutcomeFormatsRateLimitedWithRetryAfter() {
+    void renderOutcomeNotAnIssueUsesDefaultGuidanceWhenMessageBlank() {
         IssueReportResponse response = new IssueReportResponse(
-                IssueReportResponse.OUTCOME_RATE_LIMITED, null, null, null, null, null, "Cooldown active.", 45);
+                IssueReportResponse.OUTCOME_NOT_AN_ISSUE, null, null, null, null, null, "   ", null);
 
         List<Component> lines = IssueChatRenderer.renderOutcome(response);
 
         assertEquals(1, lines.size());
         assertEquals(
-                "[IssueReporter] Cooldown active. (retry in 45s)", lines.get(0).getString());
+                "[IssueReporter] That looks like a gameplay question rather than a bug report. Try /ask instead!",
+                lines.get(0).getString());
+    }
+
+    @ParameterizedTest
+    @MethodSource("rateLimitedCases")
+    void renderOutcomeFormatsRateLimitedMessagesWithoutDuplicateRetrySuffix(
+            String message, Integer retryAfterSeconds, String expectedLine) {
+        IssueReportResponse response = new IssueReportResponse(
+                IssueReportResponse.OUTCOME_RATE_LIMITED, null, null, null, null, null, message, retryAfterSeconds);
+
+        List<Component> lines = IssueChatRenderer.renderOutcome(response);
+
+        assertEquals(1, lines.size());
+        assertEquals(expectedLine, lines.get(0).getString());
+    }
+
+    private static Stream<Arguments> rateLimitedCases() {
+        return Stream.of(
+                Arguments.of("Cooldown active.", 45, "[IssueReporter] Cooldown active. (retry in 45s)"),
+                Arguments.of("Wait 45s before retrying.", 45, "[IssueReporter] Wait 45s before retrying."),
+                Arguments.of("Daily limit reached.", 0, "[IssueReporter] Daily limit reached."),
+                Arguments.of("Daily limit reached.", null, "[IssueReporter] Daily limit reached."),
+                Arguments.of(
+                        "   ", 30, "[IssueReporter] Please wait before submitting another report. (retry in 30s)"));
+    }
+
+    @Test
+    void renderOutcomeUnknownOutcomeRendersMessageOrFallsBackToUnavailable() {
+        IssueReportResponse withMessage =
+                new IssueReportResponse("future_state", null, null, null, null, null, "Queued for review.", null);
+
+        List<Component> lines = IssueChatRenderer.renderOutcome(withMessage);
+
+        assertEquals(1, lines.size());
+        assertEquals("[IssueReporter] Queued for review.", lines.get(0).getString());
+    }
+
+    @Test
+    void renderOutcomeUnknownOutcomeWithBlankMessageFallsBackToUnavailable() {
+        IssueReportResponse blankUnknown =
+                new IssueReportResponse("future_state", null, null, null, null, null, "   ", null);
+
+        List<Component> lines = IssueChatRenderer.renderOutcome(blankUnknown);
+
+        assertEquals(1, lines.size());
+        assertEquals(
+                IssueChatRenderer.serviceUnavailable().getString(), lines.get(0).getString());
     }
 
     @Test
@@ -94,16 +176,38 @@ class IssueChatRendererTest {
         List<Component> lines = IssueChatRenderer.renderOutcome(null);
 
         assertEquals(1, lines.size());
-        assertTrue(lines.get(0).getString().contains("temporarily unavailable"));
+        assertEquals(
+                IssueChatRenderer.serviceUnavailable().getString(), lines.get(0).getString());
     }
 
     @Test
-    void helpMessagesReflectCoordinatePrivacySetting() {
-        List<Component> withoutCoords = IssueChatRenderer.helpMessages(10, 500, false);
-        List<Component> withCoords = IssueChatRenderer.helpMessages(10, 500, true);
+    void renderOutcomeFallsBackToUnavailableWhenOutcomeNull() {
+        IssueReportResponse response = new IssueReportResponse(null, null, null, null, null, null, "ignored", null);
 
-        assertTrue(withoutCoords.get(withoutCoords.size() - 1).getString().contains("coordinates omitted"));
-        assertTrue(withCoords.get(withCoords.size() - 1).getString().contains("coordinates,"));
+        List<Component> lines = IssueChatRenderer.renderOutcome(response);
+
+        assertEquals(1, lines.size());
+        assertEquals(
+                IssueChatRenderer.serviceUnavailable().getString(), lines.get(0).getString());
+    }
+
+    @ParameterizedTest
+    @MethodSource("helpMessageCoordinateCases")
+    void helpMessagesReflectCoordinatePrivacySetting(boolean includeCoords, String expectedFooter) {
+        List<Component> lines = IssueChatRenderer.helpMessages(10, 500, includeCoords);
+
+        assertEquals(5, lines.size());
+        assertEquals(expectedFooter, lines.get(4).getString());
+    }
+
+    private static Stream<Arguments> helpMessageCoordinateCases() {
+        return Stream.of(
+                Arguments.of(
+                        false,
+                        " • Limits: 10–500 chars | Context attached: dimension, biome, held item, health (coordinates omitted)"),
+                Arguments.of(
+                        true,
+                        " • Limits: 10–500 chars | Context attached: dimension, biome, coordinates, held item, health"));
     }
 
     private static ClickEvent findClickEvent(Component root) {

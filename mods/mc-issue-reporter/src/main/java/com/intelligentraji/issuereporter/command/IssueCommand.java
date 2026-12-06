@@ -17,6 +17,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -163,7 +164,9 @@ public final class IssueCommand {
     }
 
     static List<Component> mapFailureToChat(String playerName, Throwable throwable) {
-        Throwable cause = throwable.getCause() != null ? throwable.getCause() : throwable;
+        Throwable cause = (throwable instanceof CompletionException && throwable.getCause() != null)
+                ? throwable.getCause()
+                : throwable;
         if (cause instanceof SidecarHttpException httpErr) {
             LOGGER.warn(
                     "Sidecar /issue call failed for player={} (status={}): {}",

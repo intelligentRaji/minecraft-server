@@ -2,6 +2,7 @@ package com.intelligentraji.issuereporter.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -19,7 +20,7 @@ class IssueReportContractTest {
     void issueReportRequestMatchesSidecarJsonSchema() {
         PlayerSnapshot snapshot = new PlayerSnapshot(
                 "069a79f4-44e9-4726-a5be-fca90e38aaf5",
-                "Wakaria",
+                "TestPlayer",
                 new PlayerContext(
                         "twilightforest:twilight_forest",
                         "twilightforest:firefly_forest",
@@ -34,16 +35,43 @@ class IssueReportContractTest {
 
         assertEquals(
                 "069a79f4-44e9-4726-a5be-fca90e38aaf5", json.get("player_uuid").getAsString());
-        assertEquals("Wakaria", json.get("player_name").getAsString());
+        assertEquals("TestPlayer", json.get("player_name").getAsString());
         assertEquals("bug", json.get("category_hint").getAsString());
         assertEquals("waystone teleports underground", json.get("raw_message").getAsString());
         JsonObject ctx = json.getAsJsonObject("context");
         assertEquals("twilightforest:twilight_forest", ctx.get("dimension").getAsString());
-        assertEquals(120, ctx.getAsJsonObject("coordinates").get("x").getAsInt());
+        JsonObject coords = ctx.getAsJsonObject("coordinates");
+        assertEquals(120, coords.get("x").getAsInt());
+        assertEquals(64, coords.get("y").getAsInt());
+        assertEquals(-340, coords.get("z").getAsInt());
     }
 
     @Test
-    void issueReportResponseDeserializesSidecarJsonContract() {
+    void issueReportRequestSerializesNullCategoryHintAndCoordinatesExplicitly() {
+        PlayerSnapshot snapshot = new PlayerSnapshot(
+                "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                "TestPlayer",
+                new PlayerContext(
+                        "minecraft:overworld",
+                        "minecraft:plains",
+                        "minecraft:air",
+                        20.0f,
+                        "survival",
+                        null,
+                        "Forge 1.20.1 (47.4.28)"));
+        IssueReportRequest request = IssueReportRequest.fromSnapshot(snapshot, null, "waystone teleports underground");
+
+        JsonObject json = JsonParser.parseString(GSON.toJson(request)).getAsJsonObject();
+
+        assertTrue(json.has("category_hint"));
+        assertTrue(json.get("category_hint").isJsonNull());
+        JsonObject ctx = json.getAsJsonObject("context");
+        assertTrue(ctx.has("coordinates"));
+        assertTrue(ctx.get("coordinates").isJsonNull());
+    }
+
+    @Test
+    void issueReportResponseDeserializesDuplicateContract() {
         String sidecarJson =
                 """
                 {
@@ -68,5 +96,28 @@ class IssueReportContractTest {
         assertEquals("https://github.com/intelligentRaji/minecraft-server/issues/14", response.url());
         assertEquals("Already reported (#14).", response.message());
         assertNull(response.retryAfterSeconds());
+    }
+
+    @Test
+    void issueReportResponseDeserializesNonNullRetryAfterSeconds() {
+        String sidecarJson =
+                """
+                {
+                  "outcome": "rate_limited",
+                  "issue_number": null,
+                  "title": null,
+                  "issue_state": null,
+                  "status_summary": null,
+                  "url": null,
+                  "message": "Please wait before submitting another report.",
+                  "retry_after_seconds": 45
+                }
+                """;
+
+        IssueReportResponse response = GSON.fromJson(sidecarJson, IssueReportResponse.class);
+
+        assertEquals("rate_limited", response.outcome());
+        assertEquals(45, response.retryAfterSeconds());
+        assertEquals("Please wait before submitting another report.", response.message());
     }
 }

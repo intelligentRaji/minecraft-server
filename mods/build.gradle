@@ -62,6 +62,9 @@ subprojects {
 
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
+        systemProperty 'junit.jupiter.execution.timeout.default', '15s'
+        environment.remove('AI_SIDECAR_URL')
+        environment.remove('AI_SIDECAR_TOKEN')
         testLogging {
             events 'passed', 'skipped', 'failed'
             exceptionFormat = 'full'
