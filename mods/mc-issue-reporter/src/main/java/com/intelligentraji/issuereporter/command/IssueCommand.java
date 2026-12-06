@@ -127,9 +127,11 @@ public final class IssueCommand {
         }
 
         SidecarConfig sidecarConfig = IssueReporterConfig.resolveSidecarConfig();
-        if (!sidecarConfig.isTokenConfigured()) {
+        if (!sidecarConfig.isConfigured()) {
             LOGGER.warn(
-                    "AI_SIDECAR_TOKEN environment variable is unset; rejecting /issue report from {}",
+                    "Sidecar env config incomplete (urlConfigured={}, tokenConfigured={}); rejecting /issue from {}",
+                    sidecarConfig.isUrlConfigured(),
+                    sidecarConfig.isTokenConfigured(),
                     player.getGameProfile().getName());
             ChatHelper.sendImmediate(player, IssueChatRenderer.serviceUnavailable());
             return 0;

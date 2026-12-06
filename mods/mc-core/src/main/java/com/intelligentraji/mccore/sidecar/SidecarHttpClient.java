@@ -49,6 +49,11 @@ public final class SidecarHttpClient {
         Objects.requireNonNull(requestPayload, "requestPayload must not be null");
         Objects.requireNonNull(responseType, "responseType must not be null");
 
+        if (!config.isUrlConfigured()) {
+            return CompletableFuture.failedFuture(new SidecarHttpException(
+                    SidecarHttpException.NO_HTTP_STATUS, SidecarConfig.ENV_SIDECAR_URL + " is not configured."));
+        }
+
         final URI uri;
         try {
             uri = URI.create(config.resolveUrl(path));

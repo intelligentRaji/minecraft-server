@@ -104,6 +104,20 @@ class SidecarHttpClientTest {
     }
 
     @Test
+    void postJsonAsyncFailsFastWhenBaseUrlUnconfigured() {
+        SidecarConfig config = new SidecarConfig("", "tok", Duration.ofSeconds(5));
+        SidecarHttpClient client = new SidecarHttpClient();
+
+        CompletionException err = assertThrows(CompletionException.class, () -> client.postJsonAsync(
+                        config, "/api/v1/issues", new EchoPayload("hello"), EchoResponse.class)
+                .join());
+
+        SidecarHttpException httpErr = assertInstanceOf(SidecarHttpException.class, err.getCause());
+        assertEquals(SidecarHttpException.NO_HTTP_STATUS, httpErr.statusCode());
+        assertTrue(httpErr.detail().contains(SidecarConfig.ENV_SIDECAR_URL));
+    }
+
+    @Test
     void extractErrorDetailTruncatesLongNonJsonErrorBodies() {
         String hugeBody = "x".repeat(500);
 
