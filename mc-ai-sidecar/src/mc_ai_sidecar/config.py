@@ -18,7 +18,7 @@ class SidecarSettings(BaseSettings):
     github_repo: str = Field(default="", description="Target repository slug in 'owner/repo' format.")
     github_api_base_url: str = Field(default="https://api.github.com", description="GitHub REST API base URL.")
     gemini_api_key: str = Field(default="", description="Google Gemini API key for Google ADK agents.")
-    gemini_model: str = Field(default="gemini-2.5-flash", description="Gemini model name for ADK LlmAgent.")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", description="Gemini model name for ADK LlmAgent.")
 
     sidecar_db_path: Path = Field(default=Path("/app/data/sidecar.db"), description="Path to SQLite sidecar database.")
     embedding_model: str = Field(

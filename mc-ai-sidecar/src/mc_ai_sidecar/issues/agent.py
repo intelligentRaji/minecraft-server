@@ -87,6 +87,8 @@ class AdkIssueReporterAgent:
                 model=self._model_name,
                 instruction=load_triage_instruction(),
                 output_schema=IssueTriageDecision,
+                disallow_transfer_to_parent=True,
+                disallow_transfer_to_peers=True,
             )
             self._runner = InMemoryRunner(agent=agent, app_name=ADK_APP_NAME)
         return self._runner
