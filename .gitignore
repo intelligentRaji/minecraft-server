@@ -6,8 +6,16 @@
 # Build-time copy of modpack.lock.json staged by `python3 -m builder build` / CI
 /modsync_api/modpack.lock.json
 
-# Mod binaries
+# Mod binaries (allow Gradle wrapper jar in mods/)
 *.jar
+!mods/gradle/wrapper/gradle-wrapper.jar
+
+# Gradle build & IDE artifacts (Forge 1.20.1 multi-module workspace)
+mods/**/.gradle/
+mods/**/build/
+mods/**/logs/
+mods/**/run/
+mods/**/*.iml
 
 # Logs and archives
 *.log
