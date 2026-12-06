@@ -1,0 +1,70 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)' apply false
+    id 'com.diffplug.spotless' version '6.25.0' apply false
+}
+
+subprojects {
+    apply plugin: 'java-library'
+    apply plugin: 'net.minecraftforge.gradle'
+    apply plugin: 'com.diffplug.spotless'
+    apply plugin: 'checkstyle'
+
+    group = project.mod_group
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(17)
+        }
+    }
+
+    repositories {
+        mavenCentral()
+        maven {
+            name = 'MinecraftForge'
+            url = 'https://maven.minecraftforge.net/'
+        }
+    }
+
+    minecraft {
+        mappings channel: project.mapping_channel, version: project.mapping_version
+    }
+
+    dependencies {
+        minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
+
+        testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        options.compilerArgs.addAll(['-Xlint:all', '-Xlint:-processing', '-Werror'])
+    }
+
+    spotless {
+        java {
+            target 'src/main/java/**/*.java', 'src/test/java/**/*.java'
+            palantirJavaFormat('2.50.0')
+            removeUnusedImports()
+            trimTrailingWhitespace()
+            endWithNewline()
+        }
+    }
+
+    checkstyle {
+        toolVersion = '10.17.0'
+        configFile = rootProject.file('config/checkstyle/checkstyle.xml')
+        maxWarnings = 0
+        ignoreFailures = false
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+        testLogging {
+            events 'passed', 'skipped', 'failed'
+            exceptionFormat = 'full'
+        }
+    }
+}

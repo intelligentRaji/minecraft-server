@@ -29,7 +29,7 @@ Build a **separate server-side Forge 1.20.1 mod (`mc-issue-reporter`)** backed b
 * **Shared Library Mod (`mc-core.jar`) + Separate Feature Mods (`mc-issue-reporter.jar`, later `mc-ai-guide.jar`) in `deploy/local/modpack/server-only/`:**
   * **Idiomatic Forge reuse without ShadowJar/remapping headaches:** `mc-core` is a tiny Forge library mod (same pattern as `collective` / `moonlight` already in the modpack) that owns shared Java utilities (`SidecarHttpClient`, `ChatHelper` for Tellraw rendering, `PlayerContextExtractor`, and env config). Feature mods depend on `mc-core` via `mods.toml`—no Jar-in-Jar bundling or duplicate-package classloader collisions.
   * **Fault & lifecycle isolation:** `/issue` remains its own feature mod with independent commands, LuckPerms nodes (`issuereporter.use`), and config (`server/mods/<slug>/`), decoupled from `mc-ai-guide` (`/ask`).
-  * **Faster Phase 2 entry point:** Validates the multi-module Forge 1.20.1 Gradle workspace (`projects/`), Brigadier commands, async `HttpClient`, Tellraw rendering, and `modpack/server-only/` deployment on a small, well-bounded mod first.
+  * **Faster Phase 2 entry point:** Validates the multi-module Forge 1.20.1 Gradle workspace (`mods/`), Brigadier commands, async `HttpClient`, Tellraw rendering, and `modpack/server-only/` deployment on a small, well-bounded mod first.
 * **Shared `mc-ai-sidecar` Container:**
   * Keeps GitHub credentials strictly out of the Minecraft JVM container (isolated in `mc-ai-sidecar` `.env`).
   * Stands up the exact Python foundation already planned for `GuideBot` and `DocCurator`—FastAPI, `google-adk`, `fastembed` + `sqlite-vec` + `FTS5`, `cachetools.TTLCache`, and `APScheduler`—so Milestone 1 of `GuideBot` plugs straight into the same container.
@@ -127,14 +127,14 @@ sequenceDiagram
 
 ## 3. Detailed Component Design
 
-### 3.1 Multi-Module Forge Workspace (`projects/mc-core/` + `projects/mc-issue-reporter/`)
+### 3.1 Multi-Module Forge Workspace (`mods/mc-core/` + `mods/mc-issue-reporter/`)
 * **Technology:** Java 17, Minecraft Forge MDK 1.20.1 (`47.3.0+`), multi-module Gradle workspace.
 * **Deployment Targets:** Both JARs deploy to `deploy/local/modpack/server-only/` (zero client installation required):
   * `mc-core-<version>.jar` — shared server-only library mod (`modid = mccore`).
   * `mc-issue-reporter-<version>.jar` — feature mod (`modid = mcissuereporter`), declaring `mccore` as a required dependency in `mods.toml`.
 
 ```text
-projects/
+mods/
 ├── settings.gradle              # include 'mc-core', 'mc-issue-reporter' (later 'mc-ai-guide')
 ├── build.gradle                 # shared Java 17 + Forge 1.20.1 toolchain defaults
 ├── mc-core/                     # Shared library mod (mc-core.jar) with decoupled domain packages
@@ -409,7 +409,7 @@ When another player hits an already-open issue, the sidecar appends a compact st
    * Pass `AI_SIDECAR_URL=http://mc-ai-sidecar:8000` and `AI_SIDECAR_TOKEN=${AI_SIDECAR_TOKEN}` to `mc`.
    * Keep `mc` startup **independent** of `mc-ai-sidecar` health (no hard `depends_on: condition: service_healthy`) so Minecraft always boots even if the sidecar is offline.
 3. **Modpack & Lockfile Workflow (`local` first):**
-   * Build `mc-core-<version>.jar` and `mc-issue-reporter-<version>.jar` via `./gradlew build` in `projects/`, place both in `deploy/local/modpack/server-only/`, run `make local-lock` and `make local-reload`, and verify clean server boot via `make local-logs`.
+   * Build `mc-core-<version>.jar` and `mc-issue-reporter-<version>.jar` via `./gradlew build` in `mods/`, place both in `deploy/local/modpack/server-only/`, run `make local-lock` and `make local-reload`, and verify clean server boot via `make local-logs`.
 4. **Lint & Test Integration (`Makefile`):**
    * Register `mc-ai-sidecar` in `ruff.toml` / `pyrightconfig.json` and add `uv --directory mc-ai-sidecar run pytest -v` to `make test`.
 
@@ -436,8 +436,8 @@ flowchart LR
 * Implement `issues/agent.py` (Google ADK `LlmAgent` with Gemini 2.5 Flash + `IssueTriageDecision` `output_schema`) and `POST /api/v1/issues`.
 * Unit tests with mocked GitHub transport (`httpx.MockTransport`) and stubbed ADK responses covering `CREATE_NEW`, `DUPLICATE_FOUND`, `NOT_AN_ISSUE`, rate limiting, and GitHub failure fallbacks.
 
-### Milestone 3: Multi-Module Forge 1.20.1 Workspace (`projects/mc-core/` + `projects/mc-issue-reporter/`)
-* Initialize multi-module Gradle root under `projects/` targeting Java 17 + Forge 1.20.1 (`server-only`).
+### Milestone 3: Multi-Module Forge 1.20.1 Workspace (`mods/mc-core/` + `mods/mc-issue-reporter/`)
+* Initialize multi-module Gradle root under `mods/` targeting Java 17 + Forge 1.20.1 (`server-only`).
 * Build `mc-core` (`SidecarHttpClient`, `ChatHelper` with `MutableComponent` / `ChatFormatting` / `ClickEvent.OpenUrl` + `server.execute`, `PlayerContextExtractor`, `SidecarConfig`).
 * Build `mc-issue-reporter` depending on `mc-core` (Brigadier `/issue` command tree + LuckPerms `issuereporter.use` check).
 * Add per-mod config harness under `server/mods/mc-issue-reporter/` if static TOML config is used.
@@ -461,4 +461,4 @@ flowchart LR
 
 1. **Standardized Issue & Server Data Format:** Every player-created issue uses a fixed Markdown template (Section 4.5) where Python deterministically renders the **Server & Player Data** table (reporter, dimension, biome, held item, health/mode, server version, timestamp) alongside the ADK-formatted summary and original quote. Duplicate matches follow the same compact server-data table in a follow-up comment (toggleable via `ISSUE_COMMENT_ON_DUPLICATE`).
 2. **Target Repository:** Issues are created in **this same repository** (`minecraft-server`, configured via `GITHUB_REPO`). `ISSUE_INCLUDE_COORDS` defaults to `false` to avoid exposing player base coordinates.
-3. **Mod Project Layout (`mc-core` Multi-Module):** Use a multi-module Gradle workspace under `projects/` with a shared library mod (`projects/mc-core/` $\rightarrow$ `mc-core.jar`) and independent feature mods (`projects/mc-issue-reporter/` $\rightarrow$ `mc-issue-reporter.jar`, and later `projects/mc-ai-guide/`). Shipping `mc-core.jar` as a Forge library mod avoids ShadowJar/remapping/classloader issues while sharing async HTTP (`sidecar/`), Minecraft chat rendering (`chat/`), and player snapshots (`player/`) across all custom mods—keeping `mc-ai-sidecar` 100% pure data.
+3. **Mod Project Layout (`mc-core` Multi-Module):** Use a multi-module Gradle workspace under `mods/` with a shared library mod (`mods/mc-core/` $\rightarrow$ `mc-core.jar`) and independent feature mods (`mods/mc-issue-reporter/` $\rightarrow$ `mc-issue-reporter.jar`, and later `mods/mc-ai-guide/`). Shipping `mc-core.jar` as a Forge library mod avoids ShadowJar/remapping/classloader issues while sharing async HTTP (`sidecar/`), Minecraft chat rendering (`chat/`), and player snapshots (`player/`) across all custom mods—keeping `mc-ai-sidecar` 100% pure data.
