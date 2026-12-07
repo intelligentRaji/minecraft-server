@@ -6,6 +6,7 @@ import io
 import sys
 import types
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
@@ -31,47 +32,98 @@ def _disable_host_mc_scan(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(onboarding, "detect_minecraft_dirs", list)
 
 
+class _FakeTkRoot:
+    """Minimal tkinter.Tk double recording lifecycle calls for onboarding unit tests."""
+
+    def __init__(self) -> None:
+        self.withdraw_calls = 0
+        self.attributes_calls = 0
+        self.update_idletasks_calls = 0
+        self.destroy_calls = 0
+
+    def withdraw(self) -> None:
+        self.withdraw_calls += 1
+
+    def attributes(self, *_args: object) -> None:
+        self.attributes_calls += 1
+
+    def update_idletasks(self) -> None:
+        self.update_idletasks_calls += 1
+
+    def destroy(self) -> None:
+        self.destroy_calls += 1
+
+
+@dataclass
+class _FakeTkCapture:
+    """Recorded dialog calls and arguments captured by install_fake_tk."""
+
+    errors: list[tuple[str, str]] = field(default_factory=list)
+    tk_init_calls: int = 0
+    seen_parents: list[object] = field(default_factory=list)
+    seen_initialdirs: list[str] = field(default_factory=list)
+
+
 @pytest.fixture
 def install_fake_tk(
     monkeypatch: pytest.MonkeyPatch,
-) -> Callable[..., list[tuple[str, str]]]:
-    """Install fake tkinter modules into sys.modules and return recorded errors."""
+) -> Callable[..., _FakeTkCapture]:
+    """Install fake tkinter modules into sys.modules and return a _FakeTkCapture."""
 
     def _install(
         askstring_replies: list[str | None],
         *,
         askokcancel_reply: bool = True,
         askdirectory_reply: str = "",
-    ) -> list[tuple[str, str]]:
-        errors_shown: list[tuple[str, str]] = []
+        forbid_tk_init: bool = False,
+    ) -> _FakeTkCapture:
+        capture = _FakeTkCapture()
         replies = iter(askstring_replies)
 
         fake_tk = types.ModuleType("tkinter")
 
-        class FakeRoot:
-            def withdraw(self) -> None:
-                pass
+        def _make_root() -> _FakeTkRoot:
+            capture.tk_init_calls += 1
+            if forbid_tk_init:
+                pytest.fail("tk.Tk() must not be called when parent is provided")
+            return _FakeTkRoot()
 
-            def attributes(self, *_args: object) -> None:
-                pass
-
-            def update_idletasks(self) -> None:
-                pass
-
-            def destroy(self) -> None:
-                pass
-
-        fake_tk.Tk = FakeRoot  # type: ignore[attr-defined]
+        fake_tk.Tk = _make_root  # type: ignore[attr-defined]
 
         fake_simple = types.ModuleType("tkinter.simpledialog")
-        fake_simple.askstring = lambda *_a, **_kw: next(replies, None)  # type: ignore[attr-defined]
+
+        def _askstring(*_args: object, parent: object = None, **_kwargs: object) -> str | None:
+            capture.seen_parents.append(parent)
+            return next(replies, None)
+
+        fake_simple.askstring = _askstring  # type: ignore[attr-defined]
 
         fake_msg = types.ModuleType("tkinter.messagebox")
-        fake_msg.showerror = lambda title, msg, **_kw: errors_shown.append((title, msg))  # type: ignore[attr-defined]
-        fake_msg.askokcancel = lambda *_a, **_kw: askokcancel_reply  # type: ignore[attr-defined]
+
+        def _showerror(title: str, msg: str, *, parent: object = None, **_kwargs: object) -> None:
+            capture.seen_parents.append(parent)
+            capture.errors.append((title, msg))
+
+        def _askokcancel(*_args: object, parent: object = None, **_kwargs: object) -> bool:
+            capture.seen_parents.append(parent)
+            return askokcancel_reply
+
+        fake_msg.showerror = _showerror  # type: ignore[attr-defined]
+        fake_msg.askokcancel = _askokcancel  # type: ignore[attr-defined]
 
         fake_file = types.ModuleType("tkinter.filedialog")
-        fake_file.askdirectory = lambda *_a, **_kw: askdirectory_reply  # type: ignore[attr-defined]
+
+        def _askdirectory(
+            *_args: object,
+            initialdir: str = "",
+            parent: object = None,
+            **_kwargs: object,
+        ) -> str:
+            capture.seen_initialdirs.append(initialdir)
+            capture.seen_parents.append(parent)
+            return askdirectory_reply
+
+        fake_file.askdirectory = _askdirectory  # type: ignore[attr-defined]
 
         fake_tk.simpledialog = fake_simple  # type: ignore[attr-defined]
         fake_tk.messagebox = fake_msg  # type: ignore[attr-defined]
@@ -81,7 +133,7 @@ def install_fake_tk(
         monkeypatch.setitem(sys.modules, "tkinter.simpledialog", fake_simple)
         monkeypatch.setitem(sys.modules, "tkinter.messagebox", fake_msg)
         monkeypatch.setitem(sys.modules, "tkinter.filedialog", fake_file)
-        return errors_shown
+        return capture
 
     return _install
 
@@ -548,7 +600,7 @@ def test_setup_gui_or_cli_falls_back_to_cli_in_tty_when_gui_unavailable(
 
 
 def test_prompt_config_gui_step1_cancel_returns_none(
-    install_fake_tk: Callable[..., list[tuple[str, str]]],
+    install_fake_tk: Callable[..., _FakeTkCapture],
 ) -> None:
     install_fake_tk([None])
 
@@ -556,19 +608,19 @@ def test_prompt_config_gui_step1_cancel_returns_none(
 
 
 def test_prompt_config_gui_invalid_invite_shows_error_and_allows_retry_cancel(
-    install_fake_tk: Callable[..., list[tuple[str, str]]],
+    install_fake_tk: Callable[..., _FakeTkCapture],
 ) -> None:
-    errors = install_fake_tk(["ftp://bad", None])
+    capture = install_fake_tk(["ftp://bad", None])
 
     result = onboarding.prompt_config_gui(None)
 
     assert result is None
-    assert len(errors) == 1
-    assert errors[0][0] == "Invalid Invite Link"
+    assert len(capture.errors) == 1
+    assert capture.errors[0][0] == "Invalid Invite Link"
 
 
 def test_prompt_config_gui_step3_cancel_returns_none(
-    install_fake_tk: Callable[..., list[tuple[str, str]]],
+    install_fake_tk: Callable[..., _FakeTkCapture],
 ) -> None:
     invite = build_invite_url("https://mods.example.com", "gui-tok")
     install_fake_tk([invite], askokcancel_reply=True, askdirectory_reply="")
@@ -577,7 +629,7 @@ def test_prompt_config_gui_step3_cancel_returns_none(
 
 
 def test_prompt_config_gui_completion_returns_config(
-    install_fake_tk: Callable[..., list[tuple[str, str]]],
+    install_fake_tk: Callable[..., _FakeTkCapture],
     tmp_path: Path,
 ) -> None:
     invite = build_invite_url("https://mods.example.com", "gui-tok")
@@ -592,6 +644,63 @@ def test_prompt_config_gui_completion_returns_config(
         mods_dir=str(mc_dir / "mods"),
         client_token="gui-tok",
     )
+
+
+def test_prompt_config_gui_reuses_provided_parent_without_creating_or_destroying_root(
+    install_fake_tk: Callable[..., _FakeTkCapture],
+    tmp_path: Path,
+) -> None:
+    mc_dir = tmp_path / "SelectedInstance"
+    mc_dir.mkdir()
+    existing = Config(
+        server_url="https://old.example.com",
+        mods_dir=str(mc_dir / "mods"),
+        client_token="keep-tok",
+    )
+    persistent_root = _FakeTkRoot()
+    capture = install_fake_tk(
+        ["https://updated.example.com"],
+        askokcancel_reply=True,
+        askdirectory_reply=str(mc_dir),
+        forbid_tk_init=True,
+    )
+
+    cfg = onboarding.prompt_config_gui(existing, parent=persistent_root)  # type: ignore[arg-type]
+
+    assert cfg == Config(
+        server_url="https://updated.example.com",
+        mods_dir=str(mc_dir / "mods"),
+        client_token="keep-tok",
+    )
+    assert capture.tk_init_calls == 0
+    assert persistent_root.withdraw_calls == 0
+    assert persistent_root.destroy_calls == 0
+    assert persistent_root.attributes_calls == 1
+    assert persistent_root.update_idletasks_calls == 1
+    assert capture.seen_parents == [persistent_root, persistent_root, persistent_root]
+
+
+def test_prompt_config_gui_falls_back_to_home_when_existing_dir_missing(
+    install_fake_tk: Callable[..., _FakeTkCapture],
+    tmp_path: Path,
+) -> None:
+    mc_dir = tmp_path / "SelectedInstance"
+    mc_dir.mkdir()
+    existing = Config(
+        server_url="https://old.example.com",
+        mods_dir=str(tmp_path / "deleted-instance" / "mods"),
+        client_token="keep-tok",
+    )
+    capture = install_fake_tk(
+        ["https://updated.example.com"],
+        askokcancel_reply=True,
+        askdirectory_reply=str(mc_dir),
+    )
+
+    cfg = onboarding.prompt_config_gui(existing)
+
+    assert cfg is not None
+    assert capture.seen_initialdirs == [str(Path.home())]
 
 
 def test_resolve_or_setup_config_setup_invalid_invite_exits_nonzero_without_writing(

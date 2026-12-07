@@ -14,17 +14,28 @@ from .base import (
     DIALOG_CLOSE_DELAY,
     KEY_EVENT_DELAY,
     POLL_INTERVAL_FAST,
+    TIMEOUT_DIALOG,
     TIMEOUT_PROC_WAIT,
     WIN32_DIALOG_CLASS,
     BaseDialogDriver,
     DialogWindow,
 )
 
+WM_NULL = 0x0000
 WM_CLOSE = 0x0010
 WM_COMMAND = 0x0111
+MN_GETHMENU = 0x01E1
+WM_RBUTTONUP = 0x0205
+WM_USER = 0x0400
+WM_PYSTRAY_NOTIFY = WM_USER + 11
 BM_CLICK = 0x00F5
 IDOK = 1
 IDCANCEL = 2
+
+WIN32_MENU_CLASS = "#32768"
+PYSTRAY_CLASS_PREFIX = "ModSync"
+PYSTRAY_CLASS_SUFFIX = "SystemTrayIcon"
+MF_BYPOSITION = 0x00000400
 
 VK_BACK = 0x08
 VK_RETURN = 0x0D
@@ -38,7 +49,10 @@ VK_A = 0x41
 KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_UNICODE = 0x0004
+INPUT_MOUSE = 0
 INPUT_KEYBOARD = 1
+MOUSEEVENTF_LEFTDOWN = 0x0002
+MOUSEEVENTF_LEFTUP = 0x0004
 
 GW_OWNER = 4
 SW_RESTORE = 9
@@ -167,8 +181,29 @@ if sys.platform == "win32":
     USER32.SendMessageTimeoutW.restype = wintypes.LPARAM
     USER32.SetForegroundWindow.argtypes = [wintypes.HWND]
     USER32.SetForegroundWindow.restype = wintypes.BOOL
+    USER32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+    USER32.AllowSetForegroundWindow.restype = wintypes.BOOL
     USER32.GetForegroundWindow.argtypes = []
     USER32.GetForegroundWindow.restype = wintypes.HWND
+    USER32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
+    USER32.SetCursorPos.restype = wintypes.BOOL
+    USER32.GetMenuItemCount.argtypes = [wintypes.HMENU]
+    USER32.GetMenuItemCount.restype = ctypes.c_int
+    USER32.GetMenuStringW.argtypes = [
+        wintypes.HMENU,
+        ctypes.c_uint,
+        wintypes.LPWSTR,
+        ctypes.c_int,
+        ctypes.c_uint,
+    ]
+    USER32.GetMenuStringW.restype = ctypes.c_int
+    USER32.GetMenuItemRect.argtypes = [
+        wintypes.HWND,
+        wintypes.HMENU,
+        ctypes.c_uint,
+        ctypes.POINTER(wintypes.RECT),
+    ]
+    USER32.GetMenuItemRect.restype = wintypes.BOOL
     USER32.SetFocus.argtypes = [wintypes.HWND]
     USER32.SetFocus.restype = wintypes.HWND
     USER32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
@@ -229,6 +264,7 @@ class Win32DialogDriver(BaseDialogDriver):
     """Drives Tk and native Win32 dialogs on Windows via isolated User32/GDI32 DLL handles."""
 
     has_system_tray: bool = True
+    supports_tray_menu: bool = True
 
     def __init__(self) -> None:
         if sys.platform != "win32":
@@ -280,6 +316,206 @@ class Win32DialogDriver(BaseDialogDriver):
 
         USER32.EnumWindows(WNDENUMPROC(_callback), 0)
         return found
+
+    def _list_tray_hwnds(self, root_pid: int) -> list[int]:
+        pids = get_process_tree_pids(root_pid)
+        tray_hwnds: list[int] = []
+
+        def _callback(hwnd: int, _lparam: int) -> bool:
+            if self._window_pid(hwnd) not in pids:
+                return True
+            cls = self._window_class(hwnd)
+            if cls.startswith(PYSTRAY_CLASS_PREFIX) and cls.endswith(PYSTRAY_CLASS_SUFFIX):
+                tray_hwnds.append(int(hwnd))
+            return True
+
+        USER32.EnumWindows(WNDENUMPROC(_callback), 0)
+        return tray_hwnds
+
+    def _wait_for_tray_hwnds(self, root_pid: int, *, timeout: float = TIMEOUT_DIALOG) -> list[int]:
+        def _probe() -> list[int] | None:
+            hwnds = self._list_tray_hwnds(root_pid)
+            return hwnds if len(hwnds) >= 2 else None
+
+        return wait_until(
+            _probe,
+            timeout=timeout,
+            interval=POLL_INTERVAL_FAST,
+            description=f"pystray Win32 tray windows for pid {root_pid}",
+        )
+
+    def wait_for_tray_ready(self, root_pid: int, *, timeout: float = TIMEOUT_DIALOG) -> None:
+        self._wait_for_tray_hwnds(root_pid, timeout=timeout)
+        self.assert_tray_responsive(root_pid)
+
+    def assert_tray_responsive(self, root_pid: int) -> None:
+        from ctypes import wintypes
+
+        tray_hwnds = self._list_tray_hwnds(root_pid)
+        assert tray_hwnds, f"No pystray Win32 tray windows found for pid {root_pid}"
+        for hwnd in tray_hwnds:
+            result = wintypes.WPARAM(0)
+            ok = USER32.SendMessageTimeoutW(
+                hwnd,
+                WM_NULL,
+                0,
+                0,
+                SMTO_ABORTIFHUNG,
+                SENDMESSAGE_TIMEOUT_MS,
+                ctypes.byref(result),
+            )
+            assert ok != 0, (
+                f"Tray window {hwnd} (class={self._window_class(hwnd)!r}) did not respond to "
+                f"WM_NULL within {SENDMESSAGE_TIMEOUT_MS}ms (tray UI thread is frozen)"
+            )
+
+    def _find_visible_menu_hwnd(self, root_pid: int) -> int | None:
+        pids = get_process_tree_pids(root_pid)
+        found: list[int] = []
+
+        def _callback(hwnd: int, _lparam: int) -> bool:
+            if not USER32.IsWindowVisible(hwnd):
+                return True
+            if self._window_pid(hwnd) not in pids:
+                return True
+            if self._window_class(hwnd) == WIN32_MENU_CLASS:
+                found.append(int(hwnd))
+                return False
+            return True
+
+        USER32.EnumWindows(WNDENUMPROC(_callback), 0)
+        return found[0] if found else None
+
+    def _send_left_click_at(self, x: int, y: int) -> None:
+        USER32.SetCursorPos(x, y)
+        time.sleep(KEY_EVENT_DELAY)
+        down = INPUT(
+            type=INPUT_MOUSE,
+            union=INPUT_UNION(
+                mi=MOUSEINPUT(
+                    dx=0,
+                    dy=0,
+                    mouseData=0,
+                    dwFlags=MOUSEEVENTF_LEFTDOWN,
+                    time=0,
+                    dwExtraInfo=0,
+                )
+            ),
+        )
+        up = INPUT(
+            type=INPUT_MOUSE,
+            union=INPUT_UNION(
+                mi=MOUSEINPUT(
+                    dx=0,
+                    dy=0,
+                    mouseData=0,
+                    dwFlags=MOUSEEVENTF_LEFTUP,
+                    time=0,
+                    dwExtraInfo=0,
+                )
+            ),
+        )
+        USER32.SendInput(1, ctypes.byref(down), ctypes.sizeof(INPUT))
+        time.sleep(KEY_EVENT_DELAY)
+        USER32.SendInput(1, ctypes.byref(up), ctypes.sizeof(INPUT))
+
+    def click_tray_menu_item(
+        self,
+        root_pid: int,
+        item_label: str,
+        *,
+        timeout: float = TIMEOUT_DIALOG,
+    ) -> None:
+        from ctypes import wintypes
+
+        tray_hwnds = self._wait_for_tray_hwnds(root_pid, timeout=timeout)
+        for pid in {self._window_pid(h) for h in tray_hwnds}:
+            if pid:
+                USER32.AllowSetForegroundWindow(pid)
+
+        screen_w = int(USER32.GetSystemMetrics(SM_CXSCREEN)) or 800
+        screen_h = int(USER32.GetSystemMetrics(SM_CYSCREEN)) or 600
+        USER32.SetCursorPos(screen_w // 2, screen_h // 2)
+        time.sleep(KEY_EVENT_DELAY)
+
+        for hwnd in tray_hwnds:
+            USER32.PostMessageW(hwnd, WM_PYSTRAY_NOTIFY, 0, WM_RBUTTONUP)
+
+        menu_hwnd = wait_until(
+            lambda: self._find_visible_menu_hwnd(root_pid),
+            timeout=timeout,
+            interval=POLL_INTERVAL_FAST,
+            description=f"Win32 tray popup menu ({WIN32_MENU_CLASS}) for pid {root_pid}",
+        )
+
+        try:
+            hmenu_out = wintypes.WPARAM(0)
+            ok = USER32.SendMessageTimeoutW(
+                menu_hwnd,
+                MN_GETHMENU,
+                0,
+                0,
+                SMTO_ABORTIFHUNG,
+                SENDMESSAGE_TIMEOUT_MS,
+                ctypes.byref(hmenu_out),
+            )
+            if not ok or not hmenu_out.value:
+                raise RuntimeError(f"Failed to query HMENU from popup menu {menu_hwnd}")
+            hmenu = int(hmenu_out.value)
+
+            count = int(USER32.GetMenuItemCount(hmenu))
+            labels: list[str] = []
+            target_idx: int | None = None
+            needle = item_label.lower()
+            for idx in range(max(0, count)):
+                buf = ctypes.create_unicode_buffer(256)
+                length = int(USER32.GetMenuStringW(hmenu, idx, buf, 256, MF_BYPOSITION))
+                text = buf.value[:length] if length > 0 else ""
+                labels.append(text)
+                if text.lower() == needle:
+                    target_idx = idx
+                    break
+            if target_idx is None:
+                for idx, text in enumerate(labels):
+                    if needle in text.lower():
+                        target_idx = idx
+                        break
+            if target_idx is None:
+                raise RuntimeError(
+                    f"Tray menu item {item_label!r} not found in popup menu; items={labels!r}"
+                )
+
+            rect = wintypes.RECT()
+            if not USER32.GetMenuItemRect(0, hmenu, target_idx, ctypes.byref(rect)):
+                raise RuntimeError(
+                    f"GetMenuItemRect failed for tray menu item {item_label!r} (index={target_idx})"
+                )
+            cx = (int(rect.left) + int(rect.right)) // 2
+            cy = (int(rect.top) + int(rect.bottom)) // 2
+            self._send_left_click_at(cx, cy)
+            wait_until(
+                lambda: not USER32.IsWindowVisible(menu_hwnd),
+                timeout=TIMEOUT_PROC_WAIT,
+                interval=POLL_INTERVAL_FAST,
+                description=f"Win32 tray popup menu {menu_hwnd} to dismiss after clicking {item_label!r}",
+            )
+        except BaseException:
+            if USER32.IsWindowVisible(menu_hwnd):
+                self._tap_vk(VK_ESCAPE)
+            raise
+
+    def wait_for_dialog_closed(
+        self,
+        window: DialogWindow,
+        *,
+        timeout: float = TIMEOUT_PROC_WAIT,
+    ) -> None:
+        wait_until(
+            lambda: not USER32.IsWindowVisible(window.handle),
+            timeout=timeout,
+            interval=POLL_INTERVAL_FAST,
+            description=f"Win32 dialog {window.handle} ({window.title!r}) to close",
+        )
 
     def _focus_window(self, hwnd: int) -> None:
         USER32.ShowWindow(hwnd, SW_RESTORE)

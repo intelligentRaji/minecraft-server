@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import importlib
+import queue
 import sys
 import threading
+import time
 import types
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -76,6 +78,7 @@ class FakeIcon:
         self.notifications: list[tuple[str, str]] = []
         self.run_calls = 0
         self.stop_calls = 0
+        self.stopped = threading.Event()
 
     def update_menu(self) -> None:
         self.update_menu_calls += 1
@@ -90,6 +93,7 @@ class FakeIcon:
 
     def stop(self) -> None:
         self.stop_calls += 1
+        self.stopped.set()
 
 
 class FakeService:
@@ -108,6 +112,7 @@ class FakeService:
         self.sync_requests = 0
         self.install_recommended_requests = 0
         self.reconfigured_configs: list[Config] = []
+        self.reconfigured = threading.Event()
         self.stop_calls = 0
 
     def request_sync(self) -> None:
@@ -120,6 +125,7 @@ class FakeService:
         self.config = config
         self.reconfigured_configs.append(config)
         self.request_sync()
+        self.reconfigured.set()
 
     def stop(self) -> None:
         self.stop_calls += 1
@@ -712,3 +718,310 @@ def test_run_update_check_interactive_frozen_download_failure_shows_error_dialog
     assert dialogs[0][2] is True
     assert app.service.stop_calls == 0
     assert app.icon.stop_calls == 0
+
+
+class _FakePersistentTkRoot:
+    """Minimal deterministic Tk root double running scheduled after() callbacks in mainloop()."""
+
+    def __init__(self, *, timeout: float = 2.0) -> None:
+        self.created_on_thread = threading.current_thread()
+        self.withdraw_calls = 0
+        self.destroy_calls = 0
+        self.quit_calls = 0
+        self.attributes_calls: list[tuple[object, ...]] = []
+        self._timeout = timeout
+        self._callbacks: queue.Queue[tuple[int, Callable[[], object]] | None] = queue.Queue()
+        self._quit = False
+        self._quit_event = threading.Event()
+
+    def withdraw(self) -> None:
+        self.withdraw_calls += 1
+
+    def attributes(self, *args: object) -> None:
+        self.attributes_calls.append(args)
+
+    def update_idletasks(self) -> None:
+        return None
+
+    def after(self, delay_ms: int, callback: Callable[[], object]) -> str:
+        self._callbacks.put((delay_ms, callback))
+        return "after-id"
+
+    def quit(self) -> None:
+        self.quit_calls += 1
+        self._quit = True
+        self._quit_event.set()
+        self._callbacks.put(None)
+
+    def mainloop(self) -> None:
+        deadline = time.monotonic() + self._timeout
+        while not self._quit:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(
+                    f"_FakePersistentTkRoot.mainloop() did not quit within {self._timeout}s"
+                )
+            try:
+                entry = self._callbacks.get(timeout=remaining)
+            except queue.Empty as exc:
+                raise TimeoutError(
+                    f"_FakePersistentTkRoot.mainloop() timed out after {self._timeout}s"
+                ) from exc
+            if entry is None:
+                break
+            delay_ms, cb = entry
+            if delay_ms > 0:
+                wait_s = min(delay_ms / 1000.0, 0.005, max(0.0, deadline - time.monotonic()))
+                if self._quit_event.wait(timeout=wait_s):
+                    break
+            cb()
+
+    def destroy(self) -> None:
+        self.destroy_calls += 1
+
+
+def _install_fake_tk_for_tray(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    askyesno_reply: bool = False,
+) -> tuple[list[_FakePersistentTkRoot], list[tuple[str, object]]]:
+    roots: list[_FakePersistentTkRoot] = []
+    msgbox_calls: list[tuple[str, object]] = []
+
+    def _make_root() -> _FakePersistentTkRoot:
+        root = _FakePersistentTkRoot()
+        roots.append(root)
+        return root
+
+    fake_tk = types.ModuleType("tkinter")
+    fake_tk.Tk = _make_root  # type: ignore[attr-defined]
+
+    fake_msg = types.ModuleType("tkinter.messagebox")
+    fake_msg.askyesno = lambda title, _msg, parent=None: (  # type: ignore[attr-defined]
+        msgbox_calls.append((str(title), parent)) or askyesno_reply
+    )
+    fake_msg.showinfo = lambda title, _msg, parent=None: msgbox_calls.append(  # type: ignore[attr-defined]
+        (str(title), parent)
+    )
+    fake_msg.showerror = lambda title, _msg, parent=None: msgbox_calls.append(  # type: ignore[attr-defined]
+        (str(title), parent)
+    )
+    fake_tk.messagebox = fake_msg  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "tkinter", fake_tk)
+    monkeypatch.setitem(sys.modules, "tkinter.messagebox", fake_msg)
+    return roots, msgbox_calls
+
+
+def test_win32_run_decouples_tray_thread_and_runs_configure_on_main_thread(
+    monkeypatch: pytest.MonkeyPatch,
+    tray_env: tuple[Any, Any, Config, Path],
+    tmp_path: Path,
+) -> None:
+    tray_mod, make_app, _, cfg_path = tray_env
+    startup_update_checked = threading.Event()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(
+        tray_mod,
+        "check_for_update",
+        lambda _ver: startup_update_checked.set() or None,
+    )
+    roots, _ = _install_fake_tk_for_tray(monkeypatch)
+
+    new_cfg = Config(server_url="https://reconfigured.example", mods_dir=str(tmp_path / "new-mods"))
+    saved_configs: list[tuple[Config, Path]] = []
+    monkeypatch.setattr(tray_mod, "save_config", lambda c, p: saved_configs.append((c, p)))
+
+    dialog_entered = threading.Event()
+    release_dialog = threading.Event()
+    dialog_finished = threading.Event()
+    tray_returned_before_dialog_finished = threading.Event()
+    tray_threads: list[threading.Thread] = []
+    dialog_threads: list[threading.Thread] = []
+    dialog_parents: list[object] = []
+
+    def _fake_prompt(existing: Config, *, parent: object = None) -> Config:
+        assert existing is not None
+        dialog_threads.append(threading.current_thread())
+        dialog_parents.append(parent)
+        dialog_entered.set()
+        assert release_dialog.wait(timeout=2.0)
+        dialog_finished.set()
+        return new_cfg
+
+    monkeypatch.setattr(tray_mod, "prompt_config_gui", _fake_prompt)
+    app = make_app()
+
+    def _fake_icon_run(_setup: object = None) -> None:
+        app.icon.run_calls += 1
+        tray_threads.append(threading.current_thread())
+        configure_item = _find_menu_item(app, "Configure...")
+        configure_item(app.icon)
+        # Menu callback must return immediately without blocking the tray thread.
+        assert not dialog_finished.is_set()
+        tray_returned_before_dialog_finished.set()
+        assert dialog_entered.wait(timeout=2.0)
+        # Duplicate click while dialog is open must be ignored.
+        configure_item(app.icon)
+        release_dialog.set()
+        assert app.service.reconfigured.wait(timeout=2.0)
+        _find_menu_item(app, "Quit")(app.icon)
+        assert app.icon.stopped.wait(timeout=2.0)
+
+    monkeypatch.setattr(app.icon, "run", _fake_icon_run)
+
+    app.run()
+
+    assert startup_update_checked.wait(timeout=2.0)
+    assert len(roots) == 1
+    assert roots[0].withdraw_calls == 1
+    assert roots[0].destroy_calls == 1
+    assert tray_returned_before_dialog_finished.is_set()
+    assert len(tray_threads) == 1
+    assert tray_threads[0] is not threading.main_thread()
+    assert dialog_threads == [threading.main_thread()]
+    assert dialog_parents == [roots[0]]
+    assert app.config == new_cfg
+    assert saved_configs == [(new_cfg, cfg_path)]
+    assert app.service.reconfigured_configs == [new_cfg]
+    assert app.service.stop_calls >= 1
+
+
+def test_win32_run_marshals_update_dialogs_from_worker_thread_onto_main_thread(
+    monkeypatch: pytest.MonkeyPatch,
+    tray_env: tuple[Any, Any, Config, Path],
+    make_sample_update: Callable[..., UpdateInfo],
+) -> None:
+    tray_mod, make_app, _, _ = tray_env
+    monkeypatch.setattr(sys, "platform", "win32")
+    roots, msgbox_calls = _install_fake_tk_for_tray(monkeypatch, askyesno_reply=True)
+
+    update = make_sample_update(html_url="https://github.com/org/repo/releases/tag/client-v9.9.9")
+    opened_urls: list[str] = []
+    browser_opened = threading.Event()
+    startup_update_checked = threading.Event()
+    check_threads: list[threading.Thread] = []
+    dialog_threads: list[threading.Thread] = []
+
+    def _fake_check(_ver: str) -> UpdateInfo | None:
+        if threading.current_thread().name == "modsync-startup-update-check":
+            startup_update_checked.set()
+            return None
+        check_threads.append(threading.current_thread())
+        return update
+
+    def _fake_browser_open(url: str) -> bool:
+        opened_urls.append(url)
+        browser_opened.set()
+        return True
+
+    monkeypatch.setattr(tray_mod, "check_for_update", _fake_check)
+    monkeypatch.setattr(tray_mod.webbrowser, "open", _fake_browser_open)
+    app = make_app()
+    orig_prompt = app._prompt_update_dialog
+
+    def _spy_prompt(upd: UpdateInfo) -> bool:
+        dialog_threads.append(threading.current_thread())
+        return orig_prompt(upd)
+
+    monkeypatch.setattr(app, "_prompt_update_dialog", _spy_prompt)
+
+    def _fake_icon_run(_setup: object = None) -> None:
+        app.icon.run_calls += 1
+        _find_menu_item(app, "Check for Updates...")(app.icon)
+        assert browser_opened.wait(timeout=2.0)
+        _find_menu_item(app, "Quit")(app.icon)
+        assert app.icon.stopped.wait(timeout=2.0)
+
+    monkeypatch.setattr(app.icon, "run", _fake_icon_run)
+
+    app.run()
+
+    assert startup_update_checked.wait(timeout=2.0)
+    assert len(roots) == 1
+    assert check_threads
+    assert check_threads[0] is not threading.main_thread()
+    assert dialog_threads == [threading.main_thread()]
+    assert msgbox_calls == [("ModSync Update Available", roots[0])]
+    assert opened_urls == ["https://github.com/org/repo/releases/tag/client-v9.9.9"]
+    assert roots[0].destroy_calls == 1
+
+
+def test_win32_run_propagates_tray_thread_exception_and_cleans_up(
+    monkeypatch: pytest.MonkeyPatch,
+    tray_env: tuple[Any, Any, Config, Path],
+) -> None:
+    tray_mod, make_app, _, _ = tray_env
+    startup_update_checked = threading.Event()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(
+        tray_mod,
+        "check_for_update",
+        lambda _ver: startup_update_checked.set() or None,
+    )
+    roots, _ = _install_fake_tk_for_tray(monkeypatch)
+    app = make_app()
+
+    def _fail_run(_setup: object = None) -> None:
+        raise RuntimeError("win32 tray failed")
+
+    monkeypatch.setattr(app.icon, "run", _fail_run)
+
+    with pytest.raises(RuntimeError, match="win32 tray failed"):
+        app.run()
+
+    assert startup_update_checked.wait(timeout=2.0)
+    assert len(roots) == 1
+    assert roots[0].destroy_calls == 1
+    assert app.service.stop_calls == 1
+
+
+def test_linux_run_dispatches_configure_off_tray_callback_thread_and_ignores_duplicates(
+    monkeypatch: pytest.MonkeyPatch,
+    tray_env: tuple[Any, Any, Config, Path],
+) -> None:
+    tray_mod, make_app, _, _ = tray_env
+    startup_update_checked = threading.Event()
+    monkeypatch.setattr(
+        tray_mod,
+        "check_for_update",
+        lambda _ver: startup_update_checked.set() or None,
+    )
+
+    dialog_entered = threading.Event()
+    release_dialog = threading.Event()
+    dialog_finished = threading.Event()
+    dialog_threads: list[threading.Thread] = []
+
+    def _fake_prompt(_existing: Config) -> None:
+        dialog_threads.append(threading.current_thread())
+        dialog_entered.set()
+        assert release_dialog.wait(timeout=2.0)
+        dialog_finished.set()
+        return None
+
+    monkeypatch.setattr(tray_mod, "prompt_config_gui", _fake_prompt)
+    app = make_app()
+    callback_returned_immediately = threading.Event()
+
+    def _fake_icon_run(_setup: object = None) -> None:
+        app.icon.run_calls += 1
+        configure_item = _find_menu_item(app, "Configure...")
+        configure_item(app.icon)
+        assert not dialog_finished.is_set()
+        callback_returned_immediately.set()
+        assert dialog_entered.wait(timeout=2.0)
+        configure_item(app.icon)
+        release_dialog.set()
+        assert dialog_finished.wait(timeout=2.0)
+
+    monkeypatch.setattr(app.icon, "run", _fake_icon_run)
+
+    app.run()
+
+    assert startup_update_checked.wait(timeout=2.0)
+    assert callback_returned_immediately.is_set()
+    assert len(dialog_threads) == 1
+    assert dialog_threads[0] is not threading.main_thread()
+    dialog_threads[0].join(timeout=2.0)
+    assert not dialog_threads[0].is_alive()
