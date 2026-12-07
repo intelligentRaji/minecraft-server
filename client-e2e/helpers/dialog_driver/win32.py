@@ -31,6 +31,7 @@ WM_PYSTRAY_NOTIFY = WM_USER + 11
 BM_CLICK = 0x00F5
 IDOK = 1
 IDCANCEL = 2
+ID_COMMON_DIALOG_FOLDER_EDIT = 1152
 
 WIN32_MENU_CLASS = "#32768"
 PYSTRAY_CLASS_PREFIX = "ModSync"
@@ -654,22 +655,34 @@ class Win32DialogDriver(BaseDialogDriver):
         return None
 
     def _find_folder_edit_hwnd(self, dialog_hwnd: int) -> int:
+        last_children: list[tuple[str, bool]] = []
+
         def _probe() -> int | None:
             float_sinks: list[int] = []
+            ctrl_sinks: list[int] = []
             combobox_ex_handles: list[int] = []
             combobox_handles: list[int] = []
+            visible_edits: list[int] = []
+            observed: list[tuple[str, bool]] = []
 
             def _collect(child_hwnd: int, _lparam: int) -> bool:
                 cls = self._window_class(child_hwnd)
+                visible = bool(USER32.IsWindowVisible(child_hwnd))
+                observed.append((cls, visible))
                 if cls == "FloatNotifySink":
                     float_sinks.append(int(child_hwnd))
+                elif cls == "CtrlNotifySink":
+                    ctrl_sinks.append(int(child_hwnd))
                 elif cls == "ComboBoxEx32":
                     combobox_ex_handles.append(int(child_hwnd))
                 elif cls == "ComboBox":
                     combobox_handles.append(int(child_hwnd))
+                elif cls == "Edit" and visible:
+                    visible_edits.append(int(child_hwnd))
                 return True
 
             USER32.EnumChildWindows(dialog_hwnd, WNDENUMCHILDPROC(_collect), 0)
+            last_children[:] = observed
             for sink in float_sinks:
                 edit = self._find_edit_under_container(sink)
                 if edit:
@@ -682,14 +695,26 @@ class Win32DialogDriver(BaseDialogDriver):
                 edit = USER32.FindWindowExW(combo, 0, "Edit", None)
                 if edit:
                     return int(edit)
+            for sink in ctrl_sinks:
+                edit = self._find_edit_under_container(sink)
+                if edit:
+                    return edit
+            dlg_edit = USER32.GetDlgItem(dialog_hwnd, ID_COMMON_DIALOG_FOLDER_EDIT)
+            if dlg_edit and self._window_class(int(dlg_edit)) == "Edit":
+                return int(dlg_edit)
+            if visible_edits:
+                return visible_edits[-1]
             return None
 
-        return wait_until(
-            _probe,
-            timeout=5.0,
-            interval=POLL_INTERVAL_FAST,
-            description=f"Folder Edit control inside Win32 dialog {dialog_hwnd}",
-        )
+        try:
+            return wait_until(
+                _probe,
+                timeout=15.0,
+                interval=POLL_INTERVAL_FAST,
+                description=f"Folder Edit control inside Win32 dialog {dialog_hwnd}",
+            )
+        except TimeoutError as exc:
+            raise TimeoutError(f"{exc}; observed_children={last_children!r}") from exc
 
     def _dismiss_owned_error_popups(self, dialog_hwnd: int) -> None:
         owned_popups: list[int] = []
