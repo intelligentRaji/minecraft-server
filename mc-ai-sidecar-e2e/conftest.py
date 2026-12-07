@@ -35,8 +35,8 @@ def sidecar_image() -> str:
 @pytest.fixture
 def fake_github() -> Generator[FakeGitHubServer]:
     server = FakeGitHubServer(repo="test-org/test-repo")
-    server.start()
     try:
+        server.start()
         yield server
     finally:
         server.close()
@@ -45,8 +45,8 @@ def fake_github() -> Generator[FakeGitHubServer]:
 @pytest.fixture
 def fake_gemini() -> Generator[FakeGeminiServer]:
     server = FakeGeminiServer()
-    server.start()
     try:
+        server.start()
         yield server
     finally:
         server.close()

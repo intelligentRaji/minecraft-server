@@ -932,3 +932,57 @@ async def test_handle_report_fast_path_410_fallback_records_request_only_once(
     assert all(hit.issue.issue_number != 33 for hit in triager.calls[0][1])
     request_rows = initialized_db.list_player_usage_timestamps("player-uuid-1", "request", after=0.0)
     assert len(request_rows) == 1, f"Fast-path fallback must record cooldown event once, got {len(request_rows)}"
+
+
+async def test_handle_report_not_an_issue_sanitizes_minecraft_formatting_in_guidance(
+    initialized_db: SidecarDatabase,
+    concept_embedder: DeterministicConceptEmbedder,
+    make_github_client: GitHubClientFactory,
+) -> None:
+    github = make_github_client(lambda _: httpx.Response(500))
+    triager = StubTriager(
+        IssueTriageDecision(
+            decision="NOT_AN_ISSUE",
+            player_guidance="§cUse /issue only for bugs.\u202e\nCheck wiki.",
+        )
+    )
+    service = _make_service(initialized_db, concept_embedder, github=github, triager=triager)
+
+    response = await service.handle_report(_sample_request(raw_message="how do I craft a portal?"))
+
+    assert response.outcome == "not_an_issue"
+    assert response.message == "Use /issue only for bugs. Check wiki.", (
+        f"Expected § codes, BiDi overrides, and newlines stripped, got {response.message!r}"
+    )
+
+
+async def test_handle_report_duplicate_sanitizes_minecraft_formatting_in_explanation(
+    initialized_db: SidecarDatabase,
+    concept_embedder: DeterministicConceptEmbedder,
+    make_github_client: GitHubClientFactory,
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/repos/org/repo/issues/14":
+            return httpx.Response(200, json=_gh_issue_json(14, state="open"))
+        if request.method == "GET" and request.url.path == "/repos/org/repo/issues/14/comments":
+            return httpx.Response(200, json=[])
+        if request.method == "POST":
+            return httpx.Response(201, json={"id": 1})
+        return httpx.Response(404)
+
+    github = make_github_client(handler)
+    triager = StubTriager(
+        IssueTriageDecision(
+            decision="DUPLICATE_FOUND",
+            duplicate_issue_number=14,
+            duplicate_explanation="§4§lAlready tracked in #14.\u202e",
+        )
+    )
+    service = _make_service(initialized_db, concept_embedder, github=github, triager=triager)
+
+    response = await service.handle_report(_sample_request())
+
+    assert response.outcome == "duplicate"
+    assert response.message == "Already tracked in #14.", (
+        f"Expected § codes and BiDi overrides stripped from explanation, got {response.message!r}"
+    )

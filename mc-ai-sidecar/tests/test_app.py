@@ -210,6 +210,7 @@ def test_create_app_wires_quota_cache_and_maintenance_settings(tmp_path: Path) -
         issue_global_hourly_limit=25,
         issue_global_hourly_request_limit=45,
         issue_global_daily_request_limit=150,
+        issue_include_coords=True,
         issue_max_duplicate_comments_per_issue=4,
         issue_repeat_cache_ttl_seconds=600,
         issue_repeat_cache_max_entries=128,
@@ -227,6 +228,7 @@ def test_create_app_wires_quota_cache_and_maintenance_settings(tmp_path: Path) -
     assert limiter._global_hourly_limit == 25
     assert limiter._global_hourly_request_limit == 45
     assert limiter._global_daily_request_limit == 150
+    assert service._include_coords is True
     assert service._max_duplicate_comments_per_issue == 4
     assert service._fast_duplicate_max_distance == pytest.approx(0.07)
     assert service._repeat_cache is not None

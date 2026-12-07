@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from functools import lru_cache
 from pathlib import Path
@@ -18,6 +19,7 @@ from mc_ai_sidecar.issues.schemas import IssueReportRequest, IssueTriageDecision
 ADK_APP_NAME = "mc-ai-sidecar"
 ADK_AGENT_NAME = "IssueReporterAgent"
 TRIAGE_PROMPT_PATH = Path(__file__).parent / "prompts" / "triage_system.md"
+PLAYER_REPORT_CLOSING_TAG_RE = re.compile(r"</player_report>", re.IGNORECASE)
 
 
 @lru_cache(maxsize=1)
@@ -38,7 +40,7 @@ class IssueTriager(Protocol):
 
 def build_triage_prompt(request: IssueReportRequest, candidates: IssueSearchHits) -> str:
     """Build an injection-hardened user prompt combining untrusted player text and top-K candidates."""
-    safe_report = request.raw_message.replace("</player_report>", "&lt;/player_report&gt;")
+    safe_report = PLAYER_REPORT_CLOSING_TAG_RE.sub("&lt;/player_report&gt;", request.raw_message)
 
     if candidates:
         candidate_lines = [

@@ -210,7 +210,7 @@ class IssueReportService:
 
     @staticmethod
     def _handle_not_an_issue(decision: IssueTriageDecision) -> IssueReportResponse:
-        guidance = (decision.player_guidance or "").strip() or DEFAULT_NOT_AN_ISSUE_GUIDANCE
+        guidance = sanitize_minecraft_text(decision.player_guidance or "") or DEFAULT_NOT_AN_ISSUE_GUIDANCE
         return IssueReportResponse(outcome="not_an_issue", message=guidance)
 
     async def _handle_duplicate(
@@ -251,7 +251,7 @@ class IssueReportService:
                 logger.warning("Failed to post duplicate comment on #%d: %s", live_issue.issue_number, err)
 
         status_summary = build_live_status_summary(live_issue)
-        explanation = (decision.duplicate_explanation or "").strip()
+        explanation = sanitize_minecraft_text(decision.duplicate_explanation or "")
         message = explanation or f"This issue is already reported (#{live_issue.issue_number})."
 
         return IssueReportResponse(

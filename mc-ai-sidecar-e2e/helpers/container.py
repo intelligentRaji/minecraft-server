@@ -15,6 +15,8 @@ DEFAULT_AUTH_TOKEN = "e2e-sidecar-token"
 DEFAULT_CACHE_VOLUME = "mc-ai-sidecar-e2e-cache"
 DEFAULT_TEST_PLAYER_UUID = "00000000-0000-0000-0000-000000000001"
 DEFAULT_TEST_PLAYER_NAME = "TestPlayer"
+DEFAULT_COORDINATES: dict[str, int] = {"x": 120, "y": 64, "z": -340}
+_UNSET = object()
 
 
 def _run_docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -43,14 +45,35 @@ def ensure_e2e_image(image_tag: str, context_dir: str) -> None:
         )
 
 
+def _container_logs(container_id: str, *, tail: int = 80) -> str:
+    result = _run_docker("logs", "--tail", str(tail), container_id, check=False)
+    return (result.stdout + "\n" + result.stderr).strip()
+
+
+def _resolve_host_port(container_id: str, container_port: str = "8000/tcp") -> str:
+    """Resolve the ephemeral host port mapped to container_port with diagnostic logs on failure."""
+    port_result = _run_docker("port", container_id, container_port, check=False)
+    lines = [line.strip() for line in port_result.stdout.splitlines() if line.strip()]
+    if port_result.returncode != 0 or not lines or ":" not in lines[0]:
+        raise RuntimeError(
+            f"docker port {container_id[:12]} {container_port} failed (exit={port_result.returncode}):\n"
+            f"STDOUT: {port_result.stdout.strip()!r}\n"
+            f"STDERR: {port_result.stderr.strip()!r}\n"
+            f"Container logs:\n{_container_logs(container_id)}"
+        )
+    return lines[0].rsplit(":", 1)[1]
+
+
 def build_issue_payload(
     *,
     raw_message: str = "waystone in twilight forest teleports me under the ground and i suffocate",
     player_uuid: str = DEFAULT_TEST_PLAYER_UUID,
     player_name: str = DEFAULT_TEST_PLAYER_NAME,
     category_hint: str | None = "bug",
+    coordinates: dict[str, int] | object | None = _UNSET,
 ) -> dict[str, Any]:
     """Build a synthetic /api/v1/issues request payload."""
+    resolved_coords = dict(DEFAULT_COORDINATES) if coordinates is _UNSET else coordinates
     return {
         "player_uuid": player_uuid,
         "player_name": player_name,
@@ -62,7 +85,7 @@ def build_issue_payload(
             "held_item": "waystones:warp_stone",
             "health": 14.0,
             "game_mode": "survival",
-            "coordinates": None,
+            "coordinates": resolved_coords,
             "server_version": "Minecraft 1.20.1 / Forge 47.4.28",
         },
     }
@@ -82,8 +105,19 @@ class SidecarContainer:
         return {"X-Sidecar-Token": resolved}
 
     def logs(self, *, tail: int = 80) -> str:
-        result = _run_docker("logs", "--tail", str(tail), self.container_id, check=False)
-        return (result.stdout + "\n" + result.stderr).strip()
+        return _container_logs(self.container_id, tail=tail)
+
+    def exec_output(self, *cmd: str) -> str:
+        """Execute a diagnostic command inside the running container and return stripped stdout."""
+        result = _run_docker("exec", self.container_id, *cmd, check=False)
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"docker exec {self.container_id[:12]} {cmd!r} failed (exit={result.returncode}):\n"
+                f"STDOUT: {result.stdout.strip()!r}\n"
+                f"STDERR: {result.stderr.strip()!r}\n"
+                f"Container logs:\n{self.logs()}"
+            )
+        return result.stdout.strip()
 
     def is_running(self) -> bool:
         result = _run_docker("inspect", "-f", "{{.State.Running}}", self.container_id, check=False)
@@ -93,7 +127,7 @@ class SidecarContainer:
         """Poll GET /health until HTTP 200 or fail fast with container logs."""
         deadline = time.monotonic() + timeout_seconds
         last_error: str = "no response yet"
-        with httpx.Client(base_url=self.base_url, timeout=5.0) as client:
+        with httpx.Client(base_url=self.base_url, timeout=5.0, trust_env=False) as client:
             while time.monotonic() < deadline:
                 if not self.is_running():
                     raise RuntimeError(
@@ -117,14 +151,20 @@ class SidecarContainer:
 
     def restart(self, *, timeout_seconds: float = 60.0) -> dict[str, Any]:
         """Restart the container preserving its /app/data volume and wait until healthy."""
-        _run_docker("restart", self.container_id)
-        port_result = _run_docker("port", self.container_id, "8000/tcp")
-        host_port = port_result.stdout.strip().splitlines()[0].rsplit(":", 1)[1]
+        restarted = _run_docker("restart", self.container_id, check=False)
+        if restarted.returncode != 0:
+            raise RuntimeError(
+                f"docker restart {self.container_id[:12]} failed (exit={restarted.returncode}):\n"
+                f"STDOUT: {restarted.stdout.strip()!r}\n"
+                f"STDERR: {restarted.stderr.strip()!r}\n"
+                f"Container logs:\n{self.logs()}"
+            )
+        host_port = _resolve_host_port(self.container_id)
         self.base_url = f"http://127.0.0.1:{host_port}"
         return self.wait_healthy(timeout_seconds=timeout_seconds)
 
     def get(self, path: str, *, headers: dict[str, str] | None = None) -> httpx.Response:
-        with httpx.Client(base_url=self.base_url, timeout=30.0) as client:
+        with httpx.Client(base_url=self.base_url, timeout=30.0, trust_env=False) as client:
             return client.get(path, headers=headers)
 
     def post(
@@ -134,7 +174,7 @@ class SidecarContainer:
         json_body: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
     ) -> httpx.Response:
-        with httpx.Client(base_url=self.base_url, timeout=30.0) as client:
+        with httpx.Client(base_url=self.base_url, timeout=30.0, trust_env=False) as client:
             return client.post(path, json=json_body, headers=headers)
 
     def post_issue(
@@ -144,6 +184,7 @@ class SidecarContainer:
         player_uuid: str = DEFAULT_TEST_PLAYER_UUID,
         player_name: str = DEFAULT_TEST_PLAYER_NAME,
         category_hint: str | None = "bug",
+        coordinates: dict[str, int] | object | None = _UNSET,
     ) -> httpx.Response:
         return self.post(
             "/api/v1/issues",
@@ -152,13 +193,16 @@ class SidecarContainer:
                 player_uuid=player_uuid,
                 player_name=player_name,
                 category_hint=category_hint,
+                coordinates=coordinates,
             ),
             headers=self.auth_headers(),
         )
 
     def close(self) -> None:
-        _run_docker("rm", "-f", self.container_id, check=False)
-        _run_docker("volume", "rm", "-f", self.data_volume, check=False)
+        try:
+            _run_docker("rm", "-f", self.container_id, check=False)
+        finally:
+            _run_docker("volume", "rm", "-f", self.data_volume, check=False)
 
 
 def start_sidecar_container(
@@ -219,13 +263,15 @@ def start_sidecar_container(
 
     started = _run_docker(*cmd, check=False)
     if started.returncode != 0:
-        _run_docker("volume", "rm", "-f", data_volume, check=False)
+        try:
+            _run_docker("rm", "-f", container_name, check=False)
+        finally:
+            _run_docker("volume", "rm", "-f", data_volume, check=False)
         raise RuntimeError(f"docker run failed (exit={started.returncode}):\n{started.stderr}")
 
     container_id = started.stdout.strip()
     try:
-        port_result = _run_docker("port", container_id, "8000/tcp")
-        host_port = port_result.stdout.strip().splitlines()[0].rsplit(":", 1)[1]
+        host_port = _resolve_host_port(container_id)
         container = SidecarContainer(
             container_id=container_id,
             data_volume=data_volume,
@@ -234,9 +280,11 @@ def start_sidecar_container(
         )
         container.wait_healthy(timeout_seconds=ready_timeout_seconds)
         return container
-    except Exception:
-        _run_docker("rm", "-f", container_id, check=False)
-        _run_docker("volume", "rm", "-f", data_volume, check=False)
+    except BaseException:
+        try:
+            _run_docker("rm", "-f", container_id, check=False)
+        finally:
+            _run_docker("volume", "rm", "-f", data_volume, check=False)
         raise
 
 

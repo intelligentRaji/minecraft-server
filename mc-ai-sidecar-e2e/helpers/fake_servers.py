@@ -7,13 +7,20 @@ import re
 import threading
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 ISSUE_LIST_RE = re.compile(r"^/repos/[^/]+/[^/]+/issues$")
 ISSUE_ITEM_RE = re.compile(r"^/repos/[^/]+/[^/]+/issues/(\d+)$")
 ISSUE_COMMENTS_RE = re.compile(r"^/repos/[^/]+/[^/]+/issues/(\d+)/comments$")
+
+type GitHubRouteKind = Literal["list", "item", "comments"]
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass
@@ -27,16 +34,19 @@ class _GitHubState:
     created_issues: list[dict[str, Any]] = field(default_factory=list)
     created_comments: list[tuple[int, dict[str, Any]]] = field(default_factory=list)
     list_requests: list[dict[str, str | None]] = field(default_factory=list)
+    route_errors: dict[tuple[str, GitHubRouteKind], tuple[int, dict[str, Any]]] = field(default_factory=dict)
 
 
 class FakeGitHubServer:
-    """In-process HTTP server emulating GitHub Issues REST endpoints (ETag, CRUD, 410 Gone)."""
+    """In-process HTTP server emulating GitHub Issues REST endpoints (ETag, CRUD, 410 Gone, faults)."""
 
     def __init__(self, *, repo: str = "test-org/test-repo") -> None:
         self._repo = repo
         self._state = _GitHubState()
         self._server = ThreadingHTTPServer(("0.0.0.0", 0), self._make_handler())
+        self._server.daemon_threads = True
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._started = False
 
     @property
     def port(self) -> int:
@@ -48,11 +58,15 @@ class FakeGitHubServer:
 
     def start(self) -> None:
         self._thread.start()
+        self._started = True
 
     def close(self) -> None:
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join(timeout=5.0)
+        try:
+            if self._started:
+                self._server.shutdown()
+                self._thread.join(timeout=5.0)
+        finally:
+            self._server.server_close()
 
     def reset(self) -> None:
         with self._state.lock:
@@ -64,6 +78,17 @@ class FakeGitHubServer:
             self._state.created_issues.clear()
             self._state.created_comments.clear()
             self._state.list_requests.clear()
+            self._state.route_errors.clear()
+
+    def set_route_error(
+        self,
+        method: str,
+        route: GitHubRouteKind,
+        status_code: int,
+        payload: dict[str, Any],
+    ) -> None:
+        with self._state.lock:
+            self._state.route_errors[(method.upper(), route)] = (status_code, payload)
 
     def seed_issue(
         self,
@@ -74,8 +99,9 @@ class FakeGitHubServer:
         state: str = "open",
         state_reason: str | None = None,
         labels: tuple[str, ...] = ("bug",),
-        updated_at: str = "2026-12-05T14:00:00Z",
+        updated_at: str | None = None,
     ) -> None:
+        resolved_updated_at = _utc_now_iso() if updated_at is None else updated_at
         with self._state.lock:
             self._state.deleted_numbers.discard(number)
             self._state.issues[number] = {
@@ -86,7 +112,7 @@ class FakeGitHubServer:
                 "state_reason": state_reason,
                 "labels": [{"name": label} for label in labels],
                 "html_url": f"https://github.com/{self._repo}/issues/{number}",
-                "updated_at": updated_at,
+                "updated_at": resolved_updated_at,
             }
             self._state.next_number = max(self._state.next_number, number + 1)
             self._state.etag_version += 1
@@ -97,15 +123,16 @@ class FakeGitHubServer:
         *,
         author: str,
         body: str,
-        created_at: str = "2026-12-05T14:10:00Z",
+        created_at: str | None = None,
     ) -> None:
+        resolved_created_at = _utc_now_iso() if created_at is None else created_at
         with self._state.lock:
             self._state.comments.setdefault(issue_number, []).append(
                 {
                     "id": len(self._state.comments.get(issue_number, [])) + 1,
                     "user": {"login": author},
                     "body": body,
-                    "created_at": created_at,
+                    "created_at": resolved_created_at,
                 }
             )
 
@@ -167,8 +194,12 @@ class FakeGitHubServer:
                 if ISSUE_LIST_RE.match(path):
                     with state.lock:
                         if_none_match = self.headers.get("If-None-Match")
-                        current_etag = f'W/"v{state.etag_version}"'
                         state.list_requests.append({"if_none_match": if_none_match, "path": self.path})
+                        injected_error = state.route_errors.get(("GET", "list"))
+                        if injected_error is not None:
+                            self._send_json(injected_error[0], injected_error[1])
+                            return
+                        current_etag = f'W/"v{state.etag_version}"'
                         if if_none_match == current_etag:
                             self._send_json(304, None, extra_headers={"ETag": current_etag})
                             return
@@ -180,6 +211,10 @@ class FakeGitHubServer:
                 if item_match:
                     number = int(item_match.group(1))
                     with state.lock:
+                        injected_error = state.route_errors.get(("GET", "item"))
+                        if injected_error is not None:
+                            self._send_json(injected_error[0], injected_error[1])
+                            return
                         if number in state.deleted_numbers:
                             self._send_json(410, {"message": "This issue was deleted", "status": "410"})
                             return
@@ -194,6 +229,10 @@ class FakeGitHubServer:
                 if comments_match:
                     number = int(comments_match.group(1))
                     with state.lock:
+                        injected_error = state.route_errors.get(("GET", "comments"))
+                        if injected_error is not None:
+                            self._send_json(injected_error[0], injected_error[1])
+                            return
                         comments = list(state.comments.get(number, []))
                     self._send_json(200, comments)
                     return
@@ -206,6 +245,10 @@ class FakeGitHubServer:
 
                 if ISSUE_LIST_RE.match(path):
                     with state.lock:
+                        injected_error = state.route_errors.get(("POST", "list"))
+                        if injected_error is not None:
+                            self._send_json(injected_error[0], injected_error[1])
+                            return
                         number = state.next_number
                         state.next_number += 1
                         labels = [{"name": str(lbl)} for lbl in payload.get("labels", [])]
@@ -217,7 +260,7 @@ class FakeGitHubServer:
                             "state_reason": None,
                             "labels": labels,
                             "html_url": f"https://github.com/{repo}/issues/{number}",
-                            "updated_at": "2026-12-06T12:00:00Z",
+                            "updated_at": _utc_now_iso(),
                         }
                         state.issues[number] = created
                         state.created_issues.append(payload)
@@ -229,12 +272,16 @@ class FakeGitHubServer:
                 if comments_match:
                     number = int(comments_match.group(1))
                     with state.lock:
+                        injected_error = state.route_errors.get(("POST", "comments"))
+                        if injected_error is not None:
+                            self._send_json(injected_error[0], injected_error[1])
+                            return
                         comment_id = len(state.comments.get(number, [])) + 1
                         comment = {
                             "id": comment_id,
                             "user": {"login": "sidecar-bot"},
                             "body": str(payload.get("body", "")),
-                            "created_at": "2026-12-06T12:05:00Z",
+                            "created_at": _utc_now_iso(),
                         }
                         state.comments.setdefault(number, []).append(comment)
                         state.created_comments.append((number, payload))
@@ -249,7 +296,7 @@ class FakeGitHubServer:
 @dataclass
 class _GeminiState:
     lock: threading.Lock = field(default_factory=threading.Lock)
-    decisions: deque[dict[str, Any]] = field(default_factory=deque)
+    queued_responses: deque[tuple[int, dict[str, Any], bool]] = field(default_factory=deque)
     default_decision: dict[str, Any] = field(
         default_factory=lambda: {
             "decision": "NOT_AN_ISSUE",
@@ -257,6 +304,7 @@ class _GeminiState:
         }
     )
     received_prompts: list[str] = field(default_factory=list)
+    received_payloads: list[dict[str, Any]] = field(default_factory=list)
 
 
 class FakeGeminiServer:
@@ -265,7 +313,9 @@ class FakeGeminiServer:
     def __init__(self) -> None:
         self._state = _GeminiState()
         self._server = ThreadingHTTPServer(("0.0.0.0", 0), self._make_handler())
+        self._server.daemon_threads = True
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._started = False
 
     @property
     def port(self) -> int:
@@ -277,20 +327,29 @@ class FakeGeminiServer:
 
     def start(self) -> None:
         self._thread.start()
+        self._started = True
 
     def close(self) -> None:
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join(timeout=5.0)
+        try:
+            if self._started:
+                self._server.shutdown()
+                self._thread.join(timeout=5.0)
+        finally:
+            self._server.server_close()
 
     def reset(self) -> None:
         with self._state.lock:
-            self._state.decisions.clear()
+            self._state.queued_responses.clear()
             self._state.received_prompts.clear()
+            self._state.received_payloads.clear()
 
     def enqueue_decision(self, decision: dict[str, Any]) -> None:
         with self._state.lock:
-            self._state.decisions.append(decision)
+            self._state.queued_responses.append((200, decision, True))
+
+    def enqueue_error(self, status_code: int, payload: dict[str, Any]) -> None:
+        with self._state.lock:
+            self._state.queued_responses.append((status_code, payload, False))
 
     def set_default_decision(self, decision: dict[str, Any]) -> None:
         with self._state.lock:
@@ -300,6 +359,11 @@ class FakeGeminiServer:
     def received_prompts(self) -> list[str]:
         with self._state.lock:
             return list(self._state.received_prompts)
+
+    @property
+    def received_payloads(self) -> list[dict[str, Any]]:
+        with self._state.lock:
+            return list(self._state.received_payloads)
 
     @property
     def call_count(self) -> int:
@@ -328,26 +392,34 @@ class FakeGeminiServer:
 
                 with state.lock:
                     state.received_prompts.append(joined_prompt)
-                    decision = state.decisions.popleft() if state.decisions else dict(state.default_decision)
+                    state.received_payloads.append(payload)
+                    if state.queued_responses:
+                        status_code, body_data, is_decision = state.queued_responses.popleft()
+                    else:
+                        status_code, body_data, is_decision = 200, dict(state.default_decision), True
 
-                response_payload = {
-                    "candidates": [
-                        {
-                            "content": {
-                                "role": "model",
-                                "parts": [{"text": json.dumps(decision)}],
-                            },
-                            "finishReason": "STOP",
-                        }
-                    ],
-                    "usageMetadata": {
-                        "promptTokenCount": 50,
-                        "candidatesTokenCount": 25,
-                        "totalTokenCount": 75,
-                    },
-                }
+                if is_decision:
+                    response_payload: dict[str, Any] = {
+                        "candidates": [
+                            {
+                                "content": {
+                                    "role": "model",
+                                    "parts": [{"text": json.dumps(body_data)}],
+                                },
+                                "finishReason": "STOP",
+                            }
+                        ],
+                        "usageMetadata": {
+                            "promptTokenCount": 50,
+                            "candidatesTokenCount": 25,
+                            "totalTokenCount": 75,
+                        },
+                    }
+                else:
+                    response_payload = body_data
+
                 encoded = json.dumps(response_payload).encode("utf-8")
-                self.send_response(200)
+                self.send_response(status_code)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(encoded)))
                 self.end_headers()
