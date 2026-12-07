@@ -10,23 +10,15 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from mc_ai_sidecar.issues.formatting import GitHubComment, LiveGitHubIssue
+from mc_ai_sidecar.issues.github_auth import GITHUB_API_VERSION, GitHubClientError, GitHubTokenProvider
 from mc_ai_sidecar.issues.index import IndexedIssue, summarize_body
 
-GITHUB_API_VERSION = "2026-03-10"
 DEFAULT_TIMEOUT_SECONDS = 15.0
 PER_PAGE_LIMIT = 100
 DEFAULT_RECENT_COMMENTS = 20
 MAX_SYNC_PAGES = 10
 MAX_ERROR_BODY_CHARS = 300
 NEXT_LINK_PATTERN = re.compile(r'<([^>]+)>;\s*rel="next"')
-
-
-class GitHubClientError(RuntimeError):
-    """Raised when a GitHub REST API call fails or returns an unexpected response."""
-
-    def __init__(self, message: str, *, status_code: int | None = None) -> None:
-        super().__init__(message)
-        self.status_code = status_code
 
 
 @dataclass(frozen=True)
@@ -90,12 +82,12 @@ class GitHubIssuesClient:
     def __init__(
         self,
         *,
-        token: str,
+        token_provider: GitHubTokenProvider,
         repo: str,
         api_base_url: str,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self._token = token.strip()
+        self._token_provider = token_provider
         self._repo = repo.strip().strip("/")
         self._api_base_url = api_base_url.rstrip("/")
         self._client = httpx.AsyncClient(
@@ -111,19 +103,14 @@ class GitHubIssuesClient:
 
     @property
     def is_configured(self) -> bool:
-        return bool(self._token and "/" in self._repo)
+        return bool(self._token_provider.is_configured and "/" in self._repo)
 
     async def aclose(self) -> None:
-        """Close the underlying httpx AsyncClient."""
-        await self._client.aclose()
-
-    def _auth_headers(self, *, etag: str | None = None) -> dict[str, str]:
-        if not self.is_configured:
-            raise GitHubClientError("GitHub token or repository slug is not configured.")
-        headers = {"Authorization": f"Bearer {self._token}"}
-        if etag:
-            headers["If-None-Match"] = etag
-        return headers
+        """Close the underlying httpx AsyncClient and token provider."""
+        try:
+            await self._client.aclose()
+        finally:
+            await self._token_provider.aclose()
 
     async def fetch_issues(self, *, since: str | None = None, etag: str | None = None) -> IssueListPage:
         """Fetch repository issues (excluding PRs), honoring ETag 304 and Link pagination."""
@@ -143,11 +130,11 @@ class GitHubIssuesClient:
         for page_num in range(MAX_SYNC_PAGES):
             if next_url is None:
                 break
-            headers = self._auth_headers(etag=etag if page_num == 0 else None)
+            extra_headers = {"If-None-Match": etag} if page_num == 0 and etag else None
             response = await self._request(
                 "GET",
                 next_url,
-                headers=headers,
+                extra_headers=extra_headers,
                 params=params if page_num == 0 else None,
             )
             if page_num == 0 and response.status_code == httpx.codes.NOT_MODIFIED:
@@ -174,8 +161,7 @@ class GitHubIssuesClient:
         recent_comments: int = DEFAULT_RECENT_COMMENTS,
     ) -> LiveGitHubIssue:
         """Fetch live issue state/labels plus the most recent comments for duplicate verification."""
-        headers = self._auth_headers()
-        issue_resp = await self._request("GET", f"/repos/{self._repo}/issues/{issue_number}", headers=headers)
+        issue_resp = await self._request("GET", f"/repos/{self._repo}/issues/{issue_number}")
         self._raise_for_error(issue_resp, context=f"fetch GitHub issue #{issue_number}")
         payload = self._parse_single_issue(issue_resp)
 
@@ -184,7 +170,6 @@ class GitHubIssuesClient:
             comments_resp = await self._request(
                 "GET",
                 f"/repos/{self._repo}/issues/{issue_number}/comments",
-                headers=headers,
                 params={"per_page": PER_PAGE_LIMIT},
             )
             if comments_resp.status_code == httpx.codes.OK:
@@ -215,7 +200,6 @@ class GitHubIssuesClient:
         response = await self._request(
             "POST",
             f"/repos/{self._repo}/issues",
-            headers=self._auth_headers(),
             json={"title": title, "body": body, "labels": list(labels)},
         )
         self._raise_for_error(response, context="create GitHub issue")
@@ -226,7 +210,6 @@ class GitHubIssuesClient:
         response = await self._request(
             "POST",
             f"/repos/{self._repo}/issues/{issue_number}/comments",
-            headers=self._auth_headers(),
             json={"body": body},
         )
         self._raise_for_error(response, context=f"comment on GitHub issue #{issue_number}")
@@ -236,14 +219,28 @@ class GitHubIssuesClient:
         method: str,
         url: str,
         *,
-        headers: dict[str, str],
+        extra_headers: dict[str, str] | None = None,
         params: dict[str, str | int] | None = None,
         json: dict[str, str | list[str]] | None = None,
     ) -> httpx.Response:
-        try:
-            return await self._client.request(method, url, headers=headers, params=params, json=json)
-        except httpx.HTTPError as err:
-            raise GitHubClientError(f"GitHub HTTP request failed: {err}") from err
+        if not self.is_configured:
+            raise GitHubClientError("GitHub App credentials or repository slug are not configured.")
+
+        for attempt in range(2):
+            token = await self._token_provider.get_token()
+            headers = {"Authorization": f"Bearer {token}"}
+            if extra_headers:
+                headers.update(extra_headers)
+            try:
+                response = await self._client.request(method, url, headers=headers, params=params, json=json)
+            except httpx.HTTPError as err:
+                raise GitHubClientError(f"GitHub HTTP request failed: {err}") from err
+            if response.status_code == httpx.codes.UNAUTHORIZED and attempt == 0:
+                self._token_provider.invalidate(token)
+                continue
+            return response
+
+        raise GitHubClientError("GitHub request retry loop terminated unexpectedly.")
 
     @staticmethod
     def _raise_for_error(response: httpx.Response, *, context: str) -> None:

@@ -39,6 +39,7 @@ public final class IssueCommand {
     private static final Logger LOGGER = LoggerFactory.getLogger(IssueCommand.class);
 
     private static final SidecarHttpClient SHARED_HTTP_CLIENT = new SidecarHttpClient();
+    private static final IssueRateLimiter SHARED_RATE_LIMITER = new IssueRateLimiter();
 
     @FunctionalInterface
     public interface ReportExecutor {
@@ -97,7 +98,9 @@ public final class IssueCommand {
         List<Component> lines = IssueChatRenderer.helpMessages(
                 IssueReporterConfig.MIN_MESSAGE_LENGTH.get(),
                 IssueReporterConfig.MAX_MESSAGE_LENGTH.get(),
-                IssueReporterConfig.INCLUDE_COORDINATES.get());
+                IssueReporterConfig.INCLUDE_COORDINATES.get(),
+                IssueReporterConfig.COOLDOWN_SECONDS.get(),
+                IssueReporterConfig.DAILY_REQUEST_LIMIT.get());
         if (source.getEntity() instanceof ServerPlayer player) {
             ChatHelper.sendImmediateLines(player, lines);
         } else {
@@ -138,6 +141,18 @@ public final class IssueCommand {
             return 0;
         }
 
+        UUID playerUuid = player.getUUID();
+        IssueRateLimiter.CheckResult rateCheck = SHARED_RATE_LIMITER.tryAcquire(
+                playerUuid,
+                IssueReporterConfig.COOLDOWN_SECONDS.get(),
+                IssueReporterConfig.DAILY_REQUEST_LIMIT.get(),
+                IssueReporterConfig.BLOCK_CONCURRENT_REQUESTS.get());
+        if (!rateCheck.allowed()) {
+            ChatHelper.sendImmediate(
+                    player, IssueChatRenderer.rateLimited(rateCheck.denialMessage(), rateCheck.retryAfterSeconds()));
+            return 0;
+        }
+
         boolean includeCoords = IssueReporterConfig.INCLUDE_COORDINATES.get();
         PlayerSnapshot snapshot = PlayerContextExtractor.extract(player, includeCoords);
         IssueReportRequest payload =
@@ -146,19 +161,24 @@ public final class IssueCommand {
         ChatHelper.sendImmediate(player, IssueChatRenderer.checkingMessage());
 
         MinecraftServer server = player.getServer();
-        UUID playerUuid = player.getUUID();
         String playerName = snapshot.playerName();
 
-        SHARED_HTTP_CLIENT
-                .postJsonAsync(sidecarConfig, ISSUES_ENDPOINT_PATH, payload, IssueReportResponse.class)
-                .whenComplete((response, throwable) -> {
-                    if (throwable != null) {
-                        List<Component> errorLines = mapFailureToChat(playerName, throwable);
-                        ChatHelper.sendPrivateLines(server, playerUuid, errorLines);
-                        return;
-                    }
-                    ChatHelper.sendPrivateLines(server, playerUuid, IssueChatRenderer.renderOutcome(response));
-                });
+        try {
+            SHARED_HTTP_CLIENT
+                    .postJsonAsync(sidecarConfig, ISSUES_ENDPOINT_PATH, payload, IssueReportResponse.class)
+                    .whenComplete((response, throwable) -> {
+                        SHARED_RATE_LIMITER.releaseInFlight(playerUuid);
+                        if (throwable != null) {
+                            List<Component> errorLines = mapFailureToChat(playerName, throwable);
+                            ChatHelper.sendPrivateLines(server, playerUuid, errorLines);
+                            return;
+                        }
+                        ChatHelper.sendPrivateLines(server, playerUuid, IssueChatRenderer.renderOutcome(response));
+                    });
+        } catch (RuntimeException err) {
+            SHARED_RATE_LIMITER.releaseInFlight(playerUuid);
+            throw err;
+        }
 
         return 1;
     }

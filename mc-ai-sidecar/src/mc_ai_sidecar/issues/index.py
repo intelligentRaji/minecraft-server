@@ -144,6 +144,11 @@ class HybridIssueIndex:
         self._db = db
         self._embedder = embedder
 
+    @property
+    def db(self) -> SidecarDatabase:
+        """Return the underlying SidecarDatabase backing this index."""
+        return self._db
+
     async def upsert_issues(self, issues: Sequence[IndexedIssue]) -> int:
         """Upsert issues into SQLite, re-embedding only rows whose searchable content changed.
 
@@ -162,6 +167,14 @@ class HybridIssueIndex:
                 self._upsert_indexed_row(conn, entry, vec)
 
         return len(partition.to_embed)
+
+    def delete_issue(self, issue_number: int) -> bool:
+        """Remove an issue from metadata, vector, and FTS5 tables; return True if a row existed."""
+        with self._db.connection() as conn:
+            cursor = conn.execute("DELETE FROM github_issues WHERE issue_number = ?", (issue_number,))
+            conn.execute("DELETE FROM github_issues_vec WHERE issue_number = ?", (issue_number,))
+            conn.execute("DELETE FROM github_issues_fts WHERE issue_number = ?", (issue_number,))
+        return cursor.rowcount > 0
 
     async def search(
         self,

@@ -334,3 +334,56 @@ async def test_sync_scheduler_periodic_job_absorbs_errors(
     await scheduler._run_periodic_job()
 
     assert initialized_db.get_sync_state(GITHUB_ISSUES_SYNC_KEY) is None
+
+
+@pytest.mark.parametrize("status_code", [200, 503], ids=["after-sync-success", "after-sync-failure"])
+async def test_sync_scheduler_periodic_job_invokes_on_maintenance(
+    initialized_db: SidecarDatabase,
+    concept_embedder: DeterministicConceptEmbedder,
+    make_github_client: GitHubClientFactory,
+    status_code: int,
+) -> None:
+    maintenance_calls = 0
+
+    def run_maintenance() -> int:
+        nonlocal maintenance_calls
+        maintenance_calls += 1
+        return 3
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if status_code != 200:
+            return httpx.Response(status_code, text="github down")
+        return httpx.Response(200, json=[], headers={"ETag": 'W/"v1"'})
+
+    github = make_github_client(handler)
+    service = IssueSyncService(
+        db=initialized_db,
+        index=HybridIssueIndex(initialized_db, concept_embedder),
+        github_client=github,
+    )
+    scheduler = IssueSyncScheduler(sync_service=service, interval_minutes=15, on_maintenance=run_maintenance)
+
+    await scheduler._run_periodic_job()
+
+    assert maintenance_calls == 1
+
+
+async def test_sync_scheduler_periodic_job_absorbs_on_maintenance_exception(
+    initialized_db: SidecarDatabase,
+    concept_embedder: DeterministicConceptEmbedder,
+    make_github_client: GitHubClientFactory,
+) -> None:
+    def failing_maintenance() -> int:
+        raise RuntimeError("maintenance failed")
+
+    github = make_github_client(lambda req: httpx.Response(200, json=[], headers={"ETag": 'W/"v1"'}))
+    service = IssueSyncService(
+        db=initialized_db,
+        index=HybridIssueIndex(initialized_db, concept_embedder),
+        github_client=github,
+    )
+    scheduler = IssueSyncScheduler(sync_service=service, interval_minutes=15, on_maintenance=failing_maintenance)
+
+    await scheduler._run_periodic_job()
+
+    assert initialized_db.get_sync_state(GITHUB_ISSUES_SYNC_KEY) is not None

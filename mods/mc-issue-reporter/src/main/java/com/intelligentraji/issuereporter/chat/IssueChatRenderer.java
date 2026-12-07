@@ -13,8 +13,8 @@ import net.minecraft.network.chat.MutableComponent;
  */
 public final class IssueChatRenderer {
     public static final String PREFIX_LABEL = "IssueReporter";
-    private static final String DEFAULT_NOT_AN_ISSUE =
-            "That looks like a gameplay question rather than a bug report. Try /ask instead!";
+    private static final String DEFAULT_NOT_AN_ISSUE = "That looks like a gameplay question rather than a bug report. "
+            + "Please use /issue only for server bugs or improvement ideas.";
 
     private IssueChatRenderer() {}
 
@@ -46,10 +46,37 @@ public final class IssueChatRenderer {
                 .withStyle(ChatFormatting.RED);
     }
 
+    public static MutableComponent rateLimited(String message, Integer retryAfterSeconds) {
+        String baseMessage = nonBlank(message, "Please wait before submitting another report.");
+        String text =
+                (retryAfterSeconds != null && retryAfterSeconds > 0 && !baseMessage.contains(retryAfterSeconds + "s"))
+                        ? baseMessage + " (retry in " + retryAfterSeconds + "s)"
+                        : baseMessage;
+        return ChatHelper.prefix(PREFIX_LABEL, ChatFormatting.GOLD)
+                .append(Component.literal(text).withStyle(ChatFormatting.YELLOW));
+    }
+
     public static List<Component> helpMessages(int minLen, int maxLen, boolean includeCoords) {
+        return helpMessages(minLen, maxLen, includeCoords, 0, 0);
+    }
+
+    public static List<Component> helpMessages(
+            int minLen, int maxLen, boolean includeCoords, int cooldownSeconds, int dailyRequestLimit) {
         String coordsNote = includeCoords
                 ? "dimension, biome, coordinates, held item, health"
                 : "dimension, biome, held item, health (coordinates omitted)";
+        StringBuilder limitsSummary = new StringBuilder(" • Limits: ")
+                .append(minLen)
+                .append("–")
+                .append(maxLen)
+                .append(" chars");
+        if (cooldownSeconds > 0) {
+            limitsSummary.append(" | Cooldown: ").append(cooldownSeconds).append("s");
+        }
+        if (dailyRequestLimit > 0) {
+            limitsSummary.append(" | Daily cap: ").append(dailyRequestLimit).append("/24h");
+        }
+        limitsSummary.append(" | Context attached: ").append(coordsNote);
         return List.of(
                 ChatHelper.prefix(PREFIX_LABEL, ChatFormatting.GOLD)
                         .append(Component.literal("In-game GitHub issue reporter:")
@@ -64,8 +91,7 @@ public final class IssueChatRenderer {
                 Component.literal(" • /issue idea <description>")
                         .withStyle(ChatFormatting.YELLOW)
                         .append(Component.literal(" — Submit a feature idea").withStyle(ChatFormatting.GRAY)),
-                Component.literal(" • Limits: " + minLen + "–" + maxLen + " chars | Context attached: " + coordsNote)
-                        .withStyle(ChatFormatting.DARK_GRAY));
+                Component.literal(limitsSummary.toString()).withStyle(ChatFormatting.DARK_GRAY));
     }
 
     public static List<Component> renderOutcome(IssueReportResponse response) {
@@ -131,13 +157,7 @@ public final class IssueChatRenderer {
     }
 
     private static List<Component> renderRateLimited(IssueReportResponse response) {
-        String baseMessage = nonBlank(response.message(), "Please wait before submitting another report.");
-        Integer retryAfter = response.retryAfterSeconds();
-        String text = (retryAfter != null && retryAfter > 0 && !baseMessage.contains(retryAfter + "s"))
-                ? baseMessage + " (retry in " + retryAfter + "s)"
-                : baseMessage;
-        return List.of(ChatHelper.prefix(PREFIX_LABEL, ChatFormatting.GOLD)
-                .append(Component.literal(text).withStyle(ChatFormatting.YELLOW)));
+        return List.of(rateLimited(response.message(), response.retryAfterSeconds()));
     }
 
     private static List<Component> renderFallback(IssueReportResponse response) {

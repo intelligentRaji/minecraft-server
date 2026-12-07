@@ -113,3 +113,31 @@ class StubTriager:
             raise self._error
         assert self._decision is not None
         return self._decision
+
+
+class StubGitHubTokenProvider:
+    """Deterministic GitHubTokenProvider double for unit tests."""
+
+    def __init__(self, *tokens: str) -> None:
+        self._tokens = list(tokens) if tokens else ["ghs_test_token"]
+        self._index = 0
+        self.invalidated_tokens: list[str | None] = []
+        self.closed = False
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self._tokens and self._tokens[0].strip())
+
+    async def get_token(self) -> str:
+        if not self.is_configured:
+            raise RuntimeError("StubGitHubTokenProvider is unconfigured.")
+        idx = min(self._index, len(self._tokens) - 1)
+        return self._tokens[idx]
+
+    def invalidate(self, failed_token: str | None = None) -> None:
+        self.invalidated_tokens.append(failed_token)
+        if self._index + 1 < len(self._tokens):
+            self._index += 1
+
+    async def aclose(self) -> None:
+        self.closed = True

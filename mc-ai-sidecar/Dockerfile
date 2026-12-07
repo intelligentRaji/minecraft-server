@@ -14,6 +14,10 @@ RUN pip install --no-cache-dir . && \
     mkdir -p /app/data /app/cache && \
     chown -R appuser:appuser /app/data /app/cache
 
+ENV HOME=/app/cache \
+    XDG_CACHE_HOME=/app/cache \
+    HF_HOME=/app/cache/huggingface
+
 USER appuser
 
 EXPOSE 8000

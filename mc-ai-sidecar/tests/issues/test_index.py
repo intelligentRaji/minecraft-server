@@ -301,6 +301,24 @@ async def test_search_includes_closed_issues_within_window(
     assert hits[0].issue.issue_number == 30, f"Expected #30 top hit, got {_format_hits(hits)}"
 
 
+async def test_delete_issue_removes_row_from_metadata_vector_and_fts_tables(
+    initialized_db: SidecarDatabase,
+    concept_embedder: DeterministicConceptEmbedder,
+) -> None:
+    index = HybridIssueIndex(initialized_db, concept_embedder)
+    await index.upsert_issues(_sample_issues()[:2])
+
+    deleted = index.delete_issue(14)
+
+    assert deleted is True
+    assert index.delete_issue(14) is False, "Deleting an already-removed issue should return False"
+    assert initialized_db.count_indexed_issues() == 1
+    hits = await index.search("waystone underground twilight forest", top_k=5)
+    assert all(hit.issue.issue_number != 14 for hit in hits), (
+        f"Deleted issue #14 should not appear in search results, got {_format_hits(hits)}"
+    )
+
+
 @pytest.mark.parametrize(
     ("updated_at", "expected_included"),
     [

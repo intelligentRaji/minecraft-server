@@ -1,0 +1,29 @@
+
+#HTTP client tuning for mc-ai-sidecar (AI_SIDECAR_URL and AI_SIDECAR_TOKEN come from env).
+[sidecar]
+	#HTTP request timeout in milliseconds.
+	#Range: 1000 ~ 60000
+	timeoutMs = 15000
+
+#Privacy and validation settings for /issue reports.
+[reporting]
+	#Attach exact player block coordinates to issue context (default false for public repos).
+	includeCoordinates = false
+	#Minimum non-whitespace length of a /issue description.
+	#Range: 1 ~ 200
+	minMessageLength = 10
+	#Maximum length of a /issue description.
+	#Range: 50 ~ 2000
+	maxMessageLength = 500
+
+#Mod-side per-player rate limits enforced before calling mc-ai-sidecar.
+[limits]
+	#Minimum wait in seconds between /issue submissions per player (0 disables mod-side cooldown).
+	#Range: 0 ~ 3600
+	cooldownSeconds = 60
+	#Maximum /issue submissions per player per 24 hours (0 disables mod-side daily cap).
+	#Range: 0 ~ 100
+	dailyRequestLimit = 10
+	#Reject a second /issue from the same player while their previous request is still in-flight.
+	blockConcurrentRequests = true
+

@@ -117,3 +117,36 @@ def test_set_sync_state_updates_existing_cursor(initialized_db: SidecarDatabase)
         etag='W/"def456"',
         last_synced_at="2026-12-04T00:15:00Z",
     ), f"Expected SyncState to be overwritten on conflict, got {state}"
+
+
+def test_record_duplicate_comment_is_idempotent_and_isolated_by_issue(initialized_db: SidecarDatabase) -> None:
+    initialized_db.record_duplicate_comment("player-1", 14, commented_at=1000.0)
+    initialized_db.record_duplicate_comment("player-1", 14, commented_at=1100.0)
+
+    assert initialized_db.has_player_commented_on_issue("player-1", 14) is True
+    assert initialized_db.has_player_commented_on_issue("player-1", 15) is False
+    assert initialized_db.count_duplicate_comments_for_issue(14) == 1
+    assert initialized_db.count_duplicate_comments_for_issue(15) == 0
+
+
+def test_get_latest_usage_timestamp_returns_max_strictly_after_cutoff(initialized_db: SidecarDatabase) -> None:
+    initialized_db.record_usage_event("player-1", "request", created_at=100.0)
+    initialized_db.record_usage_event("player-1", "request", created_at=250.0)
+    initialized_db.record_usage_event("player-1", "request", created_at=175.0)
+    initialized_db.record_usage_event("player-1", "ai_request", created_at=999.0)
+
+    assert initialized_db.get_latest_usage_timestamp("player-1", "request", after=100.0) == 250.0
+    assert initialized_db.get_latest_usage_timestamp("player-1", "request", after=250.0) is None
+
+
+def test_prune_usage_events_removes_rows_at_or_before_cutoff_and_keeps_newer(
+    initialized_db: SidecarDatabase,
+) -> None:
+    initialized_db.record_usage_event("player-1", "request", created_at=99.0)
+    initialized_db.record_usage_event("player-1", "request", created_at=100.0)
+    initialized_db.record_usage_event("player-1", "request", created_at=100.1)
+
+    removed = initialized_db.prune_usage_events(older_than=100.0)
+
+    assert removed == 2
+    assert initialized_db.list_player_usage_timestamps("player-1", "request", after=0.0) == [100.1]

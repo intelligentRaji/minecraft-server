@@ -15,7 +15,7 @@ from mc_ai_sidecar.issues.github_client import GitHubIssuesClient
 from mc_ai_sidecar.issues.index import HybridIssueIndex
 from mc_ai_sidecar.main import create_app
 from mc_ai_sidecar.rate_limit import SidecarRateLimiter
-from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, StubEmbedder
+from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, StubEmbedder, StubGitHubTokenProvider
 
 
 def _make_app(tmp_path: Path, *, token: str = "super-secret") -> FastAPI:
@@ -70,14 +70,13 @@ def _make_sync_app(
 ) -> FastAPI:
     settings = SidecarSettings(
         ai_sidecar_token="super-secret",
-        github_token="ghp_test",
         github_repo="org/repo",
         sidecar_db_path=tmp_path / "sidecar.db",
         embedding_dimensions=DEFAULT_CONCEPT_DIMENSIONS,
         issue_enable_background_sync=enable_background_sync,
     )
     github = GitHubIssuesClient(
-        token=settings.github_token,
+        token_provider=StubGitHubTokenProvider("ghs_test"),
         repo=settings.github_repo,
         api_base_url=settings.github_api_base_url,
         transport=httpx.MockTransport(lambda req: response),
@@ -196,3 +195,41 @@ def test_v1_router_returns_503_when_server_token_unset(tmp_path: Path) -> None:
     assert response.status_code == 503, (
         f"Expected 503 when server token unset, got {response.status_code}: {response.text}"
     )
+
+
+def test_create_app_wires_quota_cache_and_maintenance_settings(tmp_path: Path) -> None:
+    settings = SidecarSettings(
+        ai_sidecar_token="wired-token",
+        sidecar_db_path=tmp_path / "wired.db",
+        embedding_dimensions=DEFAULT_CONCEPT_DIMENSIONS,
+        issue_enable_background_sync=False,
+        issue_cooldown_seconds=120,
+        issue_daily_limit=3,
+        issue_daily_request_limit=12,
+        issue_global_hourly_limit=25,
+        issue_global_hourly_request_limit=45,
+        issue_global_daily_request_limit=150,
+        issue_include_coords=True,
+        issue_max_duplicate_comments_per_issue=4,
+        issue_repeat_cache_ttl_seconds=600,
+        issue_repeat_cache_max_entries=128,
+        issue_fast_duplicate_max_distance=0.07,
+    )
+    app = create_app(settings=settings, embedder=StubEmbedder(dimensions=DEFAULT_CONCEPT_DIMENSIONS))
+
+    limiter = app.state.rate_limiter
+    service = app.state.issue_report_service
+    scheduler = app.state.issue_sync_scheduler
+
+    assert limiter._cooldown_seconds == 120
+    assert limiter._daily_limit == 3
+    assert limiter._daily_request_limit == 12
+    assert limiter._global_hourly_limit == 25
+    assert limiter._global_hourly_request_limit == 45
+    assert limiter._global_daily_request_limit == 150
+    assert service._include_coords is True
+    assert service._max_duplicate_comments_per_issue == 4
+    assert service._fast_duplicate_max_distance == pytest.approx(0.07)
+    assert service._repeat_cache is not None
+    assert service._repeat_cache.maxsize == 128
+    assert scheduler._on_maintenance == limiter.prune_expired

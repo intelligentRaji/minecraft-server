@@ -8,7 +8,9 @@ from typing import Protocol
 import httpx
 import pytest
 
+from mc_ai_sidecar.issues.github_auth import GitHubTokenProvider
 from mc_ai_sidecar.issues.github_client import GitHubIssuesClient
+from tests.fakes import StubGitHubTokenProvider
 
 type MockHandler = (
     Callable[[httpx.Request], httpx.Response] | Callable[[httpx.Request], Coroutine[None, None, httpx.Response]]
@@ -22,7 +24,8 @@ class GitHubClientFactory(Protocol):
         self,
         handler: MockHandler,
         *,
-        token: str = "tok",
+        token: str = "ghs_test_token",
+        token_provider: GitHubTokenProvider | None = None,
         repo: str = "org/repo",
         api_base_url: str = "https://api.github.com",
     ) -> GitHubIssuesClient: ...
@@ -36,12 +39,14 @@ async def make_github_client() -> AsyncGenerator[GitHubClientFactory]:
     def _factory(
         handler: MockHandler,
         *,
-        token: str = "tok",
+        token: str = "ghs_test_token",
+        token_provider: GitHubTokenProvider | None = None,
         repo: str = "org/repo",
         api_base_url: str = "https://api.github.com",
     ) -> GitHubIssuesClient:
+        resolved_provider = token_provider or StubGitHubTokenProvider(token)
         client = GitHubIssuesClient(
-            token=token,
+            token_provider=resolved_provider,
             repo=repo,
             api_base_url=api_base_url,
             transport=httpx.MockTransport(handler),
