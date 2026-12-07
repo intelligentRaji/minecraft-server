@@ -14,6 +14,10 @@ def test_settings_defaults_are_well_formed() -> None:
     settings = SidecarSettings()
 
     assert settings.ai_sidecar_token == "", f"Expected empty default token, got {settings.ai_sidecar_token!r}"
+    assert not hasattr(settings, "github_token"), "Personal PAT github_token setting must not exist"
+    assert settings.github_app_id == ""
+    assert settings.github_app_installation_id == ""
+    assert settings.github_app_private_key_path == Path("/run/secrets/github-app.pem")
     assert settings.sidecar_db_path == Path("/app/data/sidecar.db"), (
         f"Unexpected default DB path: {settings.sidecar_db_path}"
     )
@@ -37,7 +41,11 @@ def test_settings_defaults_are_well_formed() -> None:
 
 def test_settings_reads_environment_variable_overrides(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     db_file = tmp_path / "custom.db"
+    key_file = tmp_path / "github-app.pem"
     monkeypatch.setenv("AI_SIDECAR_TOKEN", "env-secret")
+    monkeypatch.setenv("GITHUB_APP_ID", "123456")
+    monkeypatch.setenv("GITHUB_APP_INSTALLATION_ID", "987654")
+    monkeypatch.setenv("GITHUB_APP_PRIVATE_KEY_PATH", str(key_file))
     monkeypatch.setenv("SIDECAR_DB_PATH", str(db_file))
     monkeypatch.setenv("EMBEDDING_DIMENSIONS", "128")
     monkeypatch.setenv("FASTEMBED_CACHE_PATH", "/tmp/cache")
@@ -58,6 +66,9 @@ def test_settings_reads_environment_variable_overrides(monkeypatch: pytest.Monke
     settings = SidecarSettings()
 
     assert settings.ai_sidecar_token == "env-secret", f"Expected env token override, got {settings.ai_sidecar_token!r}"
+    assert settings.github_app_id == "123456"
+    assert settings.github_app_installation_id == "987654"
+    assert settings.github_app_private_key_path == key_file
     assert settings.sidecar_db_path == db_file, f"Expected {db_file}, got {settings.sidecar_db_path}"
     assert settings.embedding_dimensions == 128
     assert settings.fastembed_cache_path == "/tmp/cache"

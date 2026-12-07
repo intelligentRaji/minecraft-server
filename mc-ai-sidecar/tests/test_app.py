@@ -15,7 +15,7 @@ from mc_ai_sidecar.issues.github_client import GitHubIssuesClient
 from mc_ai_sidecar.issues.index import HybridIssueIndex
 from mc_ai_sidecar.main import create_app
 from mc_ai_sidecar.rate_limit import SidecarRateLimiter
-from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, StubEmbedder
+from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, StubEmbedder, StubGitHubTokenProvider
 
 
 def _make_app(tmp_path: Path, *, token: str = "super-secret") -> FastAPI:
@@ -70,14 +70,13 @@ def _make_sync_app(
 ) -> FastAPI:
     settings = SidecarSettings(
         ai_sidecar_token="super-secret",
-        github_token="ghp_test",
         github_repo="org/repo",
         sidecar_db_path=tmp_path / "sidecar.db",
         embedding_dimensions=DEFAULT_CONCEPT_DIMENSIONS,
         issue_enable_background_sync=enable_background_sync,
     )
     github = GitHubIssuesClient(
-        token=settings.github_token,
+        token_provider=StubGitHubTokenProvider("ghs_test"),
         repo=settings.github_repo,
         api_base_url=settings.github_api_base_url,
         transport=httpx.MockTransport(lambda req: response),

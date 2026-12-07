@@ -22,10 +22,12 @@ mods/**/*.iml
 *.log.gz
 *.tar.gz
 
-# Environment overrides
+# Environment overrides and private keys
 .env
 .env.*
 !.env.example
+*.pem
+secrets/
 
 # Python bytecode, virtualenvs, test & build caches
 __pycache__/

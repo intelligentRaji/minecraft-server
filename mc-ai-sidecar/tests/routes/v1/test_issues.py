@@ -14,7 +14,7 @@ from mc_ai_sidecar.issues.github_client import GitHubIssuesClient
 from mc_ai_sidecar.issues.schemas import IssueTriageDecision
 from mc_ai_sidecar.issues.sync import GITHUB_ISSUES_SYNC_KEY
 from mc_ai_sidecar.main import create_app
-from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, StubEmbedder, StubTriager
+from tests.fakes import DEFAULT_CONCEPT_DIMENSIONS, StubEmbedder, StubGitHubTokenProvider, StubTriager
 
 
 def _request_payload(*, raw_message: str = "waystone teleports me into solid stone blocks") -> dict[str, object]:
@@ -43,14 +43,13 @@ def _make_app(
 ) -> FastAPI:
     settings = SidecarSettings(
         ai_sidecar_token="secret-token",
-        github_token="ghp_test",
         github_repo="org/repo",
         sidecar_db_path=tmp_path / "sidecar.db",
         embedding_dimensions=DEFAULT_CONCEPT_DIMENSIONS,
         issue_enable_background_sync=False,
     )
     github = GitHubIssuesClient(
-        token=settings.github_token,
+        token_provider=StubGitHubTokenProvider("ghs_test"),
         repo=settings.github_repo,
         api_base_url=settings.github_api_base_url,
         transport=handler,

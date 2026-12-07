@@ -7,6 +7,7 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -210,6 +211,9 @@ def start_sidecar_container(
     image: str,
     github_base_url: str,
     gemini_base_url: str,
+    github_app_id: str = "123456",
+    github_app_installation_id: str = "987654",
+    github_app_private_key_host_path: Path | None = None,
     cache_volume: str = DEFAULT_CACHE_VOLUME,
     env_overrides: dict[str, str] | None = None,
     ready_timeout_seconds: float = 90.0,
@@ -221,7 +225,9 @@ def start_sidecar_container(
 
     env: dict[str, str] = {
         "AI_SIDECAR_TOKEN": DEFAULT_AUTH_TOKEN,
-        "GITHUB_TOKEN": "e2e-fake-github-pat",
+        "GITHUB_APP_ID": github_app_id,
+        "GITHUB_APP_INSTALLATION_ID": github_app_installation_id,
+        "GITHUB_APP_PRIVATE_KEY_PATH": "/run/secrets/github-app.pem",
         "GITHUB_REPO": "test-org/test-repo",
         "GITHUB_API_BASE_URL": github_base_url,
         "GEMINI_API_KEY": "e2e-fake-gemini-key",
@@ -257,6 +263,8 @@ def start_sidecar_container(
         "-v",
         f"{cache_volume}:/app/cache",
     ]
+    if github_app_private_key_host_path is not None:
+        cmd.extend(["-v", f"{github_app_private_key_host_path}:/run/secrets/github-app.pem:ro"])
     for key, value in sorted(env.items()):
         cmd.extend(["-e", f"{key}={value}"])
     cmd.append(image)

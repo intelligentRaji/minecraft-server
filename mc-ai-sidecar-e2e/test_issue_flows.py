@@ -321,5 +321,6 @@ def test_github_503_on_issue_create_returns_502_without_leaking_upstream_body(
     )
     assert resp.json() == {"detail": "GitHub issue service is temporarily unavailable."}
     assert "SECRET_GITHUB_CANARY" not in resp.text, "Upstream GitHub error text must not leak to client"
-    assert "e2e-fake-github-pat" not in resp.text, "GitHub PAT must not leak to client"
+    assert "ghs_e2e_" not in resp.text, "GitHub App installation token must not leak to client"
+    assert "PRIVATE KEY" not in resp.text, "GitHub App private key must not leak to client"
     assert fake_github.created_issues == []

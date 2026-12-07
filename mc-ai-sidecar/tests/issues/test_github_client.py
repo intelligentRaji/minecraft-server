@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from mc_ai_sidecar.issues.github_client import GitHubClientError
+from tests.fakes import StubGitHubTokenProvider
 from tests.issues.conftest import GitHubClientFactory
 
 
@@ -61,6 +62,25 @@ async def test_unconfigured_client_raises_before_making_http_request(make_github
         await client.fetch_issues()
 
     assert transport_called is False, "Unconfigured client must fail fast without hitting HTTP transport"
+
+
+async def test_request_invalidates_token_and_retries_once_on_401(make_github_client: GitHubClientFactory) -> None:
+    seen_auth_headers: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_auth_headers.append(request.headers["Authorization"])
+        if len(seen_auth_headers) == 1:
+            return httpx.Response(401, json={"message": "Bad credentials"})
+        return httpx.Response(200, json=[_issue_json(10)])
+
+    provider = StubGitHubTokenProvider("ghs_expired", "ghs_fresh")
+    client = make_github_client(handler, token_provider=provider)
+
+    page = await client.fetch_issues()
+
+    assert [i.issue_number for i in page.issues] == [10]
+    assert seen_auth_headers == ["Bearer ghs_expired", "Bearer ghs_fresh"]
+    assert provider.invalidated_tokens == ["ghs_expired"]
 
 
 async def test_fetch_issues_filters_pull_requests_and_follows_pagination(

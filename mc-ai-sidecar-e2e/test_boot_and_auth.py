@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 
@@ -25,9 +26,12 @@ class _StatelessEnv:
 
 
 @pytest.fixture(scope="module")
-def _shared_stateless_env(sidecar_image: str) -> Generator[_StatelessEnv]:
+def _shared_stateless_env(
+    sidecar_image: str,
+    github_app_keypair: tuple[Path, bytes],
+) -> Generator[_StatelessEnv]:
     """Single stateless container shared by zero-mutation auth and container-user checks."""
-    github = FakeGitHubServer(repo="test-org/test-repo")
+    github = FakeGitHubServer(repo="test-org/test-repo", app_public_key_pem=github_app_keypair[1])
     gemini = FakeGeminiServer()
     sidecar: SidecarContainer | None = None
     try:
@@ -37,6 +41,7 @@ def _shared_stateless_env(sidecar_image: str) -> Generator[_StatelessEnv]:
             image=sidecar_image,
             github_base_url=github.container_base_url,
             gemini_base_url=gemini.container_base_url,
+            github_app_private_key_host_path=github_app_keypair[0],
             cache_volume=DEFAULT_CACHE_VOLUME,
             env_overrides={"ISSUE_ENABLE_BACKGROUND_SYNC": "false"},
         )
@@ -70,6 +75,9 @@ def test_container_boots_healthy_and_indexes_startup_issues(
 
     assert resp.status_code == 200, f"Unexpected /health status: {resp.status_code} {resp.text}\n{sidecar.logs()}"
     assert resp.json() == {"status": "ok", "db_ready": True, "indexed_issues": 1}
+    assert len(fake_github.token_requests) == 1, (
+        f"Expected startup sync to mint 1 GitHub App installation token via RS256 JWT, got {fake_github.token_requests}"
+    )
 
 
 def test_container_boots_healthy_when_startup_github_sync_returns_503(

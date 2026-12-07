@@ -14,7 +14,15 @@ class SidecarSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="", extra="ignore")
 
     ai_sidecar_token: str = Field(default="", description="Shared bearer/header token for internal mod requests.")
-    github_token: str = Field(default="", description="Fine-grained GitHub PAT scoped to Issues: Read & Write.")
+    github_app_id: str = Field(default="", description="GitHub App ID for bot authentication.")
+    github_app_installation_id: str = Field(
+        default="",
+        description="GitHub App numeric installation ID for the target repository.",
+    )
+    github_app_private_key_path: Path = Field(
+        default=Path("/run/secrets/github-app.pem"),
+        description="Path to the mounted GitHub App RS256 PEM private key file.",
+    )
     github_repo: str = Field(default="", description="Target repository slug in 'owner/repo' format.")
     github_api_base_url: str = Field(default="https://api.github.com", description="GitHub REST API base URL.")
     gemini_api_key: str = Field(default="", description="Google Gemini API key for Google ADK agents.")

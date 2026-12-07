@@ -7,16 +7,39 @@ import re
 import threading
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Literal
 from urllib.parse import urlparse
 
+import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
 ISSUE_LIST_RE = re.compile(r"^/repos/[^/]+/[^/]+/issues$")
 ISSUE_ITEM_RE = re.compile(r"^/repos/[^/]+/[^/]+/issues/(\d+)$")
 ISSUE_COMMENTS_RE = re.compile(r"^/repos/[^/]+/[^/]+/issues/(\d+)/comments$")
+INSTALLATION_TOKEN_RE = re.compile(r"^/app/installations/(\d+)/access_tokens$")
 
 type GitHubRouteKind = Literal["list", "item", "comments"]
+
+DEFAULT_GITHUB_APP_ID = "123456"
+DEFAULT_GITHUB_APP_INSTALLATION_ID = "987654"
+
+
+def generate_ephemeral_github_app_keypair() -> tuple[bytes, bytes]:
+    """Generate an ephemeral RSA-2048 PEM keypair for E2E GitHub App JWT signing."""
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    private_pem = private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    public_pem = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    return private_pem, public_pem
 
 
 def _utc_now_iso() -> str:
@@ -34,14 +57,27 @@ class _GitHubState:
     created_issues: list[dict[str, Any]] = field(default_factory=list)
     created_comments: list[tuple[int, dict[str, Any]]] = field(default_factory=list)
     list_requests: list[dict[str, str | None]] = field(default_factory=list)
+    token_requests: list[dict[str, Any]] = field(default_factory=list)
+    valid_tokens: set[str] = field(default_factory=set)
+    token_counter: int = 0
     route_errors: dict[tuple[str, GitHubRouteKind], tuple[int, dict[str, Any]]] = field(default_factory=dict)
 
 
 class FakeGitHubServer:
-    """In-process HTTP server emulating GitHub Issues REST endpoints (ETag, CRUD, 410 Gone, faults)."""
+    """In-process HTTP server emulating GitHub App auth and Issues REST endpoints."""
 
-    def __init__(self, *, repo: str = "test-org/test-repo") -> None:
+    def __init__(
+        self,
+        *,
+        repo: str = "test-org/test-repo",
+        app_id: str = DEFAULT_GITHUB_APP_ID,
+        installation_id: str = DEFAULT_GITHUB_APP_INSTALLATION_ID,
+        app_public_key_pem: bytes | None = None,
+    ) -> None:
         self._repo = repo
+        self._app_id = app_id
+        self._installation_id = installation_id
+        self._app_public_key_pem = app_public_key_pem
         self._state = _GitHubState()
         self._server = ThreadingHTTPServer(("0.0.0.0", 0), self._make_handler())
         self._server.daemon_threads = True
@@ -78,6 +114,7 @@ class FakeGitHubServer:
             self._state.created_issues.clear()
             self._state.created_comments.clear()
             self._state.list_requests.clear()
+            self._state.token_requests.clear()
             self._state.route_errors.clear()
 
     def set_route_error(
@@ -157,9 +194,17 @@ class FakeGitHubServer:
         with self._state.lock:
             return list(self._state.list_requests)
 
+    @property
+    def token_requests(self) -> list[dict[str, Any]]:
+        with self._state.lock:
+            return list(self._state.token_requests)
+
     def _make_handler(self) -> type[BaseHTTPRequestHandler]:
         state = self._state
         repo = self._repo
+        app_id = self._app_id
+        installation_id = self._installation_id
+        app_public_key_pem = self._app_public_key_pem
 
         class _Handler(BaseHTTPRequestHandler):
             def log_message(self, format: str, *args: object) -> None:
@@ -189,8 +234,25 @@ class FakeGitHubServer:
                 parsed: dict[str, Any] = json.loads(raw.decode("utf-8"))
                 return parsed
 
+            def _require_installation_token(self) -> bool:
+                if app_public_key_pem is None:
+                    return True
+                auth = self.headers.get("Authorization", "")
+                if not auth.startswith("Bearer "):
+                    self._send_json(401, {"message": "Missing installation bearer token"})
+                    return False
+                token = auth.removeprefix("Bearer ").strip()
+                with state.lock:
+                    is_valid = token in state.valid_tokens
+                if not is_valid:
+                    self._send_json(401, {"message": "Invalid or unminted installation token"})
+                    return False
+                return True
+
             def do_GET(self) -> None:
                 path = urlparse(self.path).path
+                if not self._require_installation_token():
+                    return
                 if ISSUE_LIST_RE.match(path):
                     with state.lock:
                         if_none_match = self.headers.get("If-None-Match")
@@ -242,6 +304,38 @@ class FakeGitHubServer:
             def do_POST(self) -> None:
                 path = urlparse(self.path).path
                 payload = self._read_json_body()
+
+                token_match = INSTALLATION_TOKEN_RE.match(path)
+                if token_match:
+                    requested_installation_id = token_match.group(1)
+                    if requested_installation_id != installation_id:
+                        self._send_json(404, {"message": "Unknown installation ID"})
+                        return
+                    auth = self.headers.get("Authorization", "")
+                    if not auth.startswith("Bearer "):
+                        self._send_json(401, {"message": "Missing GitHub App JWT"})
+                        return
+                    raw_jwt = auth.removeprefix("Bearer ").strip()
+                    if app_public_key_pem is not None:
+                        try:
+                            claims = jwt.decode(raw_jwt, app_public_key_pem, algorithms=["RS256"])
+                        except jwt.InvalidTokenError as err:
+                            self._send_json(401, {"message": f"Invalid GitHub App JWT: {err}"})
+                            return
+                        if str(claims.get("iss")) != app_id:
+                            self._send_json(401, {"message": "GitHub App JWT issuer mismatch"})
+                            return
+                    with state.lock:
+                        state.token_counter += 1
+                        minted_token = f"ghs_e2e_{state.token_counter}"
+                        state.valid_tokens.add(minted_token)
+                        state.token_requests.append(payload)
+                    expires_at = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    self._send_json(201, {"token": minted_token, "expires_at": expires_at})
+                    return
+
+                if not self._require_installation_token():
+                    return
 
                 if ISSUE_LIST_RE.match(path):
                     with state.lock:

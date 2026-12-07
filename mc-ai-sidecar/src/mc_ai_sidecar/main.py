@@ -12,6 +12,7 @@ from mc_ai_sidecar.config import SidecarSettings
 from mc_ai_sidecar.db import SidecarDatabase
 from mc_ai_sidecar.embeddings import EmbeddingProvider, FastEmbedProvider
 from mc_ai_sidecar.issues.agent import AdkIssueReporterAgent, IssueTriager
+from mc_ai_sidecar.issues.github_auth import GitHubAppTokenProvider
 from mc_ai_sidecar.issues.github_client import GitHubClientError, GitHubIssuesClient
 from mc_ai_sidecar.issues.index import HybridIssueIndex
 from mc_ai_sidecar.issues.service import IssueReportService
@@ -61,7 +62,13 @@ def create_app(
         cache_dir=resolved_settings.fastembed_cache_path,
     )
     resolved_github = github_client or GitHubIssuesClient(
-        token=resolved_settings.github_token,
+        token_provider=GitHubAppTokenProvider(
+            app_id=resolved_settings.github_app_id,
+            installation_id=resolved_settings.github_app_installation_id,
+            private_key_path=resolved_settings.github_app_private_key_path,
+            repo=resolved_settings.github_repo,
+            api_base_url=resolved_settings.github_api_base_url,
+        ),
         repo=resolved_settings.github_repo,
         api_base_url=resolved_settings.github_api_base_url,
     )
