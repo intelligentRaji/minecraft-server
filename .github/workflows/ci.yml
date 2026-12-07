@@ -39,10 +39,44 @@ jobs:
         run: |
           uv sync --group dev
           uv run pytest -v
+      - name: Run mc-ai-sidecar tests
+        working-directory: mc-ai-sidecar
+        run: |
+          uv sync --group dev --python 3.12
+          uv run pytest -v
       - name: Run client tests
         working-directory: client
         run: |
           uv sync --group dev
+          uv run pytest -v
+
+  forge-mods:
+    name: Forge Mods Build & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test mc-core and mc-issue-reporter
+        working-directory: mods
+        run: ./gradlew build --no-daemon
+
+  sidecar-e2e:
+    name: AI Sidecar Container E2E
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Run mc-ai-sidecar Docker container E2E tests
+        working-directory: mc-ai-sidecar-e2e
+        run: |
+          uv sync --python 3.12
           uv run pytest -v
 
   resolve-e2e:

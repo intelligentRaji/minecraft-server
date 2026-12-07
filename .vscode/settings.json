@@ -1,6 +1,7 @@
 {
   "files.associations": {
     "modsync.spec": "python",
-    "*.iss": "ini"
+    "*.iss": "ini",
+    "*.mcmeta": "json"
   }
 }

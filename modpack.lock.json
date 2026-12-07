@@ -237,6 +237,18 @@
     },
     {
       "category": "server-only",
+      "filename": "mc-core-0.1.0.jar",
+      "sha256": "903d0e00bafea4e5dddabae50a591a0c8ae761f5460be09b5f28e37d6a3c1c35",
+      "size": 19361
+    },
+    {
+      "category": "server-only",
+      "filename": "mc-issue-reporter-0.1.0.jar",
+      "sha256": "8b3811eea578335ae337fe44d681a584d422433756bd76b4b5bdcee5ca22b633",
+      "size": 27814
+    },
+    {
+      "category": "server-only",
       "filename": "modernfix-forge-5.27.91+mc1.20.1.jar",
       "sha256": "b42fe87fd5ffa46f7db56c6cee01b08dea362baf4cc56a70db40d928773b5000",
       "size": 1012942

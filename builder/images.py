@@ -18,6 +18,7 @@ IMAGE_SPECS: tuple[dict[str, str], ...] = (
         "dockerfile": "modsync_api/Dockerfile",
         "stage": "modpack.lock.json",
     },
+    {"image": "mc-ai-sidecar", "context": "mc-ai-sidecar", "dockerfile": "mc-ai-sidecar/Dockerfile", "stage": ""},
 )
 IMAGE_NAMES: tuple[str, ...] = tuple(spec["image"] for spec in IMAGE_SPECS)
 DEFAULT_REGISTRY = "ghcr.io/intelligentraji"

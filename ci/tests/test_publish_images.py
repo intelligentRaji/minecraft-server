@@ -14,7 +14,7 @@ if str(REPO_ROOT) not in sys.path:
 from ci.github_env import GitHubContext  # noqa: E402
 from ci.publish_images import images_for_changed_paths, resolve_publish_matrix_outputs  # noqa: E402
 
-ALL_IMAGES = ["mc-server", "modsync-api"]
+ALL_IMAGES = ["mc-server", "modsync-api", "mc-ai-sidecar"]
 
 
 def _ctx(event_name: str, *, base_ref: str = "", before: str = "") -> GitHubContext:
@@ -41,8 +41,14 @@ class ImagesForChangedPathsTests(unittest.TestCase):
     def test_modsync_api_change_selects_only_modsync_api(self) -> None:
         self.assertEqual(_names(["modsync_api/app/admin.py"]), ["modsync-api"])
 
-    def test_changes_in_both_contexts_select_both(self) -> None:
-        self.assertEqual(_names(["./server/Dockerfile", "modsync_api/pyproject.toml"]), ALL_IMAGES)
+    def test_mc_ai_sidecar_change_selects_only_mc_ai_sidecar(self) -> None:
+        self.assertEqual(_names(["mc-ai-sidecar/src/mc_ai_sidecar/main.py"]), ["mc-ai-sidecar"])
+
+    def test_changes_in_all_contexts_select_all(self) -> None:
+        self.assertEqual(
+            _names(["./server/Dockerfile", "modsync_api/pyproject.toml", "mc-ai-sidecar/Dockerfile"]),
+            ALL_IMAGES,
+        )
 
     def test_lockfile_change_selects_only_modsync_api(self) -> None:
         self.assertEqual(_names(["modpack.lock.json"]), ["modsync-api"])
@@ -55,6 +61,7 @@ class ImagesForChangedPathsTests(unittest.TestCase):
             "server/sync_mods/tests/test_reconcile.py",
             "server/mods/chunky/test_sync.py",
             "modsync_api/tests/test_admin.py",
+            "mc-ai-sidecar/tests/test_index.py",
             "server/sync_mods/__pycache__/x.pyc",
         ]
         self.assertEqual(_names(paths), [])
@@ -109,6 +116,12 @@ class ResolvePublishMatrixOutputsTests(unittest.TestCase):
                     "context": "modsync_api",
                     "dockerfile": "modsync_api/Dockerfile",
                     "stage": "modpack.lock.json",
+                },
+                {
+                    "image": "mc-ai-sidecar",
+                    "context": "mc-ai-sidecar",
+                    "dockerfile": "mc-ai-sidecar/Dockerfile",
+                    "stage": "",
                 },
             ],
         )
