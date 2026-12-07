@@ -40,10 +40,38 @@ class BaseDialogDriver(abc.ABC):
     """Platform-agnostic dialog driver interface for ModSync onboarding and tray E2E tests."""
 
     has_system_tray: bool = True
+    supports_tray_menu: bool = False
 
     def prepare_env(self, env: dict[str, str]) -> dict[str, str]:
         """Return an environment mapping configured for this GUI driver."""
         return dict(env)
+
+    def wait_for_tray_ready(self, root_pid: int, *, timeout: float = TIMEOUT_DIALOG) -> None:
+        """Wait until the process has initialized its OS system-tray window."""
+        raise NotImplementedError("Tray readiness probing is not supported by this dialog driver")
+
+    def assert_tray_responsive(self, root_pid: int) -> None:
+        """Assert the system-tray message loop responds promptly without hanging."""
+        raise NotImplementedError("Tray responsiveness check is not supported by this dialog driver")
+
+    def click_tray_menu_item(
+        self,
+        root_pid: int,
+        item_label: str,
+        *,
+        timeout: float = TIMEOUT_DIALOG,
+    ) -> None:
+        """Open the system-tray context menu and click the item matching item_label."""
+        raise NotImplementedError("Tray context menu automation is not supported by this dialog driver")
+
+    def wait_for_dialog_closed(
+        self,
+        window: DialogWindow,
+        *,
+        timeout: float = TIMEOUT_PROC_WAIT,
+    ) -> None:
+        """Wait until a previously discovered dialog window is no longer visible."""
+        raise NotImplementedError("Dialog close waiting is not supported by this dialog driver")
 
     def wait_for_dialog(
         self,

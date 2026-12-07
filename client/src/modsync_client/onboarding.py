@@ -6,6 +6,10 @@ import argparse
 import logging
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import tkinter as tk
 
 from .config import (
     DEFAULT_POLL_FALLBACK_SECONDS,
@@ -115,21 +119,25 @@ def prompt_config_gui(
     *,
     preset_url: str = "",
     preset_token: str | None = None,
+    parent: tk.Tk | None = None,
 ) -> Config | None:
     """Prompt the user for Minecraft folder (and invite link/URL when not preconfigured) via tkinter."""
     global _last_gui_unavailable
+    owns_root = parent is None
     try:
         import tkinter as tk
         from tkinter import filedialog, messagebox, simpledialog
 
-        root = tk.Tk()
+        root = tk.Tk() if owns_root else parent
     except Exception as exc:  # pragma: no cover - headless environments without tk
         _last_gui_unavailable = True
         logger.error("tkinter unavailable for GUI setup: %s", exc)
         return None
 
+    assert root is not None
     _last_gui_unavailable = False
-    root.withdraw()
+    if owns_root:
+        root.withdraw()
     root.attributes("-topmost", True)
     root.update_idletasks()
     try:
@@ -160,6 +168,8 @@ def prompt_config_gui(
         else:
             detected = detect_minecraft_dirs()
             initial_dir = str(detected[0]) if detected else str(Path.home())
+        if not Path(initial_dir).is_dir():
+            initial_dir = str(Path.home())
 
         if not messagebox.askokcancel(
             "ModSync Setup",
@@ -183,7 +193,8 @@ def prompt_config_gui(
             preset_token=preset_token,
         )
     finally:
-        root.destroy()
+        if owns_root:
+            root.destroy()
 
 
 def setup_gui_or_cli(

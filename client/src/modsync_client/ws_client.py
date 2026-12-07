@@ -82,20 +82,24 @@ class ModSyncService:
             except Exception:
                 logger.exception("Status callback failed")
 
+    def _signal_event(self, event: asyncio.Event | None) -> None:
+        loop = self._loop
+        if loop is None or event is None or loop.is_closed():
+            return
+        with contextlib.suppress(RuntimeError):
+            loop.call_soon_threadsafe(event.set)
+
     def request_sync(self) -> None:
         """Thread-safe trigger to run sync_once immediately."""
-        if self._loop is not None and self._sync_event is not None:
-            self._loop.call_soon_threadsafe(self._sync_event.set)
+        self._signal_event(self._sync_event)
 
     def request_install_recommended(self) -> None:
         """Thread-safe trigger to install optional client-only mods on demand."""
-        if self._loop is not None and self._recommended_event is not None:
-            self._loop.call_soon_threadsafe(self._recommended_event.set)
+        self._signal_event(self._recommended_event)
 
     def stop(self) -> None:
         """Thread-safe request to shut down background loops."""
-        if self._loop is not None and self._stop_event is not None:
-            self._loop.call_soon_threadsafe(self._stop_event.set)
+        self._signal_event(self._stop_event)
 
     def reconfigure(self, new_config: Config) -> None:
         """Update config and trigger a reconnect/sync cycle."""
@@ -270,4 +274,5 @@ class ModSyncService:
         try:
             await asyncio.gather(self._ws_loop(), self._poll_and_stage_loop())
         finally:
+            self._loop = None
             self.syncer.close()
