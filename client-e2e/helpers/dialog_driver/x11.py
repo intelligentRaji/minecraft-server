@@ -338,6 +338,14 @@ class X11DialogDriver(BaseDialogDriver):
             description=f"X11 dialog {handle} to close",
         )
 
+    def wait_for_dialog_closed(
+        self,
+        window: DialogWindow,
+        *,
+        timeout: float = TIMEOUT_PROC_WAIT,
+    ) -> None:
+        self._wait_closed(window.handle, timeout=timeout)
+
     def _is_window_or_descendant_focused(self, target_wid: int) -> bool:
         res = self._run_xdotool("getwindowfocus", check=False)
         raw = res.stdout.strip()
