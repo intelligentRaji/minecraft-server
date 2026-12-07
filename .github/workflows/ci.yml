@@ -65,6 +65,20 @@ jobs:
         working-directory: mods
         run: ./gradlew build --no-daemon
 
+  sidecar-e2e:
+    name: AI Sidecar Container E2E
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Run mc-ai-sidecar Docker container E2E tests
+        working-directory: mc-ai-sidecar-e2e
+        run: |
+          uv sync --python 3.12
+          uv run pytest -v
+
   resolve-e2e:
     needs: [test]
     runs-on: ubuntu-latest
