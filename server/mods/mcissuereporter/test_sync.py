@@ -37,8 +37,12 @@ def render_common_toml(
     include_coordinates: object = False,
     min_message_length: object = 10,
     max_message_length: object = 500,
+    cooldown_seconds: object = 60,
+    daily_request_limit: object = 10,
+    block_concurrent_requests: object = True,
     extra_sidecar_lines: str = "",
     extra_reporting_lines: str = "",
+    extra_limits_lines: str = "",
     extra_root_lines: str = "",
 ) -> str:
     """Build a test `mcissuereporter-common.toml` document with customizable TOML literals."""
@@ -68,6 +72,15 @@ def render_common_toml(
     ])
     if extra_reporting_lines:
         lines.append(extra_reporting_lines)
+    lines.extend([
+        "",
+        "[limits]",
+        f"\tcooldownSeconds = {_toml_literal(cooldown_seconds)}",
+        f"\tdailyRequestLimit = {_toml_literal(daily_request_limit)}",
+        f"\tblockConcurrentRequests = {_toml_literal(block_concurrent_requests)}",
+    ])
+    if extra_limits_lines:
+        lines.append(extra_limits_lines)
     return "\n".join(lines) + "\n"
 
 
@@ -93,6 +106,14 @@ class McIssueReporterSyncTest(unittest.TestCase):
     def _config_path(self) -> Path:
         return self.configs_dir / CONFIG_FILENAME
 
+    def _assert_invalid_config(self, toml_text: str, *expected_substrings: str) -> None:
+        self._config_path().write_text(toml_text, encoding="utf-8")
+        with self.assertRaises(ValueError) as ctx:
+            self.sync.validate_configs()
+        message = str(ctx.exception)
+        for expected in expected_substrings:
+            self.assertIn(expected, message)
+
     def test_committed_repo_configs_are_valid_with_privacy_default(self) -> None:
         """Committed configs pass validation and keep includeCoordinates = false for public repo privacy."""
         real_sync = load_sync_module()
@@ -104,6 +125,9 @@ class McIssueReporterSyncTest(unittest.TestCase):
         self.assertIs(parsed["reporting"]["includeCoordinates"], False)
         self.assertEqual(parsed["reporting"]["minMessageLength"], 10)
         self.assertEqual(parsed["reporting"]["maxMessageLength"], 500)
+        self.assertEqual(parsed["limits"]["cooldownSeconds"], 60)
+        self.assertEqual(parsed["limits"]["dailyRequestLimit"], 10)
+        self.assertIs(parsed["limits"]["blockConcurrentRequests"], True)
 
     def test_initial_placement_mode_preservation_and_idempotency(self) -> None:
         """First run places static config; second run is idempotent; updates preserve target file mode."""
@@ -213,68 +237,64 @@ class McIssueReporterSyncTest(unittest.TestCase):
 
     def test_invalid_toml_and_table_structure_rejected(self) -> None:
         """Malformed TOML, missing tables, unexpected tables, and missing/unexpected table keys must fail."""
-        cfg = self._config_path()
-
-        cfg.write_text("[sidecar\ntimeoutMs = 15000\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_toml:
-            self.sync.validate_configs()
-        self.assertIn(f"{CONFIG_FILENAME}: invalid TOML", str(ctx_toml.exception))
-
-        cfg.write_text("[sidecar]\ntimeoutMs = 15000\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing_table:
-            self.sync.validate_configs()
-        self.assertIn("missing required keys ['reporting']", str(ctx_missing_table.exception))
-        self.assertIn("ForgeConfigSpec", str(ctx_missing_table.exception))
-
-        cfg.write_text(
-            render_common_toml(extra_root_lines='[extra]\nfoo = "bar"\n'),
-            encoding="utf-8",
+        cases: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+            ("malformed-toml", "[sidecar\ntimeoutMs = 15000\n", (f"{CONFIG_FILENAME}: invalid TOML",)),
+            (
+                "missing-tables",
+                "[sidecar]\ntimeoutMs = 15000\n",
+                ("missing required keys ['limits', 'reporting']", "ForgeConfigSpec"),
+            ),
+            (
+                "unexpected-root-table",
+                render_common_toml(extra_root_lines='[extra]\nfoo = "bar"\n'),
+                ("unexpected keys ['extra']",),
+            ),
+            (
+                "unexpected-sidecar-key",
+                render_common_toml(extra_sidecar_lines="\tretries = 3"),
+                ("[sidecar]: unexpected keys ['retries']", "container environment variables"),
+            ),
+            (
+                "unexpected-reporting-key",
+                render_common_toml(extra_reporting_lines="\tcooldownSeconds = 30"),
+                ("[reporting]: unexpected keys ['cooldownSeconds']",),
+            ),
+            (
+                "unexpected-limits-key",
+                render_common_toml(extra_limits_lines="\tmaxBurst = 3"),
+                ("[limits]: unexpected keys ['maxBurst']",),
+            ),
+            (
+                "missing-table-keys",
+                "[sidecar]\n\n[reporting]\nincludeCoordinates = false\nminMessageLength = 10\n\n"
+                "[limits]\ncooldownSeconds = 60\n",
+                (
+                    "[sidecar]: missing required keys ['timeoutMs']",
+                    "[reporting]: missing required keys ['maxMessageLength']",
+                    "[limits]: missing required keys ['blockConcurrentRequests', 'dailyRequestLimit']",
+                ),
+            ),
         )
-        with self.assertRaises(ValueError) as ctx_extra_table:
-            self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra']", str(ctx_extra_table.exception))
-
-        cfg.write_text(
-            render_common_toml(extra_sidecar_lines="\tretries = 3"),
-            encoding="utf-8",
-        )
-        with self.assertRaises(ValueError) as ctx_extra_sidecar:
-            self.sync.validate_configs()
-        self.assertIn("[sidecar]: unexpected keys ['retries']", str(ctx_extra_sidecar.exception))
-        self.assertIn("container environment variables", str(ctx_extra_sidecar.exception))
-
-        cfg.write_text(
-            render_common_toml(extra_reporting_lines="\tcooldownSeconds = 30"),
-            encoding="utf-8",
-        )
-        with self.assertRaises(ValueError) as ctx_extra_reporting:
-            self.sync.validate_configs()
-        self.assertIn("[reporting]: unexpected keys ['cooldownSeconds']", str(ctx_extra_reporting.exception))
-
-        cfg.write_text(
-            "[sidecar]\n\n[reporting]\nincludeCoordinates = false\nminMessageLength = 10\n",
-            encoding="utf-8",
-        )
-        with self.assertRaises(ValueError) as ctx_missing_keys:
-            self.sync.validate_configs()
-        err = str(ctx_missing_keys.exception)
-        self.assertIn("[sidecar]: missing required keys ['timeoutMs']", err)
-        self.assertIn("[reporting]: missing required keys ['maxMessageLength']", err)
+        for case_name, toml_text, expected_substrings in cases:
+            with self.subTest(case=case_name):
+                self._assert_invalid_config(toml_text, *expected_substrings)
 
     def test_timeout_ms_type_and_range_invariants(self) -> None:
         """sidecar.timeoutMs must be a strict int in 1000..60000 (inclusive)."""
         cfg = self._config_path()
 
         for valid_val in (1000, 15000, 60000):
-            cfg.write_text(render_common_toml(timeout_ms=valid_val), encoding="utf-8")
-            self.sync.validate_configs()
+            with self.subTest(valid_timeout_ms=valid_val):
+                cfg.write_text(render_common_toml(timeout_ms=valid_val), encoding="utf-8")
+                self.sync.validate_configs()
 
         for bad_val in (999, 60001, 0, -500, True, False, 15000.5, "15000"):
-            cfg.write_text(render_common_toml(timeout_ms=bad_val), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx:
-                self.sync.validate_configs()
-            self.assertIn("'sidecar.timeoutMs' must be an integer in 1000..60000", str(ctx.exception))
-            self.assertIn("SidecarConfig", str(ctx.exception))
+            with self.subTest(invalid_timeout_ms=bad_val):
+                self._assert_invalid_config(
+                    render_common_toml(timeout_ms=bad_val),
+                    "'sidecar.timeoutMs' must be an integer in 1000..60000",
+                    "SidecarConfig",
+                )
 
     def test_reporting_type_range_and_cross_field_invariants(self) -> None:
         """reporting fields must satisfy strict types, ForgeConfigSpec bounds, and min <= max."""
@@ -285,39 +305,71 @@ class McIssueReporterSyncTest(unittest.TestCase):
             {"include_coordinates": True, "min_message_length": 50, "max_message_length": 50},
             {"include_coordinates": False, "min_message_length": 200, "max_message_length": 2000},
         ):
-            cfg.write_text(render_common_toml(**valid_kwargs), encoding="utf-8")
-            self.sync.validate_configs()
+            with self.subTest(valid_reporting=valid_kwargs):
+                cfg.write_text(render_common_toml(**valid_kwargs), encoding="utf-8")
+                self.sync.validate_configs()
 
         for bad_bool in ("false", 0, 1):
-            cfg.write_text(render_common_toml(include_coordinates=bad_bool), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_bool:
-                self.sync.validate_configs()
-            self.assertIn("'reporting.includeCoordinates' must be a boolean", str(ctx_bool.exception))
-            self.assertIn("privacy toggle", str(ctx_bool.exception))
+            with self.subTest(invalid_include_coordinates=bad_bool):
+                self._assert_invalid_config(
+                    render_common_toml(include_coordinates=bad_bool),
+                    "'reporting.includeCoordinates' must be a boolean",
+                    "privacy toggle",
+                )
 
         for bad_min in (0, -1, 201, True, 10.5, "10"):
-            cfg.write_text(render_common_toml(min_message_length=bad_min), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_min:
-                self.sync.validate_configs()
-            self.assertIn("'reporting.minMessageLength' must be an integer in 1..200", str(ctx_min.exception))
+            with self.subTest(invalid_min_message_length=bad_min):
+                self._assert_invalid_config(
+                    render_common_toml(min_message_length=bad_min),
+                    "'reporting.minMessageLength' must be an integer in 1..200",
+                )
 
         for bad_max in (49, 0, 2001, False, 500.5, "500"):
-            cfg.write_text(render_common_toml(max_message_length=bad_max), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_max:
-                self.sync.validate_configs()
-            self.assertIn("'reporting.maxMessageLength' must be an integer in 50..2000", str(ctx_max.exception))
+            with self.subTest(invalid_max_message_length=bad_max):
+                self._assert_invalid_config(
+                    render_common_toml(max_message_length=bad_max),
+                    "'reporting.maxMessageLength' must be an integer in 50..2000",
+                )
 
-        cfg.write_text(
+        self._assert_invalid_config(
             render_common_toml(min_message_length=120, max_message_length=100),
-            encoding="utf-8",
-        )
-        with self.assertRaises(ValueError) as ctx_cross:
-            self.sync.validate_configs()
-        self.assertIn(
             "'reporting.minMessageLength' (120) must be <= 'reporting.maxMessageLength' (100)",
-            str(ctx_cross.exception),
+            "IssueMessageValidator",
         )
-        self.assertIn("IssueMessageValidator", str(ctx_cross.exception))
+
+    def test_limits_type_and_range_invariants(self) -> None:
+        """limits fields must satisfy strict types and ForgeConfigSpec bounds."""
+        cfg = self._config_path()
+
+        for valid_kwargs in (
+            {"cooldown_seconds": 0, "daily_request_limit": 0, "block_concurrent_requests": False},
+            {"cooldown_seconds": 60, "daily_request_limit": 10, "block_concurrent_requests": True},
+            {"cooldown_seconds": 3600, "daily_request_limit": 100, "block_concurrent_requests": True},
+        ):
+            with self.subTest(valid_limits=valid_kwargs):
+                cfg.write_text(render_common_toml(**valid_kwargs), encoding="utf-8")
+                self.sync.validate_configs()
+
+        for bad_cooldown in (-1, 3601, True, False, 60.5, "60"):
+            with self.subTest(invalid_cooldown_seconds=bad_cooldown):
+                self._assert_invalid_config(
+                    render_common_toml(cooldown_seconds=bad_cooldown),
+                    "'limits.cooldownSeconds' must be an integer in 0..3600",
+                )
+
+        for bad_daily in (-1, 101, True, False, 10.5, "10"):
+            with self.subTest(invalid_daily_request_limit=bad_daily):
+                self._assert_invalid_config(
+                    render_common_toml(daily_request_limit=bad_daily),
+                    "'limits.dailyRequestLimit' must be an integer in 0..100",
+                )
+
+        for bad_bool in ("true", 0, 1):
+            with self.subTest(invalid_block_concurrent_requests=bad_bool):
+                self._assert_invalid_config(
+                    render_common_toml(block_concurrent_requests=bad_bool),
+                    "'limits.blockConcurrentRequests' must be a boolean",
+                )
 
     def test_secret_guards_rejected(self) -> None:
         """Sidecar tokens/URLs, API keys, and raw secret patterns in TOML must fail validation."""

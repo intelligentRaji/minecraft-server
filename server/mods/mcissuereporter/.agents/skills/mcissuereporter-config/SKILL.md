@@ -15,13 +15,13 @@ Use this skill to inspect and modify **MC Issue Reporter** (`mc-issue-reporter-0
 
 | File | Purpose & Key Settings | Format |
 | :--- | :--- | :--- |
-| `mcissuereporter-common.toml` | Sidecar HTTP timeout (`[sidecar]`) and `/issue` privacy/validation settings (`[reporting]`). | TOML |
+| `mcissuereporter-common.toml` | Sidecar HTTP timeout (`[sidecar]`), `/issue` privacy/validation (`[reporting]`), and mod-side player rate limits (`[limits]`). | TOML |
 
 ---
 
 ## 2. `mcissuereporter-common.toml` Reference
 
-Only the `[sidecar]` and `[reporting]` tables are permitted in `server/mods/mcissuereporter/configs/mcissuereporter-common.toml`.
+Only the `[sidecar]`, `[reporting]`, and `[limits]` tables are permitted in `server/mods/mcissuereporter/configs/mcissuereporter-common.toml`.
 
 ### 2.1 `[sidecar]`
 - `timeoutMs` (integer, range `1000..60000`, default `15000`): HTTP request timeout in milliseconds for async `POST {AI_SIDECAR_URL}/api/v1/issues` calls to `mc-ai-sidecar`. Must stay within `1000..60000` (matching `SidecarConfig` bounds in `mc-core`) so requests neither time out prematurely under LLM latency nor hang indefinitely.
@@ -31,6 +31,12 @@ Only the `[sidecar]` and `[reporting]` tables are permitted in `server/mods/mcis
   - **Privacy Guardrail:** Defaults to `false` and should remain `false` for public GitHub repositories so player base coordinates are not exposed publicly.
 - `minMessageLength` (integer, range `1..200`, default `10`): Minimum non-whitespace character length of a `/issue` description before calling `mc-ai-sidecar`.
 - `maxMessageLength` (integer, range `50..2000`, default `500`): Maximum character length of a `/issue` description.
+
+### 2.3 `[limits]`
+Mod-side per-player rate limits enforced in `IssueCommand` before sending any HTTP request to `mc-ai-sidecar` (complementing the persistent SQLite/global caps configured via `.env` on `mc-ai-sidecar`):
+- `cooldownSeconds` (integer, range `0..3600`, default `60`): Minimum wait in seconds between `/issue` submissions per player (`0` disables mod-side cooldown).
+- `dailyRequestLimit` (integer, range `0..100`, default `10`): Maximum `/issue` submissions per player per rolling 24 hours (`0` disables mod-side daily cap).
+- `blockConcurrentRequests` (boolean, default `true`): Rejects a second `/issue` from the same player while their previous async request is still in-flight.
 
 ---
 
@@ -55,11 +61,14 @@ Issue submission requires an in-game player; `/issue` and `/issue help` also wor
 ## 4. Mandatory Server Invariants
 
 1. **Strict TOML Schema, Types & Ranges (`mcissuereporter-common.toml`):**
-   - Only `[sidecar]` and `[reporting]` tables are permitted, and neither table may contain unexpected keys.
+   - Only `[sidecar]`, `[reporting]`, and `[limits]` tables are permitted, and none may contain unexpected keys.
    - `timeoutMs` must be an integer within `1000..60000`.
    - `includeCoordinates` must be a TOML boolean (`true` or `false`).
    - `minMessageLength` must be an integer within `1..200`.
    - `maxMessageLength` must be an integer within `50..2000`.
+   - `cooldownSeconds` must be an integer within `0..3600`.
+   - `dailyRequestLimit` must be an integer within `0..100`.
+   - `blockConcurrentRequests` must be a TOML boolean (`true` or `false`).
 2. **Cross-Field Length Invariant:**
    - `minMessageLength <= maxMessageLength` **must** hold (otherwise every `/issue` description is rejected).
 3. **Public-Repo Privacy Guardrail:**

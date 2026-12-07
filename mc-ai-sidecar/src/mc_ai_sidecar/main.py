@@ -75,16 +75,20 @@ def create_app(
         embedding_dimensions=resolved_settings.embedding_dimensions,
     )
     rate_limiter = SidecarRateLimiter(
+        db=db,
         cooldown_seconds=resolved_settings.issue_cooldown_seconds,
         daily_limit=resolved_settings.issue_daily_limit,
         global_hourly_limit=resolved_settings.issue_global_hourly_limit,
-        max_players=resolved_settings.rate_limit_max_players,
+        daily_request_limit=resolved_settings.issue_daily_request_limit,
+        global_hourly_request_limit=resolved_settings.issue_global_hourly_request_limit,
+        global_daily_request_limit=resolved_settings.issue_global_daily_request_limit,
     )
     issue_index = HybridIssueIndex(db, resolved_embedder)
     issue_sync_service = IssueSyncService(db=db, index=issue_index, github_client=resolved_github)
     issue_sync_scheduler = IssueSyncScheduler(
         sync_service=issue_sync_service,
         interval_minutes=resolved_settings.issue_sync_interval_minutes,
+        on_maintenance=rate_limiter.prune_expired,
     )
     issue_report_service = IssueReportService(
         index=issue_index,
@@ -95,6 +99,11 @@ def create_app(
         closed_window_days=resolved_settings.issue_closed_window_days,
         include_coords=resolved_settings.issue_include_coords,
         comment_on_duplicate=resolved_settings.issue_comment_on_duplicate,
+        db=db,
+        max_duplicate_comments_per_issue=resolved_settings.issue_max_duplicate_comments_per_issue,
+        repeat_cache_ttl_seconds=resolved_settings.issue_repeat_cache_ttl_seconds,
+        repeat_cache_max_entries=resolved_settings.issue_repeat_cache_max_entries,
+        fast_duplicate_max_distance=resolved_settings.issue_fast_duplicate_max_distance,
     )
 
     fastapi_app = FastAPI(title="Minecraft AI Sidecar", version="0.1.0", lifespan=lifespan)

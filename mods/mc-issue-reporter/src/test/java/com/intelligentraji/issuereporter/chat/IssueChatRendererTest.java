@@ -213,6 +213,38 @@ class IssueChatRendererTest {
                         " • Limits: 10–500 chars | Context attached: dimension, biome, coordinates, held item, health"));
     }
 
+    @ParameterizedTest
+    @MethodSource("helpMessageLimitCases")
+    void helpMessagesIncludeConfiguredCooldownAndDailyCap(int cooldownSeconds, int dailyCap, String expectedFooter) {
+        List<Component> lines = IssueChatRenderer.helpMessages(10, 500, false, cooldownSeconds, dailyCap);
+
+        assertEquals(5, lines.size());
+        assertEquals(expectedFooter, lines.get(4).getString());
+    }
+
+    private static Stream<Arguments> helpMessageLimitCases() {
+        return Stream.of(
+                Arguments.of(
+                        0,
+                        0,
+                        " • Limits: 10–500 chars | Context attached: dimension, biome, held item, health (coordinates omitted)"),
+                Arguments.of(
+                        60,
+                        0,
+                        " • Limits: 10–500 chars | Cooldown: 60s | "
+                                + "Context attached: dimension, biome, held item, health (coordinates omitted)"),
+                Arguments.of(
+                        0,
+                        10,
+                        " • Limits: 10–500 chars | Daily cap: 10/24h | "
+                                + "Context attached: dimension, biome, held item, health (coordinates omitted)"),
+                Arguments.of(
+                        60,
+                        10,
+                        " • Limits: 10–500 chars | Cooldown: 60s | Daily cap: 10/24h | "
+                                + "Context attached: dimension, biome, held item, health (coordinates omitted)"));
+    }
+
     private static ClickEvent findClickEvent(Component root) {
         if (root.getStyle().getClickEvent() != null) {
             return root.getStyle().getClickEvent();

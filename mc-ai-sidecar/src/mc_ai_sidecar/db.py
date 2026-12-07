@@ -109,6 +109,112 @@ class SidecarDatabase:
             row: sqlite3.Row | None = conn.execute("SELECT COUNT(*) AS cnt FROM github_issues").fetchone()
         return int(row["cnt"]) if row is not None else 0
 
+    def has_player_commented_on_issue(self, player_uuid: str, issue_number: int) -> bool:
+        """Return True if player_uuid already posted an occurrence comment on issue_number."""
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM issue_duplicate_comments WHERE player_uuid = ? AND issue_number = ?",
+                (player_uuid, issue_number),
+            ).fetchone()
+        return row is not None
+
+    def count_duplicate_comments_for_issue(self, issue_number: int) -> int:
+        """Return total recorded occurrence comments posted on issue_number."""
+        with self.connection() as conn:
+            row: sqlite3.Row | None = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM issue_duplicate_comments WHERE issue_number = ?",
+                (issue_number,),
+            ).fetchone()
+        return int(row["cnt"]) if row is not None else 0
+
+    def record_duplicate_comment(self, player_uuid: str, issue_number: int, *, commented_at: float) -> None:
+        """Record that player_uuid posted an occurrence comment on issue_number."""
+        with self.connection() as conn:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO issue_duplicate_comments (player_uuid, issue_number, commented_at)
+                VALUES (?, ?, ?)
+                """,
+                (player_uuid, issue_number, commented_at),
+            )
+
+    def record_usage_event(self, player_uuid: str, event_type: str, *, created_at: float) -> None:
+        """Persist a rate-limit usage event timestamp for player_uuid."""
+        with self.connection() as conn:
+            conn.execute(
+                "INSERT INTO issue_usage_events (player_uuid, event_type, created_at) VALUES (?, ?, ?)",
+                (player_uuid, event_type, created_at),
+            )
+
+    def get_latest_usage_timestamp(
+        self,
+        player_uuid: str,
+        event_type: str,
+        *,
+        after: float,
+    ) -> float | None:
+        """Return the latest created_at > after for (player_uuid, event_type), or None."""
+        with self.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT created_at
+                FROM issue_usage_events
+                WHERE player_uuid = ? AND event_type = ? AND created_at > ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (player_uuid, event_type, after),
+            ).fetchone()
+        return float(row["created_at"]) if row is not None else None
+
+    def list_player_usage_timestamps(
+        self,
+        player_uuid: str,
+        event_type: str,
+        *,
+        after: float,
+    ) -> list[float]:
+        """Return ascending created_at timestamps > after for (player_uuid, event_type)."""
+        with self.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT created_at
+                FROM issue_usage_events
+                WHERE player_uuid = ? AND event_type = ? AND created_at > ?
+                ORDER BY created_at ASC
+                """,
+                (player_uuid, event_type, after),
+            ).fetchall()
+        return [float(row["created_at"]) for row in rows]
+
+    def list_global_usage_timestamps(
+        self,
+        event_type: str,
+        *,
+        after: float,
+    ) -> list[float]:
+        """Return ascending created_at timestamps > after across all players for event_type."""
+        with self.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT created_at
+                FROM issue_usage_events
+                WHERE event_type = ? AND created_at > ?
+                ORDER BY created_at ASC
+                """,
+                (event_type, after),
+            ).fetchall()
+        return [float(row["created_at"]) for row in rows]
+
+    def prune_usage_events(self, *, older_than: float) -> int:
+        """Delete usage events with created_at <= older_than and return the number removed."""
+        with self.connection() as conn:
+            cursor = conn.execute(
+                "DELETE FROM issue_usage_events WHERE created_at <= ?",
+                (older_than,),
+            )
+        return int(cursor.rowcount)
+
     def _create_schema(self, conn: sqlite3.Connection) -> None:
         dims = int(self._embedding_dimensions)
         conn.executescript(
@@ -142,6 +248,29 @@ class SidecarDatabase:
                 etag TEXT,
                 last_synced_at TEXT
             );
+
+            CREATE TABLE IF NOT EXISTS issue_usage_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                player_uuid TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                created_at REAL NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_issue_usage_player_type_time
+                ON issue_usage_events (player_uuid, event_type, created_at);
+
+            CREATE INDEX IF NOT EXISTS idx_issue_usage_type_time
+                ON issue_usage_events (event_type, created_at);
+
+            CREATE TABLE IF NOT EXISTS issue_duplicate_comments (
+                player_uuid TEXT NOT NULL,
+                issue_number INTEGER NOT NULL,
+                commented_at REAL NOT NULL,
+                PRIMARY KEY (player_uuid, issue_number)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_issue_dup_comments_issue
+                ON issue_duplicate_comments (issue_number);
             """
         )
         conn.commit()

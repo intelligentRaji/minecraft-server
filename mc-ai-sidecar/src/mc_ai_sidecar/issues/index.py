@@ -144,6 +144,11 @@ class HybridIssueIndex:
         self._db = db
         self._embedder = embedder
 
+    @property
+    def db(self) -> SidecarDatabase:
+        """Return the underlying SidecarDatabase backing this index."""
+        return self._db
+
     async def upsert_issues(self, issues: Sequence[IndexedIssue]) -> int:
         """Upsert issues into SQLite, re-embedding only rows whose searchable content changed.
 

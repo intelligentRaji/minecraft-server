@@ -16,3 +16,14 @@
 	#Range: 50 ~ 2000
 	maxMessageLength = 500
 
+#Mod-side per-player rate limits enforced before calling mc-ai-sidecar.
+[limits]
+	#Minimum wait in seconds between /issue submissions per player (0 disables mod-side cooldown).
+	#Range: 0 ~ 3600
+	cooldownSeconds = 60
+	#Maximum /issue submissions per player per 24 hours (0 disables mod-side daily cap).
+	#Range: 0 ~ 100
+	dailyRequestLimit = 10
+	#Reject a second /issue from the same player while their previous request is still in-flight.
+	blockConcurrentRequests = true
+

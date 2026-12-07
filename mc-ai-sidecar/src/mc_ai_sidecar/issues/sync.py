@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -71,9 +72,16 @@ class IssueSyncService:
 class IssueSyncScheduler:
     """APScheduler wrapper polling GitHub issues incrementally at a configured interval."""
 
-    def __init__(self, *, sync_service: IssueSyncService, interval_minutes: int) -> None:
+    def __init__(
+        self,
+        *,
+        sync_service: IssueSyncService,
+        interval_minutes: int,
+        on_maintenance: Callable[[], int] | None = None,
+    ) -> None:
         self._sync_service = sync_service
         self._interval_minutes = interval_minutes
+        self._on_maintenance = on_maintenance
         self._scheduler: AsyncIOScheduler | None = None
 
     @property
@@ -93,6 +101,14 @@ class IssueSyncScheduler:
             logger.warning("Periodic GitHub issue sync failed: %s", err)
         except Exception:
             logger.exception("Unexpected error during periodic GitHub issue sync.")
+
+        if self._on_maintenance is not None:
+            try:
+                pruned = self._on_maintenance()
+                if pruned > 0:
+                    logger.info("Pruned %d expired usage event(s).", pruned)
+            except Exception:
+                logger.exception("Unexpected error during periodic maintenance job.")
 
     def start(self) -> None:
         """Start the background AsyncIOScheduler if not already running."""

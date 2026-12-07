@@ -6,11 +6,14 @@
 
 ## 2. Server Invariants
 1. **Strict TOML Schema, Types & Ranges (`mcissuereporter-common.toml`):**
-   - Only the `[sidecar]` and `[reporting]` tables are allowed; neither table may contain unexpected keys.
+   - Only the `[sidecar]`, `[reporting]`, and `[limits]` tables are allowed; none may contain unexpected keys.
    - `[sidecar].timeoutMs`: integer in `1000..60000` (milliseconds, default `15000`).
    - `[reporting].includeCoordinates`: boolean (default `false`).
    - `[reporting].minMessageLength`: integer in `1..200` (default `10`).
    - `[reporting].maxMessageLength`: integer in `50..2000` (default `500`).
+   - `[limits].cooldownSeconds`: integer in `0..3600` (seconds, default `60`; `0` disables mod-side cooldown).
+   - `[limits].dailyRequestLimit`: integer in `0..100` (requests per 24h, default `10`; `0` disables mod-side daily cap).
+   - `[limits].blockConcurrentRequests`: boolean (default `true`).
 2. **Cross-Field Length Invariant:**
    - `minMessageLength <= maxMessageLength` **must** always hold; otherwise every `/issue` description is rejected.
 3. **Public-Repo Privacy Guardrail:**

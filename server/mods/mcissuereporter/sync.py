@@ -76,15 +76,54 @@ EXTRA_SECRET_KEYS: frozenset[str] = frozenset({
 EXPECTED_TABLES: dict[str, tuple[str, ...]] = {
     "sidecar": ("timeoutMs",),
     "reporting": ("includeCoordinates", "minMessageLength", "maxMessageLength"),
+    "limits": ("cooldownSeconds", "dailyRequestLimit", "blockConcurrentRequests"),
 }
 
 TIMEOUT_MS_RANGE: tuple[int, int] = (1000, 60000)
 MIN_MESSAGE_LENGTH_RANGE: tuple[int, int] = (1, 200)
 MAX_MESSAGE_LENGTH_RANGE: tuple[int, int] = (50, 2000)
+COOLDOWN_SECONDS_RANGE: tuple[int, int] = (0, 3600)
+DAILY_REQUEST_LIMIT_RANGE: tuple[int, int] = (0, 100)
 
 
 def _with_rationale(errors: list[str], rationale: str) -> list[str]:
     return [f"{error} ({rationale})" for error in errors]
+
+
+def _validate_int_range(
+    table: dict[str, object],
+    table_name: str,
+    key: str,
+    bounds: tuple[int, int],
+    rationale: str,
+) -> list[str]:
+    if key not in table:
+        return []
+    value = table[key]
+    low, high = bounds
+    if is_strict_int(value) and low <= value <= high:
+        return []
+    return [
+        f"{CONFIG_FILENAME} invariant violation: '{table_name}.{key}' must be an integer in "
+        f"{low}..{high} (got {type(value).__name__}: {value!r}) {rationale}"
+    ]
+
+
+def _validate_bool(
+    table: dict[str, object],
+    table_name: str,
+    key: str,
+    rationale: str,
+) -> list[str]:
+    if key not in table:
+        return []
+    value = table[key]
+    if isinstance(value, bool):
+        return []
+    return [
+        f"{CONFIG_FILENAME} invariant violation: '{table_name}.{key}' must be a "
+        f"boolean (got {type(value).__name__}: {value!r}) {rationale}"
+    ]
 
 
 def validate_mcissuereporter_common(data: object) -> list[str]:
@@ -95,8 +134,8 @@ def validate_mcissuereporter_common(data: object) -> list[str]:
             f"{CONFIG_FILENAME} [root]",
             tuple(EXPECTED_TABLES.keys()),
         ),
-        "mcissuereporter-common.toml must declare only the [sidecar] and [reporting] ForgeConfigSpec tables; "
-        "sidecar credentials and endpoints belong strictly in container environment variables, never in TOML",
+        "mcissuereporter-common.toml must declare only the [sidecar], [reporting], and [limits] ForgeConfigSpec "
+        "tables; sidecar credentials and endpoints belong strictly in container environment variables, never in TOML",
     )
     if not isinstance(data, dict):
         return errors
@@ -114,16 +153,17 @@ def validate_mcissuereporter_common(data: object) -> list[str]:
                 "strictly from container environment variables",
             )
         )
-        if isinstance(sidecar, dict) and "timeoutMs" in sidecar:
-            timeout_ms = sidecar["timeoutMs"]
-            low, high = TIMEOUT_MS_RANGE
-            if not is_strict_int(timeout_ms) or not (low <= timeout_ms <= high):
-                errors.append(
-                    f"{CONFIG_FILENAME} invariant violation: 'sidecar.timeoutMs' must be an integer in "
-                    f"{low}..{high} (got {type(timeout_ms).__name__}: {timeout_ms!r}) to match "
-                    "SidecarConfig.MIN_TIMEOUT_MS..MAX_TIMEOUT_MS in mc-core so async HTTP calls to "
-                    "mc-ai-sidecar neither fail prematurely under LLM latency nor hang indefinitely."
+        if isinstance(sidecar, dict):
+            errors.extend(
+                _validate_int_range(
+                    sidecar,
+                    "sidecar",
+                    "timeoutMs",
+                    TIMEOUT_MS_RANGE,
+                    "to match SidecarConfig.MIN_TIMEOUT_MS..MAX_TIMEOUT_MS in mc-core so async HTTP calls to "
+                    "mc-ai-sidecar neither fail prematurely under LLM latency nor hang indefinitely.",
                 )
+            )
 
     if "reporting" in data:
         reporting = data["reporting"]
@@ -139,45 +179,86 @@ def validate_mcissuereporter_common(data: object) -> list[str]:
             )
         )
         if isinstance(reporting, dict):
-            if "includeCoordinates" in reporting:
-                include_coords = reporting["includeCoordinates"]
-                if not isinstance(include_coords, bool):
-                    errors.append(
-                        f"{CONFIG_FILENAME} invariant violation: 'reporting.includeCoordinates' must be a "
-                        f"boolean (got {type(include_coords).__name__}: {include_coords!r}) because "
-                        "ForgeConfigSpec binds it as a strict true/false privacy toggle controlling whether "
-                        "exact player block coordinates are attached to GitHub issues (default false for "
-                        "public repositories)."
-                    )
+            errors.extend(
+                _validate_bool(
+                    reporting,
+                    "reporting",
+                    "includeCoordinates",
+                    "because ForgeConfigSpec binds it as a strict true/false privacy toggle controlling whether "
+                    "exact player block coordinates are attached to GitHub issues (default false for "
+                    "public repositories).",
+                )
+            )
+            errors.extend(
+                _validate_int_range(
+                    reporting,
+                    "reporting",
+                    "minMessageLength",
+                    MIN_MESSAGE_LENGTH_RANGE,
+                    "to match IssueReporterConfig's ForgeConfigSpec bounds so /issue rejects empty or "
+                    "trivially short descriptions before calling mc-ai-sidecar.",
+                )
+            )
+            errors.extend(
+                _validate_int_range(
+                    reporting,
+                    "reporting",
+                    "maxMessageLength",
+                    MAX_MESSAGE_LENGTH_RANGE,
+                    "to match IssueReporterConfig's ForgeConfigSpec bounds so /issue prevents oversized "
+                    "chat payloads from reaching mc-ai-sidecar.",
+                )
+            )
 
             min_len = reporting.get("minMessageLength")
-            if "minMessageLength" in reporting:
-                min_low, min_high = MIN_MESSAGE_LENGTH_RANGE
-                if not is_strict_int(min_len) or not (min_low <= min_len <= min_high):
-                    errors.append(
-                        f"{CONFIG_FILENAME} invariant violation: 'reporting.minMessageLength' must be an "
-                        f"integer in {min_low}..{min_high} (got {type(min_len).__name__}: {min_len!r}) to "
-                        "match IssueReporterConfig's ForgeConfigSpec bounds so /issue rejects empty or "
-                        "trivially short descriptions before calling mc-ai-sidecar."
-                    )
-
             max_len = reporting.get("maxMessageLength")
-            if "maxMessageLength" in reporting:
-                max_low, max_high = MAX_MESSAGE_LENGTH_RANGE
-                if not is_strict_int(max_len) or not (max_low <= max_len <= max_high):
-                    errors.append(
-                        f"{CONFIG_FILENAME} invariant violation: 'reporting.maxMessageLength' must be an "
-                        f"integer in {max_low}..{max_high} (got {type(max_len).__name__}: {max_len!r}) to "
-                        "match IssueReporterConfig's ForgeConfigSpec bounds so /issue prevents oversized "
-                        "chat payloads from reaching mc-ai-sidecar."
-                    )
-
             if is_strict_int(min_len) and is_strict_int(max_len) and min_len > max_len:
                 errors.append(
                     f"{CONFIG_FILENAME} invariant violation: 'reporting.minMessageLength' ({min_len}) must "
                     f"be <= 'reporting.maxMessageLength' ({max_len}) because IssueMessageValidator rejects "
                     "every /issue description when the minimum length exceeds the maximum length."
                 )
+
+    if "limits" in data:
+        limits = data["limits"]
+        errors.extend(
+            _with_rationale(
+                check_table_keys(
+                    limits,
+                    f"{CONFIG_FILENAME} [limits]",
+                    EXPECTED_TABLES["limits"],
+                ),
+                "the [limits] table must match IssueReporterConfig's ForgeConfigSpec schema for mod-side "
+                "per-player cooldown, daily cap, and concurrency protection",
+            )
+        )
+        if isinstance(limits, dict):
+            errors.extend(
+                _validate_int_range(
+                    limits,
+                    "limits",
+                    "cooldownSeconds",
+                    COOLDOWN_SECONDS_RANGE,
+                    "to match IssueReporterConfig's ForgeConfigSpec bounds.",
+                )
+            )
+            errors.extend(
+                _validate_int_range(
+                    limits,
+                    "limits",
+                    "dailyRequestLimit",
+                    DAILY_REQUEST_LIMIT_RANGE,
+                    "to match IssueReporterConfig's ForgeConfigSpec bounds.",
+                )
+            )
+            errors.extend(
+                _validate_bool(
+                    limits,
+                    "limits",
+                    "blockConcurrentRequests",
+                    "because ForgeConfigSpec binds it as a strict true/false in-flight concurrency guard.",
+                )
+            )
 
     return errors
 
