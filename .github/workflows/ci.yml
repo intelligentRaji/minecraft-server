@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v4
       - name: Run server mod sync tests
         run: python3 -m unittest discover -s server/sync_mods/tests -p "test_*.py" -v
@@ -34,6 +36,8 @@ jobs:
         run: python3 -m unittest discover -s builder/tests -p "test_*.py" -v
       - name: Validate modpack.lock.json
         run: python3 -m builder modpack check --lock modpack.lock.json --if-present
+      - name: Check ModSync client version
+        run: python3 -m ci check-client-version
       - name: Run modsync_api tests
         working-directory: modsync_api
         run: |
