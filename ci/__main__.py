@@ -15,7 +15,7 @@ from .client_build import (
 )
 from .github_env import GitHubContext, write_github_outputs
 from .publish_images import resolve_publish_matrix_outputs
-from .release_version import read_client_version, resolve_release_plan
+from .release_version import check_client_version, read_client_version, resolve_release_plan
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -26,6 +26,10 @@ def main(argv: list[str] | None = None) -> int:
 
     subparsers.add_parser("resolve-e2e", help="Decide whether CI must run client-e2e.")
     subparsers.add_parser("prepare-release", help="Resolve release version, tag, and artifact reuse.")
+    subparsers.add_parser(
+        "check-client-version",
+        help="Verify client version sync and unreleased bump on shipped client changes.",
+    )
     subparsers.add_parser("select-publish-images", help="Compute publish-images matrix JSON.")
     subparsers.add_parser("win-defender-exclude", help="Add Windows Defender exclusions on CI runners.")
 
@@ -68,6 +72,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "prepare-release":
         plan = resolve_release_plan(ctx)
         write_github_outputs(ctx.output_path, plan.to_outputs())
+        return 0
+
+    if args.command == "check-client-version":
+        errors = check_client_version(ctx)
+        if errors:
+            for err in errors:
+                print(f"ERROR: {err}", file=sys.stderr)
+            return 1
+        print(f"Client version check passed ({read_client_version()}).")
         return 0
 
     if args.command == "select-publish-images":
