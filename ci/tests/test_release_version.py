@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from ci import release_version
@@ -74,6 +76,134 @@ class ReleaseVersionTests(unittest.TestCase):
             )
         self.assertFalse(plan.should_release)
         self.assertTrue(plan.needs_build)
+
+
+class CheckClientVersionTests(unittest.TestCase):
+    def _write_version_files(
+        self,
+        root: Path,
+        *,
+        pyproject_ver: str = "0.1.6",
+        init_ver: str = "0.1.6",
+        lock_ver: str = "0.1.6",
+    ) -> tuple[Path, Path, Path]:
+        pyproject = root / "pyproject.toml"
+        init_file = root / "__init__.py"
+        lock_file = root / "uv.lock"
+        pyproject.write_text(
+            f'[project]\nname = "modsync-client"\nversion = "{pyproject_ver}"\n',
+            encoding="utf-8",
+        )
+        init_file.write_text(f'__version__ = "{init_ver}"\n', encoding="utf-8")
+        lock_file.write_text(
+            '[[package]]\nname = "modsync-client"\n'
+            f'version = "{lock_ver}"\nsource = {{ editable = "." }}\n',
+            encoding="utf-8",
+        )
+        return pyproject, init_file, lock_file
+
+    def _pr_ctx(self) -> GitHubContext:
+        return GitHubContext(
+            event_name="pull_request",
+            repository="org/minecraft-server",
+            sha="deadbeef",
+            ref="refs/pull/42/merge",
+            ref_name="42/merge",
+            base_ref="develop",
+            output_path=None,
+            event_payload={},
+        )
+
+    def test_passes_when_versions_match_and_new_tag_does_not_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pyproject, init_file, lock_file = self._write_version_files(Path(tmp))
+            with (
+                mock.patch.object(
+                    release_version,
+                    "list_changed_files",
+                    return_value=["client/src/modsync_client/tray.py"],
+                ),
+                mock.patch.object(release_version, "tag_exists", return_value=False),
+            ):
+                errors = release_version.check_client_version(
+                    self._pr_ctx(),
+                    pyproject_path=pyproject,
+                    init_path=init_file,
+                    lock_path=lock_file,
+                )
+        self.assertEqual(errors, [])
+
+    def test_fails_when_version_files_are_out_of_sync(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pyproject, init_file, lock_file = self._write_version_files(
+                Path(tmp),
+                pyproject_ver="0.1.6",
+                init_ver="0.1.5",
+                lock_ver="0.1.6",
+            )
+            with mock.patch.object(release_version, "list_changed_files", return_value=[]):
+                errors = release_version.check_client_version(
+                    self._pr_ctx(),
+                    pyproject_path=pyproject,
+                    init_path=init_file,
+                    lock_path=lock_file,
+                )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("version mismatch", errors[0])
+
+    def test_fails_when_shipped_client_files_changed_on_already_released_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pyproject, init_file, lock_file = self._write_version_files(
+                Path(tmp),
+                pyproject_ver="0.1.5",
+                init_ver="0.1.5",
+                lock_ver="0.1.5",
+            )
+            with (
+                mock.patch.object(
+                    release_version,
+                    "list_changed_files",
+                    return_value=["client/src/modsync_client/tray.py"],
+                ),
+                mock.patch.object(release_version, "tag_exists", return_value=True),
+            ):
+                errors = release_version.check_client_version(
+                    self._pr_ctx(),
+                    pyproject_path=pyproject,
+                    init_path=init_file,
+                    lock_path=lock_file,
+                )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("client-v0.1.5", errors[0])
+
+    def test_ignores_non_shipped_client_changes_when_tag_already_exists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pyproject, init_file, lock_file = self._write_version_files(
+                Path(tmp),
+                pyproject_ver="0.1.5",
+                init_ver="0.1.5",
+                lock_ver="0.1.5",
+            )
+            with (
+                mock.patch.object(
+                    release_version,
+                    "list_changed_files",
+                    return_value=[
+                        "client/tests/test_tray.py",
+                        "client/README.md",
+                        "client/AGENTS.md",
+                        "client-e2e/test_tray.py",
+                    ],
+                ),
+                mock.patch.object(release_version, "tag_exists", return_value=True),
+            ):
+                errors = release_version.check_client_version(
+                    self._pr_ctx(),
+                    pyproject_path=pyproject,
+                    init_path=init_file,
+                    lock_path=lock_file,
+                )
+        self.assertEqual(errors, [])
 
 
 if __name__ == "__main__":
