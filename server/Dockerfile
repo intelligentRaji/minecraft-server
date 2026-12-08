@@ -1,8 +1,11 @@
 FROM itzg/minecraft-server:latest
 
+# Default ALLOW_FLIGHT=true to prevent vanilla anti-fly false positives on deep falls
+# and modded movement (overridable via docker-compose.yml / environment).
 ENV MC_DATA_DIR=/data \
     MOD_CONFIGS_DIR=/opt/mc-sync/mod_configs \
-    PYTHONPATH=/opt/mc-sync
+    PYTHONPATH=/opt/mc-sync \
+    ALLOW_FLIGHT=true
 
 WORKDIR /data
 
