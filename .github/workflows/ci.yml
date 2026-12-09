@@ -41,7 +41,14 @@ jobs:
       - name: Run datapack bridge tests
         run: uv run --no-sync python -m unittest discover -s server/datapacks/_bridge/tests -p "test_*.py" -v
       - name: Run per-datapack sync tests
-        run: uv run --no-sync python -m unittest discover -s server/datapacks -p "test_sync.py" -v
+        run: |
+          shopt -s nullglob
+          tests=(server/datapacks/*/test_sync.py)
+          if [ ${#tests[@]} -gt 0 ]; then
+            uv run --no-sync python -m unittest "${tests[@]}"
+          else
+            echo "No per-datapack test_sync.py files found yet."
+          fi
       - name: Run CI module tests
         run: python3 -m unittest discover -s ci/tests -p "test_*.py" -v
       - name: Run builder module tests
