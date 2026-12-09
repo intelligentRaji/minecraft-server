@@ -72,14 +72,14 @@
       "root": "server/datapacks",
       "extraPaths": [
         "server/datapacks",
-        ".venv/lib/python3.12/site-packages"
+        "server/.venv/lib/python3.12/site-packages"
       ]
     },
     {
       "root": "server",
       "extraPaths": [
         "server",
-        ".venv/lib/python3.12/site-packages"
+        "server/.venv/lib/python3.12/site-packages"
       ]
     }
   ]

@@ -1,7 +1,10 @@
 FROM python:3.12-slim AS py-deps
 
-COPY requirements-sync.txt /tmp/requirements-sync.txt
-RUN pip install --no-cache-dir --only-binary=:all: --target /opt/mc-sync/vendor -r /tmp/requirements-sync.txt && \
+COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /usr/local/bin/uv
+WORKDIR /tmp/server-deps
+COPY pyproject.toml uv.lock ./
+RUN uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt && \
+    pip install --no-cache-dir --only-binary=:all: --target /opt/mc-sync/vendor -r requirements.txt && \
     find /opt/mc-sync/vendor -name "__pycache__" -type d -prune -exec rm -rf {} +
 
 FROM itzg/minecraft-server:latest

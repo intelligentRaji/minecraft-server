@@ -24,7 +24,7 @@ Before reading, editing, or answering questions about an onboarded datapack unde
    - `server/datapacks/<slug>/AGENTS.md` *(rules, Pydantic invariants, reload/restart scope, excluded files)*
    - `server/datapacks/<slug>/.agents/skills/<slug>-datapack/SKILL.md` *(domain schemas, tuning trade-offs, Minecraft 1.20.1 mechanics)*
 2. Edit declarative configs in `server/datapacks/<slug>/` (`manifest.toml` + `config.toml` for Mode B `compiled` packs, or `pack/` for Mode A `static` packs). Never edit managed datapacks directly inside `deploy/local/data/world/datapacks/` or `deploy/prod/data/world/datapacks/`. If the change alters a Pydantic model or invariant in `schema.py` / `sync.py`, also follow **Step 3**.
-3. Run `uv run --no-sync python -m unittest server/datapacks/<slug>/test_sync.py -v` and `uv run --no-sync python server/datapacks/<slug>/sync.py --dry-run`. Validate on `local` with `make local-restart` (`mc-forge-local` mounts `server/datapacks/` live at `/opt/mc-sync/datapacks` and runs `python3 -m sync_datapacks` on startup), verify `/datapack list enabled` via `minecraft-rcon --env local`, and inform the user that a `prod` image rollout (merge to `main` so `mc-server:prod` rebuilds, then `cd deploy/prod && make update`) is required for `mc-forge-server`.
+3. Run `uv --directory server run --no-sync python -m unittest datapacks/<slug>/test_sync.py -v` and `uv --directory server run --no-sync python datapacks/<slug>/sync.py --dry-run`. Validate on `local` with `make local-restart` (`mc-forge-local` mounts `server/datapacks/` live at `/opt/mc-sync/datapacks` and runs `python3 -m sync_datapacks` on startup), verify `/datapack list enabled` via `minecraft-rcon --env local`, and inform the user that a `prod` image rollout (merge to `main` so `mc-server:prod` rebuilds, then `cd deploy/prod && make update`) is required for `mc-forge-server`.
 
 ---
 
@@ -38,7 +38,7 @@ Before reading, editing, or answering questions about an onboarded datapack unde
 Whenever a datapack's schema, knobs, rendered files, or invariants evolve:
 - **Pydantic v2 schema updates (`schema.py`):** Keep `ConfigDict(extra="forbid", strict=True)`, `pack_format == 15`, strict lowercase `ResourceLocation` / `data/` paths, and self-explanatory `ValueError` messages explaining *why* each invariant exists.
 - **Dependency & reload metadata (`manifest.toml`):** Keep `required_mods` accurate (lowercase Forge mod IDs, excluding `"minecraft"`) and `reload_scope` truthful (`"reload"`, `"restart"`, or `"restart_new_chunks"`).
-- **Tests (`test_sync.py`):** Update and run `uv run --no-sync python -m unittest server/datapacks/<slug>/test_sync.py -v`, `uv run --no-sync python server/datapacks/<slug>/sync.py --dry-run`, `uv run --no-sync ruff check .`, and `uv run --no-sync pyright`.
+- **Tests (`test_sync.py`):** Update and run `uv --directory server run --no-sync python -m unittest datapacks/<slug>/test_sync.py -v`, `uv --directory server run --no-sync python datapacks/<slug>/sync.py --dry-run`, `uv run --no-sync ruff check .`, and `uv run --no-sync pyright`.
 
 ---
 

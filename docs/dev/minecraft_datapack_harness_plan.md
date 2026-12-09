@@ -36,11 +36,11 @@ A central design question is whether datapack configs should be **pure Python fi
 `itzg/minecraft-server:latest` is Ubuntu 24.04 with system **Python 3.12.3 stdlib only** (`pydantic` is not pre-installed).
 
 * **Recommended approach (Single-Source Validation at Dev, CI, `local`, and `prod` Boot):**
-  Add a lightweight multi-stage dependency builder in [server/Dockerfile](../../server/Dockerfile):
-  1. Stage `py-deps` (`FROM python:3.12-slim`) installs pinned `pydantic` from `server/requirements-sync.txt` into `/opt/mc-sync/vendor` via `pip install --no-cache-dir --only-binary=:all: --target /opt/mc-sync/vendor -r requirements-sync.txt` (~5 MB total: `pydantic`, `pydantic-core`, `annotated-types`, `typing-extensions`).
+  Add `server/pyproject.toml` + `server/uv.lock` (`pydantic>=2.10,<3.0`) and a lightweight multi-stage dependency builder in [server/Dockerfile](../../server/Dockerfile):
+  1. Stage `py-deps` (`FROM python:3.12-slim`) exports locked runtime deps from `server/pyproject.toml` + `server/uv.lock` (`uv export --frozen --no-dev --no-hashes --no-emit-project`) and installs binary wheels into `/opt/mc-sync/vendor` (~5 MB total: `pydantic`, `pydantic-core`, `annotated-types`, `typing-extensions`).
   2. Final `itzg/minecraft-server:latest` stage runs `COPY --from=py-deps /opt/mc-sync/vendor /opt/mc-sync/vendor` and sets `PYTHONPATH=/opt/mc-sync:/opt/mc-sync/vendor`.
-  3. Zero `apt-get` overhead, zero broken venv symlinks across base images, and the **exact same Pydantic v2 validators** run identically in `make test`, CI, `local` live-mounted boot, and `prod` container startup.
-* **Host / CI parity:** Add `pydantic>=2.10,<3.0` to root [pyproject.toml](../../pyproject.toml) so `uv run ruff`, `uv run pyright`, and `make test` validate and type-check all Pydantic v2 models natively.
+  3. Zero `apt-get` overhead, zero broken venv symlinks across base images, and the **exact same locked Pydantic v2 version** runs identically in `make test`, CI, `local` live-mounted boot, and `prod` container startup.
+* **Host / CI parity:** `server/pyproject.toml` + `server/uv.lock` mirrors `modsync_api/`, `mc-ai-sidecar/`, and `client/`, keeping root [pyproject.toml](../../pyproject.toml) strictly to `ruff` and `pyright` tooling.
 
 ---
 
@@ -241,11 +241,10 @@ Migrates the `deploy/local/data/world/datapacks/tf_larger_biomes/` prototype int
 
 ### Phase 1 — Tooling, Pydantic Dependency & Container Wiring
 * **Files to update/create:**
-  - [pyproject.toml](../../pyproject.toml): Add `pydantic>=2.10,<3.0` to dev dependencies (and refresh `uv.lock`).
-  - [ruff.toml](../../ruff.toml): Add `"sync_datapacks"` to `known-first-party`.
-  - [pyrightconfig.json](../../pyrightconfig.json): Add execution environments for `server/datapacks` and root `.venv` site-packages so Pyright type-checks Pydantic v2 models across `server/datapacks/` and `server/sync_datapacks/`.
-  - `server/requirements-sync.txt`: Pin `pydantic` for `mc-server` Docker builds.
-  - [server/Dockerfile](../../server/Dockerfile): Add `py-deps` vendor stage (`/opt/mc-sync/vendor`), `ENV DATAPACKS_DIR=/opt/mc-sync/datapacks`, `PYTHONPATH=/opt/mc-sync:/opt/mc-sync/vendor`, `COPY sync_datapacks`, `COPY datapacks`, and strip `test_*.py`, `AGENTS.md`, `.agents/`, `_bridge/tests/`.
+  - [server/pyproject.toml](../../server/pyproject.toml) & `server/uv.lock`: Declare and lock `pydantic>=2.10,<3.0` for `server/` (matching `modsync_api/`, `mc-ai-sidecar/`, and `client/`).
+  - [ruff.toml](../../ruff.toml): Add `"sync_datapacks"` and `"datapacks"` to `known-first-party`.
+  - [pyrightconfig.json](../../pyrightconfig.json): Add execution environments for `server/datapacks` and `server` pointing at `server/.venv/lib/python3.12/site-packages`.
+  - [server/Dockerfile](../../server/Dockerfile): Add `py-deps` vendor stage (`/opt/mc-sync/vendor` exported from `pyproject.toml` + `uv.lock`), `ENV DATAPACKS_DIR=/opt/mc-sync/datapacks`, `PYTHONPATH=/opt/mc-sync:/opt/mc-sync/vendor`, `COPY sync_datapacks`, `COPY datapacks`, and strip `test_*.py`, `AGENTS.md`, `.agents/`, `_bridge/tests/`.
   - `deploy/local/docker-compose.yml`: Mount `../../server/datapacks:/opt/mc-sync/datapacks:ro` on `mc`.
 * **Acceptance criteria:** `docker build` succeeds cleanly; `python3 -c "import pydantic; print(pydantic.__version__)"` succeeds inside the built `mc-server:dev` image; `uv run ruff check .` and `uv run pyright` pass.
 

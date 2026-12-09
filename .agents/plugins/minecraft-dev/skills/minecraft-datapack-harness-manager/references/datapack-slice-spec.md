@@ -39,8 +39,8 @@ Authoritative Layer 1 and Layer 2 contract for onboarding, maintaining, and audi
 
 ### Layer 1 Verification Commands & Audit Checklist (Stage 4: `reviewer`)
 - Run:
-  - `uv run --no-sync python -m unittest server/datapacks/<slug>/test_sync.py -v`
-  - `uv run --no-sync python server/datapacks/<slug>/sync.py --dry-run`
+  - `uv --directory server run --no-sync python -m unittest datapacks/<slug>/test_sync.py -v`
+  - `uv --directory server run --no-sync python datapacks/<slug>/sync.py --dry-run`
   - `uv run --no-sync ruff check server/datapacks/<slug>` and `uv run --no-sync pyright server/datapacks/<slug>`
 - Audit:
   1. **Mode Selection & Pure Data:** Confirm Mode A (`static`) is used by default; flag unnecessary Mode B (`compiled`) JSON builders unless explicitly requested or generating many repetitive JSON files from one template. Zero executable `.py` configs.
