@@ -159,9 +159,8 @@ class SimpleBackupsSyncTest(unittest.TestCase):
             orig.replace('backupType = "FULL_BACKUPS"', 'backupType = "INCREMENTAL"'),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[backupType\]:.*FULL_BACKUPS"):
             self.sync.validate_configs()
-        self.assertIn("backupType must be one of", str(ctx.exception))
 
     def test_invariant_integer_ranges_validated(self) -> None:
         """Out-of-range or boolean values for integer settings must fail with explanatory rationale."""
@@ -169,26 +168,27 @@ class SimpleBackupsSyncTest(unittest.TestCase):
         orig = common_path.read_text(encoding="utf-8")
 
         cases = [
-            ("backupsToKeep = 10", "backupsToKeep = 0", "backupsToKeep must be an integer in 1..32767"),
-            ("backupsToKeep = 10", "backupsToKeep = 32768", "backupsToKeep must be an integer in 1..32767"),
-            ("backupsToKeep = 10", "backupsToKeep = true", "backupsToKeep must be an integer in 1..32767"),
-            ("timer = 120", "timer = 0", "timer must be an integer in 1..32767"),
-            ("timer = 120", "timer = 32768", "timer must be an integer in 1..32767"),
-            ("fullBackupTimer = 525960", "fullBackupTimer = 0", "fullBackupTimer must be an integer in 1..5259600"),
+            ("backupsToKeep = 10", "backupsToKeep = 0", r"\[backupsToKeep\]:.*greater than or equal to 1"),
+            ("backupsToKeep = 10", "backupsToKeep = 32768", r"\[backupsToKeep\]:.*less than or equal to 32767"),
+            ("backupsToKeep = 10", "backupsToKeep = true", r"\[backupsToKeep\]:.*valid integer"),
+            ("timer = 120", "timer = 0", r"\[timer\]:.*greater than or equal to 1"),
+            ("timer = 120", "timer = 32768", r"\[timer\]:.*less than or equal to 32767"),
+            ("fullBackupTimer = 525960", "fullBackupTimer = 0", r"\[fullBackupTimer\]:.*greater than or equal to 1"),
             (
                 "fullBackupTimer = 525960",
                 "fullBackupTimer = 5259601",
-                "fullBackupTimer must be an integer in 1..5259600",
+                r"\[fullBackupTimer\]:.*less than or equal to 5259600",
             ),
-            ("compressionLevel = -1", "compressionLevel = -2", "compressionLevel must be an integer in -1..9"),
-            ("compressionLevel = -1", "compressionLevel = 10", "compressionLevel must be an integer in -1..9"),
+            ("compressionLevel = -1", "compressionLevel = -2", r"\[compressionLevel\]:.*greater than or equal to -1"),
+            ("compressionLevel = -1", "compressionLevel = 10", r"\[compressionLevel\]:.*less than or equal to 9"),
         ]
-        for old, new, expected_msg in cases:
+        for old, new, expected_pattern in cases:
             self.assertIn(old, orig)
             common_path.write_text(orig.replace(old, new, 1), encoding="utf-8")
-            with self.assertRaises(ValueError, msg=f"Expected ValueError for {new}") as ctx:
+            with self.assertRaisesRegex(
+                ValueError, expected_pattern, msg=f"Expected ValueError for {new}"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(expected_msg, str(ctx.exception))
 
     def test_invariant_max_disk_size_validated(self) -> None:
         """Malformed maxDiskSize strings must fail validation."""
@@ -223,9 +223,8 @@ class SimpleBackupsSyncTest(unittest.TestCase):
             orig.replace("messagesForEveryone = true", 'messagesForEveryone = "yes"'),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_msg:
+        with self.assertRaisesRegex(ValueError, r"\[messagesForEveryone\]:.*valid boolean"):
             self.sync.validate_configs()
-        self.assertIn("messagesForEveryone must be a boolean", str(ctx_msg.exception))
 
     def test_secret_guards_rejected(self) -> None:
         """Secret patterns and secret key names in TOML files must fail validation."""

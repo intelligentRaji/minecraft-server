@@ -254,49 +254,63 @@ class ExtraBotanySyncTest(unittest.TestCase):
         """Missing or unexpected keys at root, server, and flower levels must raise ValueError."""
         cfg_missing_root: dict[str, Any] = {}
         self._write_config(cfg_missing_root)
-        with self.assertRaisesRegex(ValueError, "missing required keys.*server"):
+        with self.assertRaisesRegex(ValueError, r"\[server\]:.*Field required"):
             self.sync.validate_configs()
 
         cfg_extra_root = copy.deepcopy(VALID_CONFIG)
         cfg_extra_root["unexpectedTop"] = True
         self._write_config(cfg_extra_root)
-        with self.assertRaisesRegex(ValueError, "unexpected keys.*unexpectedTop"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[unexpectedTop\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
 
         cfg_missing_server = copy.deepcopy(VALID_CONFIG)
         del cfg_missing_server["server"]["fakePlayer"]
         self._write_config(cfg_missing_server)
-        with self.assertRaisesRegex(ValueError, "missing required keys.*fakePlayer"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[server\.fakePlayer\]:.*Field required"
+        ):
             self.sync.validate_configs()
 
         cfg_extra_server = copy.deepcopy(VALID_CONFIG)
         cfg_extra_server["server"]["extraSection"] = {"x": 1}
         self._write_config(cfg_extra_server)
-        with self.assertRaisesRegex(ValueError, "unexpected keys.*extraSection"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[server\.extraSection\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
 
         cfg_missing_flower = copy.deepcopy(VALID_CONFIG)
         del cfg_missing_flower["server"]["flower"]["enchanter"]
         self._write_config(cfg_missing_flower)
-        with self.assertRaisesRegex(ValueError, "missing required keys.*enchanter"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[server\.flower\.enchanter\]:.*Field required"
+        ):
             self.sync.validate_configs()
 
         cfg_extra_flower = copy.deepcopy(VALID_CONFIG)
         cfg_extra_flower["server"]["flower"]["unknownFlower"] = {"maxMana": 100}
         self._write_config(cfg_extra_flower)
-        with self.assertRaisesRegex(ValueError, "unexpected keys.*unknownFlower"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[server\.flower\.unknownFlower\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
 
         cfg_missing_field = copy.deepcopy(VALID_CONFIG)
         del cfg_missing_field["server"]["flower"]["reikarlily"]["produceMana"]
         self._write_config(cfg_missing_field)
-        with self.assertRaisesRegex(ValueError, "missing required keys.*produceMana"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[server\.flower\.reikarlily\.produceMana\]:.*Field required"
+        ):
             self.sync.validate_configs()
 
         cfg_extra_field = copy.deepcopy(VALID_CONFIG)
         cfg_extra_field["server"]["flower"]["serenitian"]["maxMana"] = 100
         self._write_config(cfg_extra_field)
-        with self.assertRaisesRegex(ValueError, "unexpected keys.*maxMana"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[server\.flower\.serenitian\.maxMana\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
 
     def test_bool_and_uuid_and_string_invariants(self) -> None:
@@ -308,7 +322,9 @@ class ExtraBotanySyncTest(unittest.TestCase):
             cfg = copy.deepcopy(VALID_CONFIG)
             cfg["server"][section][key] = "true"
             self._write_config(cfg)
-            with self.assertRaisesRegex(ValueError, f"server.{section}.{key}' must be a boolean"):
+            with self.assertRaisesRegex(
+                ValueError, rf"\[server\.{section}\.{key}\]:.*valid boolean"
+            ):
                 self.sync.validate_configs()
 
         for bad_uuid in (
@@ -334,14 +350,18 @@ class ExtraBotanySyncTest(unittest.TestCase):
         cfg_not_list = copy.deepcopy(VALID_CONFIG)
         cfg_not_list["server"]["gaia"]["gaiaSpawnUnCheckList"] = "minecraft"
         self._write_config(cfg_not_list)
-        with self.assertRaisesRegex(ValueError, "gaiaSpawnUnCheckList.*list of non-empty strings"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[server\.gaia\.gaiaSpawnUnCheckList\]:.*valid list"
+        ):
             self.sync.validate_configs()
 
         for bad_elem in ("", "   ", 99):
             cfg_bad_elem = copy.deepcopy(VALID_CONFIG)
             cfg_bad_elem["server"]["gaia"]["gaiaSpawnUnCheckList"] = ["minecraft", bad_elem]
             self._write_config(cfg_bad_elem)
-            with self.assertRaisesRegex(ValueError, r"gaiaSpawnUnCheckList\[1\]"):
+            with self.assertRaisesRegex(
+                ValueError, r"\[server\.gaia\.gaiaSpawnUnCheckList\.1\]:"
+            ):
                 self.sync.validate_configs()
 
         cfg_empty_list = copy.deepcopy(VALID_CONFIG)
@@ -428,7 +448,9 @@ class ExtraBotanySyncTest(unittest.TestCase):
             cfg = copy.deepcopy(VALID_CONFIG)
             cfg["server"]["flower"]["woodienia"]["range"] = [8, bad_elem, 8]
             self._write_config(cfg)
-            with self.assertRaisesRegex(ValueError, r"server\.flower\.woodienia\.range\[1\]"):
+            with self.assertRaisesRegex(
+                ValueError, r"\[server\.flower\.woodienia\.range\.1\]:"
+            ):
                 self.sync.validate_configs()
 
         cfg_zero_range = copy.deepcopy(VALID_CONFIG)

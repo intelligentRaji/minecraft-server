@@ -5,8 +5,8 @@ Places static configuration from `mods/jei/configs/` into `data/`:
 - `config/jei/server/world/default/jei-server.ini` -> `data/config/jei/server/world/default/jei-server.ini`
 - `world/serverconfig/jei/jei-server.ini` -> `data/world/serverconfig/jei/jei-server.ini`
 
-Validates INI schema, cheat permission flags, cross-file consistency, runtime state
-isolation, and secret guards before touching `data/`.
+Validates INI schema via Pydantic v2 (`JeiServerConfig`), cheat permission flags,
+cross-file consistency, runtime state isolation, and secret guards before touching `data/`.
 """
 
 from __future__ import annotations
@@ -20,10 +20,15 @@ MODS_DIR = MOD_DIR.parent
 if str(MODS_DIR) not in sys.path:
     sys.path.insert(0, str(MODS_DIR))
 
+from jei.schema import (  # noqa: E402
+    DEFAULT_REL_PATH,
+    SERVER_REL_PATH,
+    JeiServerConfig,
+)
+
 from _bridge import (  # noqa: E402
     DEFAULT_FORBIDDEN_SUFFIXES,
     apply_static_files,
-    check_table_keys,
     resolve_data_dir,
     run_sync_cli,
     validate_static_configs,
@@ -32,9 +37,6 @@ from _bridge import (  # noqa: E402
 REPO_ROOT = MOD_DIR.parent.parent
 CONFIGS_DIR = MOD_DIR / "configs"
 DATA_DIR = resolve_data_dir(REPO_ROOT)
-
-DEFAULT_REL_PATH = "config/jei/server/world/default/jei-server.ini"
-SERVER_REL_PATH = "world/serverconfig/jei/jei-server.ini"
 
 STATIC_FILES: dict[str, tuple[str, ...]] = {
     DEFAULT_REL_PATH: ("config", "jei", "server", "world", "default", "jei-server.ini"),
@@ -54,68 +56,6 @@ FORBIDDEN_NAMES: frozenset[str] = frozenset({
 
 FORBIDDEN_SUFFIXES: tuple[str, ...] = DEFAULT_FORBIDDEN_SUFFIXES
 
-EXPECTED_SECTIONS: tuple[str, ...] = ("permissions",)
-EXPECTED_PERMISSIONS_KEYS: tuple[str, ...] = (
-    "enableCheatModeForOp",
-    "enableCheatModeForCreative",
-    "enableCheatModeForGive",
-)
-VALID_BOOLEAN_STRINGS: frozenset[str] = frozenset({"true", "false"})
-
-
-def _check_exact_keys(
-    table: object,
-    label: str,
-    required_keys: tuple[str, ...],
-    rationale: str,
-) -> list[str]:
-    """Wrap `check_table_keys` with an architectural rationale for why exact keys are enforced."""
-    base_errors = check_table_keys(table, label, required_keys)
-    return [f"{err} ({rationale})" for err in base_errors]
-
-
-def validate_jei_ini(data: object, rel_path: str) -> list[str]:
-    """Validate section structure, permission keys, and strict boolean string values for a JEI server INI file."""
-    errors = _check_exact_keys(
-        data,
-        f"{rel_path} [root]",
-        EXPECTED_SECTIONS,
-        "JEI server config must declare only the documented 'permissions' section so mezz_config "
-        "deserializes server cheat permissions without unvalidated or rogue sections.",
-    )
-    if not isinstance(data, dict):
-        return errors
-
-    perms = data.get("permissions")
-    if perms is None:
-        return errors
-
-    errors.extend(
-        _check_exact_keys(
-            perms,
-            f"{rel_path} [permissions]",
-            EXPECTED_PERMISSIONS_KEYS,
-            "JEI server config [permissions] section must declare exactly 'enableCheatModeForOp', "
-            "'enableCheatModeForCreative', and 'enableCheatModeForGive' so cheat mode access is "
-            "explicitly and deterministically configured.",
-        )
-    )
-    if not isinstance(perms, dict):
-        return errors
-
-    for key in EXPECTED_PERMISSIONS_KEYS:
-        if key not in perms:
-            continue
-        val = perms[key]
-        if not isinstance(val, str) or val not in VALID_BOOLEAN_STRINGS:
-            errors.append(
-                f"{rel_path} [permissions].{key} invariant violation: must be a strict boolean "
-                f"string ('true' or 'false') (got {val!r}) because mezz_config parses this setting "
-                "into an IConfigValue<Boolean> controlling whether JEI cheat mode is granted."
-            )
-
-    return errors
-
 
 def _extract_permissions_map(raw_text: str) -> dict[str, str]:
     """Parse raw INI text and extract the [permissions] key-value pairs."""
@@ -133,8 +73,8 @@ def validate_configs() -> dict[str, bytes]:
         CONFIGS_DIR,
         STATIC_FILES,
         {
-            DEFAULT_REL_PATH: lambda d: validate_jei_ini(d, DEFAULT_REL_PATH),
-            SERVER_REL_PATH: lambda d: validate_jei_ini(d, SERVER_REL_PATH),
+            DEFAULT_REL_PATH: JeiServerConfig,
+            SERVER_REL_PATH: JeiServerConfig,
         },
         forbidden_names=FORBIDDEN_NAMES,
         forbidden_suffixes=FORBIDDEN_SUFFIXES,

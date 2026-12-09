@@ -114,15 +114,16 @@ class EveryCompSyncTest(unittest.TestCase):
             original.replace("debug_packet = false\n", ""),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.debug_packet\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys", str(ctx.exception))
-        self.assertIn("deterministic", str(ctx.exception))
 
         path.write_text(original + "\textra_key = true\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError, r"extra_key\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys", str(ctx.exception))
 
     def test_common_non_bool_rejected(self) -> None:
         path = self._config_path("everycomp-common.toml")
@@ -132,43 +133,45 @@ class EveryCompSyncTest(unittest.TestCase):
             original.replace("creative_tab = true", "creative_tab = 1"),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.creative_tab\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("strict boolean", str(ctx.exception))
-        self.assertIn("ForgeConfigSpec", str(ctx.exception))
 
         path.write_text(
             original.replace("mod_origin_enabled = true", 'mod_origin_enabled = "yes"'),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.tooltips\.mod_origin_enabled\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("general.tooltips.mod_origin_enabled", str(ctx.exception))
 
     def test_entries_schema_and_non_bool_rejected(self) -> None:
         path = self._config_path("everycomp-entries.toml")
         original = path.read_text(encoding="utf-8")
 
         path.write_text(original + "\n[extra_section]\nfoo = true\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError, r"\[extra_section\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys", str(ctx.exception))
 
         path.write_text(
             original.replace("fir = true", "fir = 1", 1),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"valid boolean"):
             self.sync.validate_configs()
-        self.assertIn("strict boolean", str(ctx.exception))
 
         path.write_text(
             "[types.wood_type]\nbotania = true\n[types.leaves_type]\n[entries.wood_type]\n",
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError, r"\[types\.wood_type\.botania\]:.*valid dictionary"
+        ):
             self.sync.validate_configs()
-        self.assertIn("TOML table of entry toggles", str(ctx.exception))
 
     def test_hazardous_schema_regex_and_bool_rejected(self) -> None:
         path = self._config_path("everycomp-hazardous.toml")
@@ -205,10 +208,10 @@ class EveryCompSyncTest(unittest.TestCase):
             original.replace("include_all_wood_modules = true", "include_all_wood_modules = 1"),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError, r"\[other\.include_all_wood_modules\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("other.include_all_wood_modules", str(ctx.exception))
-        self.assertIn("strict boolean", str(ctx.exception))
 
         # Missing top-level table must fail
         missing_other = (
@@ -220,9 +223,8 @@ class EveryCompSyncTest(unittest.TestCase):
             "\tinclude_all_wood_modules = true\n"
         )
         path.write_text(original.replace(missing_other, ""), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[other\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys", str(ctx.exception))
 
     def test_forbidden_files_and_secrets_rejected(self) -> None:
         (self.configs_dir / "debug").mkdir()

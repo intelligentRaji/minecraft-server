@@ -190,34 +190,34 @@ class MoonlightSyncTest(unittest.TestCase):
         """Missing or unexpected top-level tables or [general] keys must fail validation."""
         # Missing [general] table
         self._common_path().write_text("[other]\nflag = true\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing_table:
+        with self.assertRaisesRegex(ValueError, r"\[general\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['general']", str(ctx_missing_table.exception))
 
         # Unexpected top-level table
         self._common_path().write_text(
             format_toml(VALID_GENERAL_CONFIG, extra_tables="[extra]\nfoo = 1"),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_extra_table:
+        with self.assertRaisesRegex(ValueError, r"\[extra\]:.*Extra inputs are not permitted"):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra']", str(ctx_extra_table.exception))
 
         # Missing key in [general]
         missing_key = dict(VALID_GENERAL_CONFIG)
         del missing_key["global_datapacks_folder"]
         self._common_path().write_text(format_toml(missing_key), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.global_datapacks_folder\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['global_datapacks_folder']", str(ctx_missing_key.exception))
 
         # Unexpected key in [general]
         extra_key = dict(VALID_GENERAL_CONFIG)
         extra_key["unknown_flag"] = False
         self._common_path().write_text(format_toml(extra_key), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_extra_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.unknown_flag\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['unknown_flag']", str(ctx_extra_key.exception))
 
     def test_type_checks_for_boolean_and_string_keys(self) -> None:
         """Non-bool values for bool keys and non-str values for global_datapacks_folder must fail."""
@@ -230,16 +230,16 @@ class MoonlightSyncTest(unittest.TestCase):
             bad = dict(VALID_GENERAL_CONFIG)
             bad[bool_key] = "true"
             self._common_path().write_text(format_toml(bad), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(ValueError, rf"\[general\.{bool_key}\]:.*valid boolean"):
                 self.sync.validate_configs()
-            self.assertIn(f"[general].{bool_key} must be a boolean", str(ctx.exception))
 
         bad_folder_type = dict(VALID_GENERAL_CONFIG)
         bad_folder_type["global_datapacks_folder"] = 123
         self._common_path().write_text(format_toml(bad_folder_type), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_type:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.global_datapacks_folder\]:.*valid string"
+        ):
             self.sync.validate_configs()
-        self.assertIn("[general].global_datapacks_folder must be a string", str(ctx_type.exception))
 
     def test_global_datapacks_folder_path_invariant(self) -> None:
         """global_datapacks_folder accepts '' or safe relative path, and rejects '/' or '..'."""

@@ -199,50 +199,52 @@ class SliceAndDiceSyncTest(unittest.TestCase):
         missing_section = copy.deepcopy(VALID_CONFIG)
         del missing_section["sprinkler"]
         self._write_config(missing_section)
-        with self.assertRaises(ValueError) as ctx_missing_sec:
+        with self.assertRaisesRegex(ValueError, r"\[sprinkler\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['sprinkler']", str(ctx_missing_sec.exception))
 
         extra_section = copy.deepcopy(VALID_CONFIG)
         extra_section["client"] = {"fancy": True}
         self._write_config(extra_section)
-        with self.assertRaises(ValueError) as ctx_extra_sec:
+        with self.assertRaisesRegex(
+            ValueError, r"\[client\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['client']", str(ctx_extra_sec.exception))
 
         missing_key = copy.deepcopy(VALID_CONFIG)
         del missing_key["slicer"]["ignore_rotation"]
         self._write_config(missing_key)
-        with self.assertRaises(ValueError) as ctx_missing_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[slicer\.ignore_rotation\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['ignore_rotation']", str(ctx_missing_key.exception))
 
         extra_key = copy.deepcopy(VALID_CONFIG)
         extra_key["harvester"]["unknown_flag"] = False
         self._write_config(extra_key)
-        with self.assertRaises(ValueError) as ctx_extra_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[harvester\.unknown_flag\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['unknown_flag']", str(ctx_extra_key.exception))
 
     def test_type_enum_and_range_invariants_enforced(self) -> None:
         """Bad types (including bool for int), invalid heat_condition, and out-of-range ints must raise ValueError."""
         bad_bool = copy.deepcopy(VALID_CONFIG)
         bad_bool["harvester"]["uses_knife"] = "true"
         self._write_config(bad_bool)
-        with self.assertRaises(ValueError) as ctx_bool:
+        with self.assertRaisesRegex(
+            ValueError, r"\[harvester\.uses_knife\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("'harvester.uses_knife' must be a boolean", str(ctx_bool.exception))
 
         for bad_heat in ("", "heated", "ULTRA_HEATED", 1):
             bad_heat_cfg = copy.deepcopy(VALID_CONFIG)
             bad_heat_cfg["basin_cooking"]["heat_condition"] = bad_heat
             self._write_config(bad_heat_cfg)
-            with self.assertRaises(ValueError) as ctx_heat:
+            with self.assertRaisesRegex(
+                ValueError,
+                r"\[basin_cooking\.heat_condition\]:.*'NONE', 'HEATED' or 'SUPERHEATED'",
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                "'basin_cooking.heat_condition' must be one of ['NONE', 'HEATED', 'SUPERHEATED']",
-                str(ctx_heat.exception),
-            )
 
         for valid_heat in ("NONE", "HEATED", "SUPERHEATED"):
             valid_heat_cfg = copy.deepcopy(VALID_CONFIG)
@@ -253,31 +255,25 @@ class SliceAndDiceSyncTest(unittest.TestCase):
         bool_as_int = copy.deepcopy(VALID_CONFIG)
         bool_as_int["sprinkler"]["horizontal_range"] = True
         self._write_config(bool_as_int)
-        with self.assertRaises(ValueError) as ctx_bool_int:
+        with self.assertRaisesRegex(
+            ValueError, r"\[sprinkler\.horizontal_range\]:.*valid integer"
+        ):
             self.sync.validate_configs()
-        self.assertIn(
-            "'sprinkler.horizontal_range' must be an integer in [1, 32]",
-            str(ctx_bool_int.exception),
-        )
 
-        for key, bad_val, min_val, max_val in (
-            ("fluid_capacity", 9, 10, 2048),
-            ("fluid_capacity", 2049, 10, 2048),
-            ("fluid_capacity", 300.5, 10, 2048),
-            ("fluid_per_use", -1, 0, 2048),
-            ("fluid_per_use", 2049, 0, 2048),
-            ("horizontal_range", 0, 1, 32),
-            ("horizontal_range", 33, 1, 32),
+        for key, bad_val in (
+            ("fluid_capacity", 9),
+            ("fluid_capacity", 2049),
+            ("fluid_capacity", 300.5),
+            ("fluid_per_use", -1),
+            ("fluid_per_use", 2049),
+            ("horizontal_range", 0),
+            ("horizontal_range", 33),
         ):
             out_of_range = copy.deepcopy(VALID_CONFIG)
             out_of_range["sprinkler"][key] = bad_val
             self._write_config(out_of_range)
-            with self.assertRaises(ValueError) as ctx_range:
+            with self.assertRaisesRegex(ValueError, rf"\[sprinkler\.{key}\]:"):
                 self.sync.validate_configs()
-            self.assertIn(
-                f"'sprinkler.{key}' must be an integer in [{min_val}, {max_val}]",
-                str(ctx_range.exception),
-            )
 
     def test_secret_guards_reject_credentials(self) -> None:
         """Secret patterns or credential keys in configs/ must fail validation."""

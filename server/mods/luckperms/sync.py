@@ -21,6 +21,11 @@ MODS_DIR = MOD_DIR.parent
 if str(MODS_DIR) not in sys.path:
     sys.path.insert(0, str(MODS_DIR))
 
+from luckperms.schema import (  # noqa: E402
+    LuckPermsConfConfig,
+    LuckPermsContextsConfig,
+)
+
 from _bridge import (  # noqa: E402
     check_forbidden_entries,
     collect_config_files,
@@ -28,6 +33,7 @@ from _bridge import (  # noqa: E402
     run_sync_cli,
     scan_mapping_for_secrets,
     scan_text_for_secrets,
+    validate_pydantic_model,
 )
 from _bridge import (  # noqa: E402
     sync_static_file as bridge_sync_static_file,
@@ -134,58 +140,51 @@ def extract_hocon_list(clean_text: str, key: str) -> list[str] | None:
     return re.findall(r'"([^"]*)"', body)
 
 
-def validate_luckperms_conf(raw_text: str) -> list[str]:
-    """Validate architectural invariants for `luckperms.conf`."""
-    errors: list[str] = []
-
+def parse_luckperms_conf_invariants(raw_text: str) -> dict[str, object]:
+    """Extract the schema-validated subset of HOCON `luckperms.conf` into a dict."""
     clean = strip_hocon_comments(raw_text)
 
-    storage_method = extract_hocon_scalar(clean, "storage-method")
-    if storage_method is None or storage_method.lower() != "h2":
-        errors.append(
-            f"luckperms.conf invariant violation: storage-method must be \"h2\" (got {storage_method!r}) "
-            "because live permissions, groups, and user metadata reside in luckperms-h2-v2.mv.db and are "
-            "managed live via /lp commands."
-        )
-
     data_block = extract_hocon_block(clean, "data")
+    data_payload: dict[str, object] | None = None
     if data_block is not None:
-        data_password = extract_hocon_scalar(data_block, "password")
-        if data_password is not None and data_password.strip():
-            errors.append("luckperms.conf: non-empty secret key 'data.password'")
-
-        mongo_uri = extract_hocon_scalar(data_block, "mongodb-connection-uri")
-        if mongo_uri is not None and mongo_uri.strip():
-            errors.append("luckperms.conf: non-empty secret key 'data.mongodb-connection-uri'")
+        data_payload = {
+            "password": extract_hocon_scalar(data_block, "password"),
+            "mongodb-connection-uri": extract_hocon_scalar(data_block, "mongodb-connection-uri"),
+        }
 
     redis_block = extract_hocon_block(clean, "redis")
+    redis_payload: dict[str, object] | None = None
     if redis_block is not None:
-        redis_password = extract_hocon_scalar(redis_block, "password")
-        if redis_password is not None and redis_password.strip():
-            errors.append("luckperms.conf: non-empty secret key 'redis.password'")
+        redis_payload = {
+            "password": extract_hocon_scalar(redis_block, "password"),
+        }
 
     rabbitmq_block = extract_hocon_block(clean, "rabbitmq")
+    rabbitmq_payload: dict[str, object] | None = None
     if rabbitmq_block is not None:
-        rabbit_enabled = (extract_hocon_scalar(rabbitmq_block, "enabled") or "false").lower() == "true"
-        rabbit_password = extract_hocon_scalar(rabbitmq_block, "password")
-        if rabbit_password is not None and (rabbit_enabled or rabbit_password != "guest"):
-            errors.append(
-                "luckperms.conf: non-default secret key 'rabbitmq.password' "
-                "(must remain \"guest\" with rabbitmq.enabled = false in committed configs)"
-            )
+        rabbitmq_payload = {
+            "enabled": (extract_hocon_scalar(rabbitmq_block, "enabled") or "false").lower() == "true",
+            "password": extract_hocon_scalar(rabbitmq_block, "password"),
+        }
 
     meta_block = extract_hocon_block(clean, "meta-formatting")
-    for section in ("prefix", "suffix"):
-        section_block = extract_hocon_block(meta_block, section) if meta_block is not None else None
-        fmt_list = extract_hocon_list(section_block, "format") if section_block is not None else None
-        if fmt_list != ["highest"]:
-            errors.append(
-                f"luckperms.conf invariant violation: meta-formatting.{section}.format must be [\"highest\"] "
-                f"(got {fmt_list!r}) so staff prefixes (&c&l[OWN] , &c[ADM] , &d[MOD] ) and FCM Clans "
-                "priority-100 suffixes resolve deterministically."
-            )
+    prefix_block = extract_hocon_block(meta_block, "prefix") if meta_block is not None else None
+    suffix_block = extract_hocon_block(meta_block, "suffix") if meta_block is not None else None
 
-    return errors
+    return {
+        "storage-method": extract_hocon_scalar(clean, "storage-method"),
+        "data": data_payload,
+        "redis": redis_payload,
+        "rabbitmq": rabbitmq_payload,
+        "meta-formatting": {
+            "prefix": {
+                "format": extract_hocon_list(prefix_block, "format") if prefix_block is not None else None,
+            },
+            "suffix": {
+                "format": extract_hocon_list(suffix_block, "format") if suffix_block is not None else None,
+            },
+        },
+    }
 
 
 def validate_configs() -> dict[str, bytes]:
@@ -226,18 +225,11 @@ def validate_configs() -> dict[str, bytes]:
                 continue
 
             errors.extend(scan_mapping_for_secrets(ctx_data, rel))
-            if not isinstance(ctx_data, dict):
-                errors.append("contexts.json must be a JSON object")
-            else:
-                for required_key in ("static-contexts", "default-contexts"):
-                    if not isinstance(ctx_data.get(required_key), dict):
-                        errors.append(
-                            f"contexts.json invariant violation: '{required_key}' must be a JSON object "
-                            "so LuckPerms context serialization remains valid on server startup."
-                        )
+            errors.extend(validate_pydantic_model(ctx_data, LuckPermsContextsConfig, rel))
         elif rel == "luckperms.conf":
             errors.extend(scan_text_for_secrets(raw_text, rel))
-            errors.extend(validate_luckperms_conf(raw_text))
+            parsed_conf = parse_luckperms_conf_invariants(raw_text)
+            errors.extend(validate_pydantic_model(parsed_conf, LuckPermsConfConfig, rel))
 
     if errors:
         raise ValueError("Pre-flight validation failed:\n  - " + "\n  - ".join(errors))

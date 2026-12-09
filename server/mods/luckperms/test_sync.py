@@ -136,9 +136,8 @@ class LuckPermsSyncTest(unittest.TestCase):
         """contexts.json must be a JSON object with static-contexts & default-contexts dicts and no secrets."""
         ctx_path = self.configs_dir / "contexts.json"
         ctx_path.write_text(json.dumps({"static-contexts": {}}), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[default-contexts\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("'default-contexts' must be a JSON object", str(ctx.exception))
 
         ctx_path.write_text(
             json.dumps({
@@ -171,7 +170,8 @@ class LuckPermsSyncTest(unittest.TestCase):
         conf_path.write_text(orig.replace('"highest"', '"lowest"', 1), encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             self.sync.validate_configs()
-        self.assertIn('meta-formatting.prefix.format must be ["highest"]', str(ctx.exception))
+        self.assertIn('[meta-formatting.prefix.format]:', str(ctx.exception))
+        self.assertIn('must be ["highest"]', str(ctx.exception))
         self.assertIn("FCM Clans priority-100 suffixes", str(ctx.exception))
 
         # Mutate second occurrence (suffix)
@@ -179,7 +179,8 @@ class LuckPermsSyncTest(unittest.TestCase):
         conf_path.write_text('"lowest"'.join(parts), encoding="utf-8")
         with self.assertRaises(ValueError) as ctx_suffix:
             self.sync.validate_configs()
-        self.assertIn('meta-formatting.suffix.format must be ["highest"]', str(ctx_suffix.exception))
+        self.assertIn('[meta-formatting.suffix.format]:', str(ctx_suffix.exception))
+        self.assertIn('must be ["highest"]', str(ctx_suffix.exception))
 
     def test_luckperms_conf_secret_guards(self) -> None:
         """Non-empty database/redis passwords, mongo URIs, non-default rabbitmq, or private keys must fail."""

@@ -17,11 +17,23 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 # Deterministic zero-walk path resolution (mods/paradigm/sync.py -> repo root)
 MOD_DIR = Path(__file__).resolve().parent
 MODS_DIR = MOD_DIR.parent
 if str(MODS_DIR) not in sys.path:
     sys.path.insert(0, str(MODS_DIR))
+
+from paradigm.schema import (  # noqa: E402
+    COOLDOWNS_STATIC_KEYS,
+    HOLOGRAMS_STATIC_KEYS,
+    ParadigmChatConfig,
+    ParadigmCooldownsStaticConfig,
+    ParadigmHologramsStaticConfig,
+    ParadigmMainConfig,
+    ParadigmTablistConfig,
+)
 
 from _bridge import (  # noqa: E402
     atomic_write_bytes,
@@ -31,6 +43,7 @@ from _bridge import (  # noqa: E402
     run_sync_cli,
     scan_mapping_for_secrets,
     sha256_bytes,
+    validate_pydantic_model,
 )
 from _bridge import (  # noqa: E402
     sync_static_file as bridge_sync_static_file,
@@ -61,17 +74,13 @@ STATIC_FILES: tuple[str, ...] = (
     "tickets.json",
 )
 
-COOLDOWNS_STATIC_KEYS: tuple[str, ...] = (
-    "commandCooldownSeconds",
-    "commandWarmupSeconds",
-)
-
-HOLOGRAMS_STATIC_KEYS: tuple[str, ...] = (
-    "enabled",
-    "defaultViewDistance",
-    "defaultRefreshIntervalSeconds",
-    "renderMode",
-)
+SCHEMA_MODELS: dict[str, type[BaseModel]] = {
+    "main.json": ParadigmMainConfig,
+    "chat.json": ParadigmChatConfig,
+    "tablist.json": ParadigmTablistConfig,
+    "cooldowns.json": ParadigmCooldownsStaticConfig,
+    "holograms.json": ParadigmHologramsStaticConfig,
+}
 
 FORBIDDEN_NAMES: frozenset[str] = frozenset({
     "discord.json",
@@ -115,76 +124,9 @@ def validate_configs() -> dict[str, Any]:
             continue
 
         errors.extend(scan_mapping_for_secrets(data, rel))
-
-    main_data = parsed.get("main.json")
-    if isinstance(main_data, dict):
-        internal_perms = main_data.get("internalPermissionsEnable", {})
-        val = internal_perms.get("value") if isinstance(internal_perms, dict) else None
-        if val is not False:
-            errors.append(
-                f"main.json invariant violation: internalPermissionsEnable.value must be false (got {val!r}) "
-                "because LuckPerms is the single source of truth for permissions and {prefix}/{suffix} metadata "
-                "rather than Paradigm's internal SQLite database (paradigm.db)."
-            )
-
-    chat_data = parsed.get("chat.json")
-    if isinstance(chat_data, dict):
-        chat_fmt_obj = chat_data.get("customChatFormat", {})
-        chat_fmt = chat_fmt_obj.get("value") if isinstance(chat_fmt_obj, dict) else None
-        if not isinstance(chat_fmt, str) or "{prefix}{player_name}{suffix}" not in chat_fmt:
-            errors.append(
-                "chat.json invariant violation: customChatFormat.value must contain '{prefix}{player_name}{suffix}' "
-                "so LuckPerms staff prefixes (&c&l[OWN] , &c[ADM] , &d[MOD] ) and FCM Clan suffixes color the "
-                "prefix, player nickname, and clan tag uniformly."
-            )
-
-    tablist_data = parsed.get("tablist.json")
-    if isinstance(tablist_data, dict):
-        tab_fmt_obj = tablist_data.get("playerFormat", {})
-        tab_fmt = tab_fmt_obj.get("value") if isinstance(tab_fmt_obj, dict) else None
-        if not isinstance(tab_fmt, str) or "{prefix}{player_name}{suffix}" not in tab_fmt:
-            errors.append(
-                "tablist.json invariant violation: playerFormat.value must contain '{prefix}{player_name}{suffix}' "
-                "so LuckPerms staff prefixes and FCM Clan suffixes render uniformly in the player tablist."
-            )
-
-    cooldowns_data = parsed.get("cooldowns.json")
-    if isinstance(cooldowns_data, dict):
-        if "cooldowns" in cooldowns_data:
-            errors.append(
-                "cooldowns.json state isolation violation: runtime key 'cooldowns' must not exist in repo configs/ "
-                "because per-player cooldown UUID timestamps are live server runtime state in data/ that sync.py "
-                "preserves via key-level merge."
-            )
-        actual_keys = set(cooldowns_data.keys())
-        expected_keys = set(COOLDOWNS_STATIC_KEYS)
-        if actual_keys != expected_keys:
-            errors.append(
-                f"cooldowns.json key mismatch: expected only static keys {sorted(expected_keys)}, "
-                f"got {sorted(actual_keys)} "
-                "(live per-player cooldown state must remain exclusively in data/config/paradigm/cooldowns.json)."
-            )
-    elif "cooldowns.json" in parsed:
-        errors.append("cooldowns.json must be a JSON object")
-
-    holograms_data = parsed.get("holograms.json")
-    if isinstance(holograms_data, dict):
-        if "holograms" in holograms_data:
-            errors.append(
-                "holograms.json state isolation violation: runtime key 'holograms' must not exist in repo configs/ "
-                "because placed in-world holograms are mutated live in-game via /hologram and preserved in data/ "
-                "via key-level merge."
-            )
-        actual_keys = set(holograms_data.keys())
-        expected_keys = set(HOLOGRAMS_STATIC_KEYS)
-        if actual_keys != expected_keys:
-            errors.append(
-                f"holograms.json key mismatch: expected only static keys {sorted(expected_keys)}, "
-                f"got {sorted(actual_keys)} "
-                "(live in-world hologram definitions must remain exclusively in data/config/paradigm/holograms.json)."
-            )
-    elif "holograms.json" in parsed:
-        errors.append("holograms.json must be a JSON object")
+        model_cls = SCHEMA_MODELS.get(rel)
+        if model_cls is not None:
+            errors.extend(validate_pydantic_model(data, model_cls, rel))
 
     if errors:
         raise ValueError("Pre-flight validation failed:\n  - " + "\n  - ".join(errors))

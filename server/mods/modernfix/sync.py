@@ -5,7 +5,8 @@ Places static configuration from `mods/modernfix/configs/` into `data/`:
 - `modernfix-common.toml` -> `data/config/modernfix-common.toml`
 - `modernfix-mixins.properties` -> `data/config/modernfix-mixins.properties`
 
-Validates server invariants, runtime state isolation, and secret guards before touching `data/`.
+Validates schemas via Pydantic v2 (`ModernFixCommonConfig`, `ModernFixMixinsProperties`),
+runtime state isolation, and secret guards before touching `data/`.
 Never reads, copies, or modifies excluded runtime directories (`data/logs/`, `data/world/`,
 `data/mods/`).
 """
@@ -20,12 +21,20 @@ MODS_DIR = MOD_DIR.parent
 if str(MODS_DIR) not in sys.path:
     sys.path.insert(0, str(MODS_DIR))
 
+from modernfix.schema import (  # noqa: E402
+    COMMON_REL_PATH,
+    MIXINS_REL_PATH,
+    ModernFixCommonConfig,
+    ModernFixMixinsProperties,
+)
+
 from _bridge import (  # noqa: E402
     DEFAULT_FORBIDDEN_SUFFIXES,
     apply_static_files,
     resolve_data_dir,
     run_sync_cli,
     scan_mapping_for_secrets,
+    validate_pydantic_model,
     validate_static_configs,
 )
 
@@ -34,8 +43,8 @@ CONFIGS_DIR = MOD_DIR / "configs"
 DATA_DIR = resolve_data_dir(REPO_ROOT)
 
 STATIC_FILES: dict[str, tuple[str, ...]] = {
-    "modernfix-common.toml": ("config", "modernfix-common.toml"),
-    "modernfix-mixins.properties": ("config", "modernfix-mixins.properties"),
+    COMMON_REL_PATH: ("config", "modernfix-common.toml"),
+    MIXINS_REL_PATH: ("config", "modernfix-mixins.properties"),
 }
 
 FORBIDDEN_NAMES: frozenset[str] = frozenset({
@@ -46,55 +55,9 @@ FORBIDDEN_NAMES: frozenset[str] = frozenset({
 
 FORBIDDEN_SUFFIXES: tuple[str, ...] = DEFAULT_FORBIDDEN_SUFFIXES
 
-EXPECTED_COMMON_KEYS: frozenset[str] = frozenset({
-    "blacklist_async_jei_plugins",
-})
-
-VALID_STABILITY_LEVELS: frozenset[str] = frozenset({
-    "GA",
-    "BETA",
-    "ALPHA",
-})
-
-VALID_PROPERTY_BOOLEANS: frozenset[str] = frozenset({
-    "true",
-    "false",
-})
-
-
-def validate_modernfix_common(data: object) -> list[str]:
-    """Validate architectural and operational invariants for `modernfix-common.toml`."""
-    if not isinstance(data, dict):
-        return [
-            f"modernfix-common.toml invariant violation: root TOML value must be a table "
-            f"(got {type(data).__name__}) so ModernFix can deserialize its common configuration schema."
-        ]
-
-    errors: list[str] = []
-
-    unknown_keys = sorted(set(data.keys()) - EXPECTED_COMMON_KEYS)
-    if unknown_keys:
-        errors.append(
-            f"modernfix-common.toml invariant violation: unexpected keys {unknown_keys} "
-            "(mods/modernfix/configs/modernfix-common.toml must contain only ModernFix's static "
-            "common schema and never embed unvalidated or secret fields)."
-        )
-
-    blacklist = data.get("blacklist_async_jei_plugins")
-    if not isinstance(blacklist, list) or any(
-        not isinstance(item, str) or not item.strip() for item in blacklist
-    ):
-        errors.append(
-            f"modernfix-common.toml invariant violation: blacklist_async_jei_plugins must be a "
-            f"list of non-empty strings (got {blacklist!r}) so ModernFix knows which JEI plugins "
-            "must be loaded on the main thread."
-        )
-
-    return errors
-
 
 def validate_modernfix_mixins(raw_text: str, rel: str) -> list[str]:
-    """Validate syntax, allowed keys, and secret guards for `modernfix-mixins.properties`."""
+    """Validate syntax, Pydantic schema, and secret guards for `modernfix-mixins.properties`."""
     errors: list[str] = []
     parsed_props: dict[str, str] = {}
 
@@ -123,26 +86,7 @@ def validate_modernfix_mixins(raw_text: str, rel: str) -> list[str]:
 
         parsed_props[key] = value
 
-        if key == "stability_level":
-            if value not in VALID_STABILITY_LEVELS:
-                errors.append(
-                    f"{rel}:{line_no} invariant violation: stability_level must be one of "
-                    f"{sorted(VALID_STABILITY_LEVELS)} (got {value!r}) so ModernFix enables only "
-                    "recognized feature stability tiers."
-                )
-        elif key.startswith("mixin.") and len(key) > len("mixin."):
-            if value not in VALID_PROPERTY_BOOLEANS:
-                errors.append(
-                    f"{rel}:{line_no} invariant violation: {key} must be 'true' or 'false' "
-                    f"(got {value!r}) so ModernFix can deterministically toggle the mixin rule."
-                )
-        else:
-            errors.append(
-                f"{rel}:{line_no} invariant violation: unexpected property key {key!r} "
-                "(only 'mixin.*' boolean flags and 'stability_level' are permitted in "
-                "modernfix-mixins.properties so unvalidated or secret keys are never committed)."
-            )
-
+    errors.extend(validate_pydantic_model(parsed_props, ModernFixMixinsProperties, rel))
     errors.extend(scan_mapping_for_secrets(parsed_props, rel))
     return errors
 
@@ -153,9 +97,9 @@ def validate_configs() -> dict[str, bytes]:
         CONFIGS_DIR,
         STATIC_FILES,
         {
-            "modernfix-common.toml": validate_modernfix_common,
-            "modernfix-mixins.properties": lambda raw: validate_modernfix_mixins(
-                raw, "modernfix-mixins.properties"
+            COMMON_REL_PATH: ModernFixCommonConfig,
+            MIXINS_REL_PATH: lambda raw: validate_modernfix_mixins(
+                raw, MIXINS_REL_PATH
             ),
         },
         forbidden_names=FORBIDDEN_NAMES,

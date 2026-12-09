@@ -190,47 +190,43 @@ class CoreCommandsSyncTest(unittest.TestCase):
         orig = json.loads(config_path.read_text(encoding="utf-8"))
 
         config_path.write_text('["not", "an", "object"]', encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_root:
+        with self.assertRaisesRegex(ValueError, r"\[<root>\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("root JSON value must be an object", str(ctx_root.exception))
 
         mutated = dict(orig)
         mutated["homes"] = {"uuid": {}}
         config_path.write_text(json.dumps(mutated), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_key:
+        with self.assertRaisesRegex(ValueError, r"\[homes\]:.*Extra inputs are not permitted"):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['homes']", str(ctx_key.exception))
 
         for bad_bool in ("true", 1, 0, None):
             mutated = dict(orig)
             mutated["backCommandEnabled"] = bad_bool
             config_path.write_text(json.dumps(mutated), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_bool:
+            with self.assertRaisesRegex(ValueError, r"\[backCommandEnabled\]:.*valid boolean"):
                 self.sync.validate_configs()
-            self.assertIn("backCommandEnabled must be a boolean", str(ctx_bool.exception))
 
         for bad_comment in (123, True, ["a"], None):
             mutated = dict(orig)
             mutated["comment_backCommand"] = bad_comment
             config_path.write_text(json.dumps(mutated), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_comment:
+            with self.assertRaisesRegex(ValueError, r"\[comment_backCommand\]:.*valid string"):
                 self.sync.validate_configs()
-            self.assertIn("comment_backCommand must be a string", str(ctx_comment.exception))
 
     def test_rules_json_invariants_validated(self) -> None:
         """Invalid root type, empty string, or non-string items in rules.json must fail with explanatory rationale."""
         rules_path = self.configs_dir / "rules.json"
 
         rules_path.write_text('{"rules": ["1. Be nice"]}', encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_root:
+        with self.assertRaisesRegex(ValueError, r"\[<root>\]:.*valid list"):
             self.sync.validate_configs()
-        self.assertIn("root JSON value must be a list of rule strings", str(ctx_root.exception))
 
         for bad_rules in ([""], ["1. Valid", "   "], ["1. Valid", 42], [None]):
             rules_path.write_text(json.dumps(bad_rules), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_item:
+            with self.assertRaisesRegex(
+                ValueError, r"(non-empty, non-whitespace string|valid string)"
+            ):
                 self.sync.validate_configs()
-            self.assertIn("must be a non-empty string", str(ctx_item.exception))
 
     def test_secret_guards_rejected(self) -> None:
         """Secret key names and secret patterns in config.json or rules.json must fail validation."""

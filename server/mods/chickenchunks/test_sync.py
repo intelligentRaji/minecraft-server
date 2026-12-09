@@ -269,15 +269,17 @@ class ChickenChunksSyncTest(unittest.TestCase):
             base.replace('I:"chunksPerLoader"=25\n', ""),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_missing:
+        with self.assertRaisesRegex(
+            ValueError, r"\[chunksPerLoader\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required static administrator key 'chunksPerLoader'", str(ctx_missing.exception))
 
         # Unexpected key
         cfg_path.write_text(base + '\nB:"unexpectedFlag"=true\n', encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_unexpected_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[unexpectedFlag\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected key 'unexpectedFlag'", str(ctx_unexpected_key.exception))
 
         # Unexpected block
         cfg_path.write_text(base + '\n"customSection" {\n}\n', encoding="utf-8")
@@ -305,9 +307,10 @@ class ChickenChunksSyncTest(unittest.TestCase):
             base.replace('B:"allowOffline"=false', 'B:"allowOffline"=yes'),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_bool:
+        with self.assertRaisesRegex(
+            ValueError, r"\[allowOffline\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("boolean key 'allowOffline' must be 'true' or 'false'", str(ctx_bool.exception))
 
         # Negative integer and non-integer values
         for bad_val in ("-1", "12.5", "abc"):
@@ -315,9 +318,8 @@ class ChickenChunksSyncTest(unittest.TestCase):
                 base.replace('I:"offlineTimeout"=0', f'I:"offlineTimeout"={bad_val}'),
                 encoding="utf-8",
             )
-            with self.assertRaises(ValueError) as ctx_int:
+            with self.assertRaisesRegex(ValueError, r"\[offlineTimeout\]:"):
                 self.sync.validate_configs()
-            self.assertIn("non-negative integer >= 0", str(ctx_int.exception))
 
         # Unclosed block / syntax error
         cfg_path.write_text(base + '\n"broken" {\n', encoding="utf-8")
@@ -344,27 +346,27 @@ class ChickenChunksSyncTest(unittest.TestCase):
             (
                 'I:"offlineTimeout"=0',
                 'I:"offlineTimeout"=61',
-                "offlineTimeout must be in 0..60 minutes",
+                "[offlineTimeout]:",
             ),
             (
                 'I:"totalAllowedChunks"=25',
                 'I:"totalAllowedChunks"=0',
-                "totalAllowedChunks must be in 1..25",
+                "[totalAllowedChunks]:",
             ),
             (
                 'I:"totalAllowedChunks"=25',
                 'I:"totalAllowedChunks"=26',
-                "totalAllowedChunks must be in 1..25",
+                "[totalAllowedChunks]:",
             ),
             (
                 'I:"chunksPerLoader"=25',
                 'I:"chunksPerLoader"=0',
-                "chunksPerLoader must be in 1..25",
+                "[chunksPerLoader]:",
             ),
             (
                 'I:"chunksPerLoader"=25',
                 'I:"chunksPerLoader"=26',
-                "chunksPerLoader must be in 1..25",
+                "[chunksPerLoader]:",
             ),
         ]
         for old, new, expected_msg in cases:

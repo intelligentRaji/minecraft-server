@@ -184,23 +184,24 @@ class FerriteCoreSyncTest(unittest.TestCase):
         wrong_type: dict[str, object] = dict(VALID_MIXIN_CONFIG)
         wrong_type["compactFastMap"] = "true"
         mixin_path.write_text(format_toml(wrong_type), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_type:
+        with self.assertRaisesRegex(ValueError, r"\[compactFastMap\]:.*valid boolean"):
             self.sync.validate_configs()
-        self.assertIn("'compactFastMap' must be a boolean", str(ctx_type.exception))
 
         missing_key = dict(VALID_MIXIN_CONFIG)
         del missing_key["bakedQuadDeduplication"]
         mixin_path.write_text(format_toml(missing_key), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing:
+        with self.assertRaisesRegex(
+            ValueError, r"\[bakedQuadDeduplication\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['bakedQuadDeduplication']", str(ctx_missing.exception))
 
         extra_key = dict(VALID_MIXIN_CONFIG)
         extra_key["extraToggle"] = True
         mixin_path.write_text(format_toml(extra_key), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_extra:
+        with self.assertRaisesRegex(
+            ValueError, r"\[extraToggle\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extraToggle']", str(ctx_extra.exception))
 
     def test_dependency_invariants_enforced(self) -> None:
         """Both FerriteCore mixin dependency invariants must raise ValueError with rationale."""

@@ -65,7 +65,8 @@
     {
       "root": "server/mods",
       "extraPaths": [
-        "server/mods"
+        "server/mods",
+        "server/.venv/lib/python3.12/site-packages"
       ]
     },
     {

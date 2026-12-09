@@ -242,36 +242,37 @@ class McIssueReporterSyncTest(unittest.TestCase):
             (
                 "missing-tables",
                 "[sidecar]\ntimeoutMs = 15000\n",
-                ("missing required keys ['limits', 'reporting']", "ForgeConfigSpec"),
+                ("[reporting]: Field required", "[limits]: Field required"),
             ),
             (
                 "unexpected-root-table",
                 render_common_toml(extra_root_lines='[extra]\nfoo = "bar"\n'),
-                ("unexpected keys ['extra']",),
+                ("[extra]: Extra inputs are not permitted",),
             ),
             (
                 "unexpected-sidecar-key",
                 render_common_toml(extra_sidecar_lines="\tretries = 3"),
-                ("[sidecar]: unexpected keys ['retries']", "container environment variables"),
+                ("[sidecar.retries]: Extra inputs are not permitted",),
             ),
             (
                 "unexpected-reporting-key",
                 render_common_toml(extra_reporting_lines="\tcooldownSeconds = 30"),
-                ("[reporting]: unexpected keys ['cooldownSeconds']",),
+                ("[reporting.cooldownSeconds]: Extra inputs are not permitted",),
             ),
             (
                 "unexpected-limits-key",
                 render_common_toml(extra_limits_lines="\tmaxBurst = 3"),
-                ("[limits]: unexpected keys ['maxBurst']",),
+                ("[limits.maxBurst]: Extra inputs are not permitted",),
             ),
             (
                 "missing-table-keys",
                 "[sidecar]\n\n[reporting]\nincludeCoordinates = false\nminMessageLength = 10\n\n"
                 "[limits]\ncooldownSeconds = 60\n",
                 (
-                    "[sidecar]: missing required keys ['timeoutMs']",
-                    "[reporting]: missing required keys ['maxMessageLength']",
-                    "[limits]: missing required keys ['blockConcurrentRequests', 'dailyRequestLimit']",
+                    "[sidecar.timeoutMs]: Field required",
+                    "[reporting.maxMessageLength]: Field required",
+                    "[limits.dailyRequestLimit]: Field required",
+                    "[limits.blockConcurrentRequests]: Field required",
                 ),
             ),
         )
@@ -292,8 +293,7 @@ class McIssueReporterSyncTest(unittest.TestCase):
             with self.subTest(invalid_timeout_ms=bad_val):
                 self._assert_invalid_config(
                     render_common_toml(timeout_ms=bad_val),
-                    "'sidecar.timeoutMs' must be an integer in 1000..60000",
-                    "SidecarConfig",
+                    "[sidecar.timeoutMs]:",
                 )
 
     def test_reporting_type_range_and_cross_field_invariants(self) -> None:
@@ -313,22 +313,22 @@ class McIssueReporterSyncTest(unittest.TestCase):
             with self.subTest(invalid_include_coordinates=bad_bool):
                 self._assert_invalid_config(
                     render_common_toml(include_coordinates=bad_bool),
-                    "'reporting.includeCoordinates' must be a boolean",
-                    "privacy toggle",
+                    "[reporting.includeCoordinates]:",
+                    "valid boolean",
                 )
 
         for bad_min in (0, -1, 201, True, 10.5, "10"):
             with self.subTest(invalid_min_message_length=bad_min):
                 self._assert_invalid_config(
                     render_common_toml(min_message_length=bad_min),
-                    "'reporting.minMessageLength' must be an integer in 1..200",
+                    "[reporting.minMessageLength]:",
                 )
 
         for bad_max in (49, 0, 2001, False, 500.5, "500"):
             with self.subTest(invalid_max_message_length=bad_max):
                 self._assert_invalid_config(
                     render_common_toml(max_message_length=bad_max),
-                    "'reporting.maxMessageLength' must be an integer in 50..2000",
+                    "[reporting.maxMessageLength]:",
                 )
 
         self._assert_invalid_config(
@@ -354,21 +354,22 @@ class McIssueReporterSyncTest(unittest.TestCase):
             with self.subTest(invalid_cooldown_seconds=bad_cooldown):
                 self._assert_invalid_config(
                     render_common_toml(cooldown_seconds=bad_cooldown),
-                    "'limits.cooldownSeconds' must be an integer in 0..3600",
+                    "[limits.cooldownSeconds]:",
                 )
 
         for bad_daily in (-1, 101, True, False, 10.5, "10"):
             with self.subTest(invalid_daily_request_limit=bad_daily):
                 self._assert_invalid_config(
                     render_common_toml(daily_request_limit=bad_daily),
-                    "'limits.dailyRequestLimit' must be an integer in 0..100",
+                    "[limits.dailyRequestLimit]:",
                 )
 
         for bad_bool in ("true", 0, 1):
             with self.subTest(invalid_block_concurrent_requests=bad_bool):
                 self._assert_invalid_config(
                     render_common_toml(block_concurrent_requests=bad_bool),
-                    "'limits.blockConcurrentRequests' must be a boolean",
+                    "[limits.blockConcurrentRequests]:",
+                    "valid boolean",
                 )
 
     def test_secret_guards_rejected(self) -> None:
