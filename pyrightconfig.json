@@ -63,16 +63,23 @@
       ]
     },
     {
-      "root": "server",
+      "root": "server/mods",
       "extraPaths": [
-        "server",
         "server/mods"
       ]
     },
     {
-      "root": "server/mods",
+      "root": "server/datapacks",
       "extraPaths": [
-        "server/mods"
+        "server/datapacks",
+        ".venv/lib/python3.12/site-packages"
+      ]
+    },
+    {
+      "root": "server",
+      "extraPaths": [
+        "server",
+        ".venv/lib/python3.12/site-packages"
       ]
     }
   ]
