@@ -17,7 +17,7 @@ Shared procedure and helper script for running live server commands on the Docke
 
 ## Quick Usage
 
-Ensure the target server is running (`make local-status` for `local`, `cd deploy/prod && make status` for `prod`), then use [rcon.py](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-ops/skills/minecraft-rcon/scripts/rcon.py) with an explicit `--env` (`local` or `prod`):
+Ensure the target server is running (`make local-status` for `local`, `cd deploy/prod && make status` for `prod`), then use [scripts/rcon.py](scripts/rcon.py) with an explicit `--env` (`local` or `prod`):
 
 ```bash
 # Preview without executing:

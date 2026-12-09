@@ -29,8 +29,7 @@ Before reading, editing, or answering questions about an onboarded mod under `se
 
 ### Step 2: Onboard a Mod (Build Layer 1 Bridge + Layer 2 AI Harness)
 1. Ensure the mod has booted at least once on `mc-forge-local` (`local`) so its default configuration files exist in `deploy/local/data/config/` or `deploy/local/data/world/serverconfig/`.
-2. Read the coordinator definition in [minecraft-mod-harness-manager/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/minecraft-mod-harness-manager/agent.md) (and specialist definitions in [mod-bridge-engineer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/mod-bridge-engineer/agent.md), [mod-bridge-reviewer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/mod-bridge-reviewer/agent.md), [mod-harness-architect/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/mod-harness-architect/agent.md), [mod-harness-reviewer/agent.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/agents/mod-harness-reviewer/agent.md) as needed).
-3. Register `minecraft-mod-harness-manager` via `define_subagent` (`EnableSubagentTools: true`, `EnableWriteTools: false`) if not already registered, and invoke it via `invoke_subagent` for `<slug>`.
+2. Activate **`minecraft-harness-factory`** (`slice_type = "mod"`) and pass [references/mod-slice-spec.md](references/mod-slice-spec.md) as the authoritative contract for the global `agent-factory` pipeline (`architect` → `reviewer` [Plan Review] → `implementer` [Layer 1 Bridge] → `reviewer` [Layer 1 Audit] → `implementer` [Layer 2 AI Harness] → `reviewer` [Layer 2 Audit]).
 
 ---
 

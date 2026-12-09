@@ -22,6 +22,10 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
+      - name: Install root dev dependencies (Pydantic v2 for datapacks)
+        run: uv sync --locked --group dev --python 3.12
       - name: Run server mod sync tests
         run: python3 -m unittest discover -s server/sync_mods/tests -p "test_*.py" -v
       - name: Run server mod configuration tests
@@ -30,6 +34,21 @@ jobs:
         run: python3 -m unittest discover -s server/mods/_bridge/tests -p "test_*.py" -v
       - name: Run per-mod sync tests
         run: python3 -m unittest server/mods/*/test_sync.py
+      - name: Run server datapack sync tests
+        env:
+          PYTHONPATH: server
+        run: uv run --no-sync python -m unittest discover -s server/sync_datapacks/tests -p "test_*.py" -v
+      - name: Run datapack bridge tests
+        run: uv run --no-sync python -m unittest discover -s server/datapacks/_bridge/tests -p "test_*.py" -v
+      - name: Run per-datapack sync tests
+        run: |
+          shopt -s nullglob
+          tests=(server/datapacks/*/test_sync.py)
+          if [ ${#tests[@]} -gt 0 ]; then
+            uv run --no-sync python -m unittest "${tests[@]}"
+          else
+            echo "No per-datapack test_sync.py files found yet."
+          fi
       - name: Run CI module tests
         run: python3 -m unittest discover -s ci/tests -p "test_*.py" -v
       - name: Run builder module tests

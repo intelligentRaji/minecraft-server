@@ -3,8 +3,8 @@
 > **Companion To:**
 > - [mod_harness_architecture.md](./mod_harness_architecture.md) *(Per-Mod Vertical Slice Specification)*
 >
-> **Scope:** Repository-wide configuration synchronization (`docker-compose.yml` $\rightarrow$ `/sync_mod_configurations.py` $\rightarrow$ `server/mods/*/sync.py`), on-demand per-mod skill/rule loading (`minecraft-mod-configuration.md` + `minecraft-mod-harness-manager`), core plugin rules/skills (`.agents/plugins/minecraft-manager/`), and the five-agent mod onboarding pipeline.  
-> **Status:** Implemented & Verified (v10)
+> **Scope:** Repository-wide configuration synchronization (`docker-compose.yml` $\rightarrow$ `sync_mod_configurations` $\rightarrow$ `server/mods/*/sync.py`), on-demand per-mod skill/rule loading (`minecraft-mod-configuration.md` + `minecraft-mod-harness-manager`), core plugin rules/skills (`.agents/plugins/minecraft-dev/` & `.agents/plugins/minecraft-ops/`), and onboarding via `minecraft-harness-factory` + global `agent-factory` (`architect`, `implementer`, `reviewer`).  
+> **Status:** Implemented & Verified (v11)
 
 ---
 
@@ -15,11 +15,11 @@
    - There is **no** manual `make config-push` / `config-pull` workflow, and **no** skill or `AGENTS.md` instructs agents to sync `data/` with the repo on config changes.
 2. **One-Way Source of Truth (`mods/<slug>/configs/` $\rightarrow$ `data/`):**
    - Static configuration is edited only in `mods/<slug>/configs/`. Live runtime state (player UUIDs, world coordinates, databases) and secrets remain exclusively in `data/`.
-   - Core `server.properties` keys are managed via environment variables in [docker-compose.yml](file:///home/wakaria/dev/minecraft-server/docker-compose.yml) / `.env` (per [minecraft-server-operations.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/rules/minecraft-server-operations.md)).
-3. **Decoupled Per-Mod Slices (`mods/*/`):**
-   - Each onboarded mod owns its own independent vertical slice (`configs/`, `sync.py`, `test_sync.py`, `AGENTS.md`, and `.agents/skills/<slug>-config/SKILL.md`), defined in [mod_harness_architecture.md](file:///home/wakaria/dev/minecraft-server/docs/dev/mod_harness_architecture.md).
+   - Core `server.properties` keys are managed via environment variables in `deploy/local/docker-compose.yml` / `deploy/prod/docker-compose.yml` / `.env` (per [minecraft-server-operations.md](../../.agents/plugins/minecraft-ops/rules/minecraft-server-operations.md)).
+3. **Decoupled Per-Mod Slices (`server/mods/*/`):**
+   - Each onboarded mod owns its own independent vertical slice (`configs/`, `sync.py`, `test_sync.py`, `AGENTS.md`, and `.agents/skills/<slug>-config/SKILL.md`), defined in [mod_harness_architecture.md](./mod_harness_architecture.md).
 4. **On-Demand Per-Mod Skill & Rule Loading (No Global `.agents/skills.json`):**
-   - Antigravity launched from the repository root does not auto-discover `AGENTS.md` or `.agents/skills/` inside `server/mods/<slug>/` subfolders. Instead, the always-on rule [minecraft-mod-configuration.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-manager/rules/minecraft-mod-configuration.md) and the `minecraft-mod-harness-manager` skill direct the agent to explicitly read and follow the target mod's `server/mods/<slug>/AGENTS.md` and `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` on demand (without loading unrelated mods).
+   - Antigravity launched from the repository root does not auto-discover `AGENTS.md` or `.agents/skills/` inside `server/mods/<slug>/` subfolders. Instead, the always-on rule [minecraft-mod-configuration.md](../../.agents/plugins/minecraft-dev/rules/minecraft-mod-configuration.md) and the `minecraft-mod-harness-manager` skill direct the agent to explicitly read and follow the target mod's `server/mods/<slug>/AGENTS.md` and `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` on demand (without loading unrelated mods).
 
 ---
 
@@ -46,7 +46,7 @@ flowchart TD
 
     subgraph GlobalAI["4. Global AI Platform (.agents/)"]
         ModConfigRule["rules/minecraft-mod-configuration.md\n(Requires on-demand loading of target mod harness)"]
-        Plugin["minecraft-manager Plugin\n• rules/ (mod-installation, server-operations, mod-configuration)\n• skills/ (mod-manager, mod-harness-manager, rcon, roles, perms, gdrive)\n• agents/ (5-agent onboarding pipeline)"]
+        Plugin["minecraft-dev & minecraft-ops Plugins\n• rules/ (mod-installation, server-operations, mod-configuration)\n• skills/ (mod-manager, mod-harness-manager, harness-factory, rcon, roles, perms, gdrive)\n• Global agent-factory (architect, implementer, reviewer)"]
     end
 
     RootSync -->|"Executes in sorted order"| ModA
@@ -67,40 +67,31 @@ flowchart TD
 ## 3. Global Repository Structure
 
 ```text
-/home/wakaria/dev/minecraft-server/
+<repo-root>/
 ├── docker-compose.yml                           # Mounts ./mods & /sync_mod_configurations.py; runs sync on boot
 ├── sync_mod_configurations.py                   # Global runner executing all mods/*/sync.py (--dry-run, --mod)
 ├── test_sync_mod_configurations.py              # Global runner test suite (4 tests)
 ├── Makefile                                     # Server lifecycle targets (up, down, restart, logs, sync, backup)
 ├── .agents/
 │   └── plugins/
-│       └── minecraft-manager/
+│       └── minecraft-dev/
 │           ├── plugin.json
-│           ├── agents/                          # Mod-agnostic 5-agent onboarding pipeline
-│           │   ├── minecraft-mod-harness-manager/
-│           │   │   └── agent.md                 # Coordinator & Researcher
-│           │   ├── mod-bridge-engineer/
-│           │   │   └── agent.md                 # Stage 1: Non-AI Bridge (configs/, sync.py, test_sync.py)
-│           │   ├── mod-bridge-reviewer/
-│           │   │   └── agent.md                 # Stage 2: Layer 1 Security & Completeness Auditor
-│           │   ├── mod-harness-architect/
-│           │   │   └── agent.md                 # Stage 3: AI Harness (AGENTS.md, SKILL.md)
-│           │   └── mod-harness-reviewer/
-│           │       └── agent.md                 # Stage 4: Layer 2 AI Harness Auditor
 │           ├── rules/
+│           │   ├── minecraft-datapack-configuration.md
 │           │   ├── minecraft-mod-configuration.md
-│           │   ├── minecraft-mod-installation.md
-│           │   └── minecraft-server-operations.md
+│           │   └── minecraft-mod-installation.md
 │           └── skills/
 │               ├── minecraft-gdrive-sync/
+│               ├── minecraft-harness-factory/
+│               │   └── SKILL.md                 # Shared 6-stage onboarding workflow (global agent-factory)
 │               ├── minecraft-mod-harness-manager/
-│               │   ├── SKILL.md                 # Onboarding, sync.py maintenance, & removal runbook
+│               │   ├── SKILL.md                 # Mod lifecycle runbook
+│               │   ├── references/
+│               │   │   └── mod-slice-spec.md    # Authoritative Layer 1 & Layer 2 mod spec
 │               │   └── scripts/
 │               │       └── remove_mod_harness.py
-│               ├── minecraft-mod-manager/
-│               ├── minecraft-permission-manager/
-│               ├── minecraft-rcon/
-│               └── minecraft-role-manager/
+│               ├── minecraft-datapack-harness-manager/
+│               └── minecraft-mod-manager/
 ├── mods/                                        # Per-mod vertical slices (see mod_harness_architecture.md)
 │   └── paradigm/                                # Reference slice
 ├── modpack/                                     # Mod .jar binaries (gitignored, synced to Google Drive)
@@ -116,13 +107,15 @@ flowchart TD
 - Executes each script with `sys.executable` and fails fast on the first non-zero exit code—preventing `mc-forge-server` from booting with broken invariants or leaked secrets.
 - Verified inside `itzg/minecraft-server:latest` (which includes Python 3.12.3 and `/start` $\rightarrow$ `exec /image/scripts/start`).
 
-### 4.2 Mod Onboarding & Removal Pipeline (`minecraft-mod-harness-manager`)
-1. **Install Mod (`minecraft-mod-manager`):** Downloads `.jar` into `modpack/`, syncs to `data/mods/`, and boots `mc-forge-server` so the mod generates its default configs in `data/`.
-2. **Onboard Slice (`minecraft-mod-harness-manager`):**
-   - Registers and invokes the `minecraft-mod-harness-manager` coordinator subagent via `define_subagent` / `invoke_subagent`.
-   - **Stage 1 (`mod-bridge-engineer`):** Classifies `server/data/` files, seeds `server/mods/<slug>/configs/`, writes `server/mods/<slug>/sync.py` (with self-explanatory invariant errors and atomic `os.replace()` + `os.chown()`), and writes `server/mods/<slug>/test_sync.py`.
-   - **Stage 2 (`mod-bridge-reviewer`):** Audits Layer 1 (`configs/`, `sync.py`, `test_sync.py`) for security/runtime-state isolation, configuration completeness against `server/data/`, unit tests, and `--dry-run` / idempotency.
-   - **Stage 3 (`mod-harness-architect`):** Authors `server/mods/<slug>/AGENTS.md` (at mod root) and `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` (pure mod domain guide).
-   - **Stage 4 (`mod-harness-reviewer`):** Audits Layer 2 (`AGENTS.md` security/invariant coverage and `SKILL.md` instruction clarity and domain hygiene).
+### 4.2 Mod Onboarding & Removal Pipeline (`minecraft-mod-harness-manager` + `minecraft-harness-factory`)
+1. **Install Mod (`minecraft-mod-manager`):** Downloads `.jar` into `deploy/local/modpack/`, syncs to `deploy/local/data/mods/`, and boots `mc-forge-local` so the mod generates its default configs in `deploy/local/data/`.
+2. **Onboard Slice (`minecraft-harness-factory` + `references/mod-slice-spec.md`):**
+   - Orchestrates the global `agent-factory` subagents (`architect`, `implementer`, `reviewer` + `review-comments` `P0`–`P3` triage; with direct sequential fallback if unavailable):
+   - **Stage 1 (`architect`):** Researches `deploy/local/data/`, classifies files/keys into 3 tiers, and writes a proportional slice plan (`STATUS: PLAN_READY`).
+   - **Stage 2 (`reviewer` — Plan Review Mode):** Audits the plan against `mod-slice-spec.md` (`P0`–`P3`).
+   - **Stage 3 (`implementer` — Layer 1):** Builds `server/mods/<slug>/{configs/, sync.py, test_sync.py}` with self-explanatory invariant errors, atomic `os.replace()` + `os.chown()`, and isolated tests (zero Layer 2 edits).
+   - **Stage 4 (`reviewer` — Layer 1 Audit):** Audits Layer 1 security, runtime-state isolation, configuration completeness against `deploy/local/data/`, unit tests, `--dry-run`, and idempotency.
+   - **Stage 5 (`implementer` — Layer 2):** Authors `server/mods/<slug>/AGENTS.md` (at mod root) and `server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md` (pure mod domain guide; zero Layer 1 edits).
+   - **Stage 6 (`reviewer` — Layer 2 Audit):** Audits Layer 2 placement, zero scripts in `.agents/`, security/invariant coverage, and `SKILL.md` clarity/hygiene.
 3. **Maintain Slice:** Whenever `server/mods/<slug>/configs/` changes structurally (new files, new runtime/static keys, new invariants), `server/mods/<slug>/sync.py` and `server/mods/<slug>/test_sync.py` are updated and verified together.
 4. **Remove Slice:** `remove_mod_harness.py <slug>` deletes `server/mods/<slug>/`.

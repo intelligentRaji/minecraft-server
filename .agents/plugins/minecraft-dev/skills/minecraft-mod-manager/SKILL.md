@@ -18,7 +18,7 @@ Query the mod on Modrinth for Forge 1.20.1 compatibility and inspect any require
 ```bash
 python3 .agents/plugins/minecraft-dev/skills/minecraft-mod-manager/scripts/query_modrinth.py <slug>
 ```
-*(For raw API specifications, see [references/modrinth_api.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-dev/skills/minecraft-mod-manager/references/modrinth_api.md)).*
+*(For raw API specifications, see [references/modrinth_api.md](references/modrinth_api.md)).*
 
 ---
 

@@ -69,6 +69,12 @@
     },
     {
       "category": "server-client",
+      "filename": "DynamicTreesTheTwilightForest-1.20.1-2.2.0.jar",
+      "sha256": "303598487bc3ef8378fb57d5652111bbef6048a0fb3e67fb67d142602916c3e5",
+      "size": 295107
+    },
+    {
+      "category": "server-client",
       "filename": "eventwrapper-forge-1.20.1-1.1.4.jar",
       "sha256": "b583db8e37efe39d14257f316ebbb20d502e3f063f21e367595e54085c1d5de1",
       "size": 1564001

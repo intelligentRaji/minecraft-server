@@ -18,7 +18,7 @@ Step-by-step procedure for inspecting, granting, and revoking LuckPerms permissi
   ```bash
   python3 .agents/plugins/minecraft-ops/skills/minecraft-permission-manager/scripts/search_permissions.py --env <local|prod> <query>
   ```
-- For a role-agnostic OP 3-equivalent command preset, see [op3-command-nodes.md](file:///home/wakaria/dev/minecraft-server/.agents/plugins/minecraft-ops/skills/minecraft-permission-manager/references/op3-command-nodes.md).
+- For a role-agnostic OP 3-equivalent command preset, see [references/op3-command-nodes.md](references/op3-command-nodes.md).
 - For full-access groups (`owner`, `admin`), use the root wildcard `*` (`lp group <group> permission set * true`) to grant all Paradigm, vanilla, and modded permission nodes.
 
 ---
