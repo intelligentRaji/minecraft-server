@@ -1,2 +1,0 @@
-# Runtime dependencies vendored into /opt/mc-sync/vendor inside mc-server.
-pydantic==2.14.4
