@@ -1,0 +1,6 @@
+slug = "tf_larger_biomes"
+description = "Scale Twilight Forest biomes via additional biome_layer_stack zoom layers"
+pack_format = 15
+mode = "static"
+required_mods = ["twilightforest"]
+reload_scope = "restart_new_chunks"
