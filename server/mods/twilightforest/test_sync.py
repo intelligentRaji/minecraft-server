@@ -180,25 +180,31 @@ class TwilightForestSyncTest(unittest.TestCase):
         cfg_missing_root = copy.deepcopy(VALID_CONFIG)
         del cfg_missing_root["uuid_locking"]
         self._write_config(cfg_missing_root)
-        with self.assertRaisesRegex(ValueError, "missing required keys.*uuid_locking"):
+        with self.assertRaisesRegex(ValueError, r"\[uuid_locking\]:.*Field required"):
             self.sync.validate_configs()
 
         cfg_extra_root = copy.deepcopy(VALID_CONFIG)
         cfg_extra_root["unexpectedFlag"] = True
         self._write_config(cfg_extra_root)
-        with self.assertRaisesRegex(ValueError, "unexpected keys.*unexpectedFlag"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[unexpectedFlag\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
 
         cfg_missing_table = copy.deepcopy(VALID_CONFIG)
         del cfg_missing_table["Magic Trees"]["timeCoreRange"]  # type: ignore[index]
         self._write_config(cfg_missing_table)
-        with self.assertRaisesRegex(ValueError, "missing required keys.*timeCoreRange"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[Magic Trees\.timeCoreRange\]:.*Field required"
+        ):
             self.sync.validate_configs()
 
         cfg_extra_table = copy.deepcopy(VALID_CONFIG)
         cfg_extra_table["Shield Parrying"]["extraKey"] = 42  # type: ignore[index]
         self._write_config(cfg_extra_table)
-        with self.assertRaisesRegex(ValueError, "unexpected keys.*extraKey"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[Shield Parrying\.extraKey\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
 
     def test_resource_location_invariants(self) -> None:
@@ -239,7 +245,7 @@ class TwilightForestSyncTest(unittest.TestCase):
             cfg = copy.deepcopy(VALID_CONFIG)
             cfg[key] = "true"
             self._write_config(cfg)
-            with self.assertRaisesRegex(ValueError, f"'{key}' must be a boolean"):
+            with self.assertRaisesRegex(ValueError, rf"\[{key}\]:.*valid boolean"):
                 self.sync.validate_configs()
 
         for section, key in (
@@ -259,7 +265,7 @@ class TwilightForestSyncTest(unittest.TestCase):
             cfg = copy.deepcopy(VALID_CONFIG)
             cfg[section][key] = 1  # type: ignore[index]
             self._write_config(cfg)
-            with self.assertRaisesRegex(ValueError, f"'{section}.{key}' must be a boolean"):
+            with self.assertRaisesRegex(ValueError, rf"\[{section}\.{key}\]:.*valid boolean"):
                 self.sync.validate_configs()
 
     def test_strict_int_and_range_invariants(self) -> None:
@@ -320,7 +326,7 @@ class TwilightForestSyncTest(unittest.TestCase):
             cfg_not_list["Uncrafting Table"][list_key] = "twilightforest"  # type: ignore[index]
             self._write_config(cfg_not_list)
             with self.assertRaisesRegex(
-                ValueError, f"Uncrafting Table.{list_key}.*list of non-empty strings"
+                ValueError, rf"\[Uncrafting Table\.{list_key}\]:.*valid list"
             ):
                 self.sync.validate_configs()
 
@@ -329,7 +335,7 @@ class TwilightForestSyncTest(unittest.TestCase):
                 cfg_bad_elem["Uncrafting Table"][list_key] = [bad_elem]  # type: ignore[index]
                 self._write_config(cfg_bad_elem)
                 with self.assertRaisesRegex(
-                    ValueError, rf"Uncrafting Table\.{list_key}\[0\].*non-empty string"
+                    ValueError, rf"\[Uncrafting Table\.{list_key}\.0\]:"
                 ):
                     self.sync.validate_configs()
 

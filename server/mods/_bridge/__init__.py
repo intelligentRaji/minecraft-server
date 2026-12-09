@@ -2,7 +2,7 @@
 
 Organized by domain:
 - `secrets`: secret pattern & credential key scanning
-- `schema`: primitive type & table-key validation helpers
+- `schema`: Pydantic v2 base model, shared types, and error formatting helpers
 - `files`: forbidden entry guards, SHA-256 hashing, and atomic file placement
 - `validation`: pre-flight static config directory validation pipeline
 - `cli`: standard `--dry-run` / apply CLI runner
@@ -21,33 +21,46 @@ from .files import (
     sha256_bytes,
     sync_static_file,
 )
-from .schema import check_table_keys, is_finite_number, is_strict_int
+from .schema import (
+    RESOURCE_LOCATION_RE,
+    FiniteNumber,
+    NonEmptyStr,
+    ResourceLocation,
+    StrictModConfigModel,
+    format_pydantic_error,
+    validate_pydantic_model,
+)
 from .secrets import (
     SECRET_KEY_NAMES,
     SECRET_PATTERNS,
     scan_mapping_for_secrets,
     scan_text_for_secrets,
 )
-from .validation import validate_static_configs
+from .validation import ConfigValidator, validate_static_configs
 
 __all__ = [
     "DEFAULT_FORBIDDEN_SUFFIXES",
+    "RESOURCE_LOCATION_RE",
     "SECRET_KEY_NAMES",
     "SECRET_PATTERNS",
+    "ConfigValidator",
+    "FiniteNumber",
+    "NonEmptyStr",
+    "ResourceLocation",
+    "StrictModConfigModel",
     "SyncModuleProtocol",
     "TargetDirSyncModuleProtocol",
     "apply_static_files",
     "atomic_write_bytes",
     "check_forbidden_entries",
-    "check_table_keys",
     "collect_config_files",
-    "is_finite_number",
-    "is_strict_int",
+    "format_pydantic_error",
     "resolve_data_dir",
     "run_sync_cli",
     "scan_mapping_for_secrets",
     "scan_text_for_secrets",
     "sha256_bytes",
     "sync_static_file",
+    "validate_pydantic_model",
     "validate_static_configs",
 ]

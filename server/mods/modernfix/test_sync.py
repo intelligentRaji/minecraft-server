@@ -174,20 +174,17 @@ class ModernFixSyncTest(unittest.TestCase):
         ]
         for content in bad_values:
             common_path.write_text(content, encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_val:
+            with self.assertRaisesRegex(ValueError, r"\[blacklist_async_jei_plugins"):
                 self.sync.validate_configs()
-            self.assertIn(
-                "blacklist_async_jei_plugins must be a list of non-empty strings",
-                str(ctx_val.exception),
-            )
 
         common_path.write_text(
             'blacklist_async_jei_plugins = ["jepb:jei_plugin"]\nextra_key = true\n',
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_unknown:
+        with self.assertRaisesRegex(
+            ValueError, r"\[extra_key\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra_key']", str(ctx_unknown.exception))
 
     def test_mixins_properties_invariants_validated(self) -> None:
         """Invalid lines, non-boolean mixin.* flags, invalid stability_level, and unknown keys must fail."""

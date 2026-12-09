@@ -143,36 +143,36 @@ class SkillTreeSyncTest(unittest.TestCase):
         orig = common_path.read_text(encoding="utf-8")
 
         cases = [
-            ('"Maximum skill points" = 85', '"Maximum skill points" = 0', "must be an integer in 1..1000"),
-            ('"Maximum skill points" = 85', '"Maximum skill points" = 1001', "must be an integer in 1..1000"),
-            ('"Maximum skill points" = 85', '"Maximum skill points" = true', "must be an integer in 1..1000"),
+            ('"Maximum skill points" = 85', '"Maximum skill points" = 0', "[Skill Points.Maximum skill points]:"),
+            ('"Maximum skill points" = 85', '"Maximum skill points" = 1001', "[Skill Points.Maximum skill points]:"),
+            ('"Maximum skill points" = 85', '"Maximum skill points" = true', "[Skill Points.Maximum skill points]:"),
             (
                 '"First skill point cost" = 15',
                 '"First skill point cost" = 0',
-                '"First skill point cost" must be an integer > 0',
+                "[Skill Points.First skill point cost]:",
             ),
             (
                 '"First skill point cost" = 15',
                 '"First skill point cost" = false',
-                '"First skill point cost" must be an integer > 0',
+                "[Skill Points.First skill point cost]:",
             ),
             (
                 '"Last skill point cost" = 1400',
                 '"Last skill point cost" = 0',
-                '"Last skill point cost" must be an integer > 0',
+                "[Skill Points.Last skill point cost]:",
             ),
             (
                 '"Use skill points costs array" = false',
                 '"Use skill points costs array" = "yes"',
-                '"Use skill points costs array" must be a boolean',
+                "[Skill Points.Use skill points costs array]:",
             ),
-            ('"Show chat messages" = true', '"Show chat messages" = 1', '"Show chat messages" must be a boolean'),
+            ('"Show chat messages" = true', '"Show chat messages" = 1', "[Skill Points.Show chat messages]:"),
             (
                 '"Enable exprerience exchange for skill points" = true',
                 '"Enable exprerience exchange for skill points" = "true"',
-                '"Enable exprerience exchange for skill points" must be a boolean',
+                "[Skill Points.Enable exprerience exchange for skill points]:",
             ),
-            ('"Levelup costs" = [15,', '"Levelup costs" = [0,', '"Levelup costs"[0] must be an integer > 0'),
+            ('"Levelup costs" = [15,', '"Levelup costs" = [0,', "[Skill Points.Levelup costs.0]:"),
             (
                 '"Levelup costs" = [15, 19,',
                 '"Levelup costs" = [15,',
@@ -195,57 +195,57 @@ class SkillTreeSyncTest(unittest.TestCase):
             (
                 '"Base drop chance" = 0.15',
                 '"Base drop chance" = -0.1',
-                '"Base drop chance" must be a number in 0.0..1.0',
+                "[Gems.Base drop chance]:",
             ),
             (
                 '"Base drop chance" = 0.15',
                 '"Base drop chance" = 1.1',
-                '"Base drop chance" must be a number in 0.0..1.0',
+                "[Gems.Base drop chance]:",
             ),
             (
                 '"Base drop chance" = 0.15',
                 '"Base drop chance" = true',
-                '"Base drop chance" must be a number in 0.0..1.0',
+                "[Gems.Base drop chance]:",
             ),
             (
                 '"Base drop chance" = 0.15',
                 '"Base drop chance" = nan',
-                '"Base drop chance" must be a number in 0.0..1.0',
+                "[Gems.Base drop chance]:",
             ),
             (
                 '"IDs of items that shouldn\'t have sockets" = []',
                 '"IDs of items that shouldn\'t have sockets" = [""]',
-                "must be a list of non-empty strings",
+                "[Equipment.IDs of items that shouldn't have sockets.0]:",
             ),
             (
                 '"IDs of items that shouldn\'t have sockets" = []',
                 '"IDs of items that shouldn\'t have sockets" = "minecraft:stick"',
-                "must be a list of non-empty strings",
+                "[Equipment.IDs of items that shouldn't have sockets]:",
             ),
             (
                 '"Amnesia scroll penalty" = 0.2',
                 '"Amnesia scroll penalty" = 1.5',
-                '"Amnesia scroll penalty" must be a number in 0.0..1.0',
+                "[Amnesia Scroll.Amnesia scroll penalty]:",
             ),
             (
                 '"Drop amnesia scrolls from the Ender Dragon" = true',
                 '"Drop amnesia scrolls from the Ender Dragon" = 0',
-                '"Drop amnesia scrolls from the Ender Dragon" must be a boolean',
+                "[Amnesia Scroll.Drop amnesia scrolls from the Ender Dragon]:",
             ),
             (
                 '"Grindstone experience multiplier" = 0.1',
                 '"Grindstone experience multiplier" = -0.05',
-                '"Grindstone experience multiplier" must be a number in 0.0..1.0',
+                "[Experience.Grindstone experience multiplier]:",
             ),
             (
                 '"Effects duration multiplier" = 1.0',
                 '"Effects duration multiplier" = 2.1',
-                '"Effects duration multiplier" must be a number in 0.0..2.0',
+                "[Mixtures.Effects duration multiplier]:",
             ),
             (
                 '"Effects strength multiplier" = 1.0',
                 '"Effects strength multiplier" = -0.1',
-                '"Effects strength multiplier" must be a number in 0.0..2.0',
+                "[Mixtures.Effects strength multiplier]:",
             ),
         ]
         for old, new, expected_msg in cases:
@@ -264,7 +264,7 @@ class SkillTreeSyncTest(unittest.TestCase):
                 common_path.write_text(orig.replace(old_line, new_line, 1), encoding="utf-8")
                 with self.assertRaises(ValueError, msg=f"Expected ValueError for {new_line}") as ctx:
                     self.sync.validate_configs()
-                self.assertIn(f'"{socket_key}" must be an integer in 0..4', str(ctx.exception))
+                self.assertIn(f"[Equipment.{socket_key}]:", str(ctx.exception))
 
     def test_invariant_server_toml_validated(self) -> None:
         """Invalid skilltree-server.toml bounds and types must fail with explanatory rationale."""
@@ -272,17 +272,17 @@ class SkillTreeSyncTest(unittest.TestCase):
         orig = server_path.read_text(encoding="utf-8")
 
         cases = [
-            ('"Maximum skill points" = 100', '"Maximum skill points" = 1', "must be an integer > 1"),
-            ('"Maximum skill points" = 100', '"Maximum skill points" = true', "must be an integer > 1"),
+            ('"Maximum skill points" = 100', '"Maximum skill points" = 1', "[Skill Points.Maximum skill points]:"),
+            ('"Maximum skill points" = 100', '"Maximum skill points" = true', "[Skill Points.Maximum skill points]:"),
             (
                 '"First skill point cost" = 15',
                 '"First skill point cost" = 0',
-                '"First skill point cost" must be an integer > 0',
+                "[Skill Points.First skill point cost]:",
             ),
             (
                 '"Last skill point cost" = 1400',
                 '"Last skill point cost" = -1',
-                '"Last skill point cost" must be an integer > 0',
+                "[Skill Points.Last skill point cost]:",
             ),
             (
                 '"Levelup costs" = [15, 19,',
@@ -292,12 +292,12 @@ class SkillTreeSyncTest(unittest.TestCase):
             (
                 '"Amnesia scroll penalty" = 0.2',
                 '"Amnesia scroll penalty" = 1.2',
-                '"Amnesia scroll penalty" must be a number in 0.0..1.0',
+                "[Amnesia Scroll.Amnesia scroll penalty]:",
             ),
             (
                 '"Grindstone experience multiplier" = 0.1',
                 '"Grindstone experience multiplier" = 1.5',
-                '"Grindstone experience multiplier" must be a number in 0.0..1.0',
+                "[Experience.Grindstone experience multiplier]:",
             ),
         ]
         for old, new, expected_msg in cases:

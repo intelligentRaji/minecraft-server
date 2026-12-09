@@ -142,22 +142,23 @@ class ChunkySyncTest(unittest.TestCase):
         orig = json.loads(config_path.read_text(encoding="utf-8"))
 
         cases = [
-            ("version", 0, "version must be an integer >= 1"),
-            ("version", -1, "version must be an integer >= 1"),
-            ("version", True, "version must be an integer >= 1"),
-            ("version", "2", "version must be an integer >= 1"),
-            ("updateInterval", 0, "updateInterval must be an integer >= 1"),
-            ("updateInterval", -5, "updateInterval must be an integer >= 1"),
-            ("updateInterval", False, "updateInterval must be an integer >= 1"),
-            ("updateInterval", "1", "updateInterval must be an integer >= 1"),
+            ("version", 0, r"\[version\]:.*greater than or equal to 1"),
+            ("version", -1, r"\[version\]:.*greater than or equal to 1"),
+            ("version", True, r"\[version\]:.*valid integer"),
+            ("version", "2", r"\[version\]:.*valid integer"),
+            ("updateInterval", 0, r"\[updateInterval\]:.*greater than or equal to 1"),
+            ("updateInterval", -5, r"\[updateInterval\]:.*greater than or equal to 1"),
+            ("updateInterval", False, r"\[updateInterval\]:.*valid integer"),
+            ("updateInterval", "1", r"\[updateInterval\]:.*valid integer"),
         ]
-        for key, bad_val, expected_msg in cases:
+        for key, bad_val, expected_pattern in cases:
             mutated = dict(orig)
             mutated[key] = bad_val
             config_path.write_text(json.dumps(mutated, indent=2), encoding="utf-8")
-            with self.assertRaises(ValueError, msg=f"Expected ValueError for {key}={bad_val!r}") as ctx:
+            with self.assertRaisesRegex(
+                ValueError, expected_pattern, msg=f"Expected ValueError for {key}={bad_val!r}"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(expected_msg, str(ctx.exception))
 
     def test_invariant_language_and_booleans_validated(self) -> None:
         """Empty/non-string language and non-boolean flags must fail with explanatory rationale."""
@@ -168,18 +169,16 @@ class ChunkySyncTest(unittest.TestCase):
             mutated = dict(orig)
             mutated["language"] = bad_lang
             config_path.write_text(json.dumps(mutated, indent=2), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(ValueError, r"\[language\]:"):
                 self.sync.validate_configs()
-            self.assertIn("language must be a non-empty string", str(ctx.exception))
 
         for bool_key in ("continueOnRestart", "forceLoadExistingChunks", "silent"):
             for bad_bool in ("false", 0, 1, None):
                 mutated = dict(orig)
                 mutated[bool_key] = bad_bool
                 config_path.write_text(json.dumps(mutated, indent=2), encoding="utf-8")
-                with self.assertRaises(ValueError) as ctx:
+                with self.assertRaisesRegex(ValueError, rf"\[{bool_key}\]:.*valid boolean"):
                     self.sync.validate_configs()
-                self.assertIn(f"{bool_key} must be a boolean", str(ctx.exception))
 
     def test_unexpected_keys_and_secret_guards_rejected(self) -> None:
         """Unexpected keys, secret key names, and secret patterns in config.json must fail validation."""
@@ -189,9 +188,8 @@ class ChunkySyncTest(unittest.TestCase):
         mutated = dict(orig)
         mutated["tasks"] = {"overworld": {"radius": 5000}}
         config_path.write_text(json.dumps(mutated, indent=2), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_unknown:
+        with self.assertRaisesRegex(ValueError, r"\[tasks\]:.*Extra inputs are not permitted"):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['tasks']", str(ctx_unknown.exception))
 
         mutated = dict(orig)
         mutated["webhookUrl"] = "https://discord.com/api/webhooks/123456789/abcdef-token"

@@ -123,32 +123,28 @@ class DoubleDoorsSyncTest(unittest.TestCase):
         base = self._load_valid_config()
 
         self._write_config(["not", "a", "dict"])
-        with self.assertRaises(ValueError) as ctx_list:
+        with self.assertRaisesRegex(ValueError, r"\[<root>\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("expected a mapping/table", str(ctx_list.exception))
-        self.assertIn("Double Doors config must declare exactly", str(ctx_list.exception))
 
         missing = copy.deepcopy(base)
         del missing["enableDoors"]
         self._write_config(missing)
-        with self.assertRaises(ValueError) as ctx_missing:
+        with self.assertRaisesRegex(ValueError, r"\[enableDoors\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['enableDoors']", str(ctx_missing.exception))
 
         extra = copy.deepcopy(base)
         extra["rogueSetting"] = {"value": True}
         self._write_config(extra)
-        with self.assertRaises(ValueError) as ctx_extra:
+        with self.assertRaisesRegex(
+            ValueError, r"\[rogueSetting\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['rogueSetting']", str(ctx_extra.exception))
 
         bad_comment = copy.deepcopy(base)
         bad_comment["//"] = 42
         self._write_config(bad_comment)
-        with self.assertRaises(ValueError) as ctx_comment:
+        with self.assertRaisesRegex(ValueError, r"\[//\]:.*valid string"):
             self.sync.validate_configs()
-        self.assertIn("[root].// invariant violation", str(ctx_comment.exception))
-        self.assertIn("plain string metadata", str(ctx_comment.exception))
 
     def test_setting_entry_schema_violations_raise_value_error(self) -> None:
         """Setting entries must be dicts with 'value', optional string '//', and no extra keys."""
@@ -157,31 +153,32 @@ class DoubleDoorsSyncTest(unittest.TestCase):
         not_dict = copy.deepcopy(base)
         not_dict["enableDoors"] = True
         self._write_config(not_dict)
-        with self.assertRaises(ValueError) as ctx_type:
+        with self.assertRaisesRegex(ValueError, r"\[enableDoors\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("expected a mapping/table", str(ctx_type.exception))
-        self.assertIn("Serilum object with a 'value' key", str(ctx_type.exception))
 
         missing_val = copy.deepcopy(base)
         missing_val["enableDoors"] = {"//": "missing value"}
         self._write_config(missing_val)
-        with self.assertRaises(ValueError) as ctx_missing_val:
+        with self.assertRaisesRegex(
+            ValueError, r"\[enableDoors\.value\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['value']", str(ctx_missing_val.exception))
 
         extra_key = copy.deepcopy(base)
         cast("dict[str, object]", extra_key["enableDoors"])["extra"] = 1
         self._write_config(extra_key)
-        with self.assertRaises(ValueError) as ctx_extra_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[enableDoors\.extra\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra']", str(ctx_extra_key.exception))
 
         bad_entry_comment = copy.deepcopy(base)
         cast("dict[str, object]", bad_entry_comment["enableDoors"])["//"] = ["bad"]
         self._write_config(bad_entry_comment)
-        with self.assertRaises(ValueError) as ctx_entry_comment:
+        with self.assertRaisesRegex(
+            ValueError, r"\[enableDoors\.//\]:.*valid string"
+        ):
             self.sync.validate_configs()
-        self.assertIn("[enableDoors].// invariant violation", str(ctx_entry_comment.exception))
 
     def test_boolean_settings_require_strict_bool(self) -> None:
         """All 6 boolean settings must reject strings, ints, and null."""
@@ -192,12 +189,10 @@ class DoubleDoorsSyncTest(unittest.TestCase):
                     cfg = copy.deepcopy(base)
                     cast("dict[str, object]", cfg[key])["value"] = bad_val
                     self._write_config(cfg)
-                    with self.assertRaises(ValueError) as ctx:
+                    with self.assertRaisesRegex(
+                        ValueError, rf"\[{key}\.value\]:.*valid boolean"
+                    ):
                         self.sync.validate_configs()
-                    msg = str(ctx.exception)
-                    self.assertIn(f"[{key}].value invariant violation", msg)
-                    self.assertIn("strict JSON boolean", msg)
-                    self.assertIn("Serilum Collective deserializes", msg)
 
     def test_recursive_distance_requires_strict_int_in_bounds(self) -> None:
         """recursiveOpeningMaxBlocksDistance must be strict int in [1, 64]."""
@@ -214,12 +209,10 @@ class DoubleDoorsSyncTest(unittest.TestCase):
                 cfg = copy.deepcopy(base)
                 cast("dict[str, object]", cfg["recursiveOpeningMaxBlocksDistance"])["value"] = bad_val
                 self._write_config(cfg)
-                with self.assertRaises(ValueError) as ctx:
+                with self.assertRaisesRegex(
+                    ValueError, r"\[recursiveOpeningMaxBlocksDistance\.value\]:"
+                ):
                     self.sync.validate_configs()
-                msg = str(ctx.exception)
-                self.assertIn("[recursiveOpeningMaxBlocksDistance].value invariant violation", msg)
-                self.assertIn("strict integer in [1, 64]", msg)
-                self.assertIn("server tick stalls", msg)
 
     def test_door_block_blacklist_validation(self) -> None:
         """doorBlockBlacklist must be empty or valid comma-separated namespace:path IDs."""
@@ -245,10 +238,10 @@ class DoubleDoorsSyncTest(unittest.TestCase):
                 cfg = copy.deepcopy(base)
                 cast("dict[str, object]", cfg["doorBlockBlacklist"])["value"] = bad_val
                 self._write_config(cfg)
-                with self.assertRaises(ValueError) as ctx:
+                with self.assertRaisesRegex(
+                    ValueError, r"\[doorBlockBlacklist\.value\]:"
+                ):
                     self.sync.validate_configs()
-                msg = str(ctx.exception)
-                self.assertIn("[doorBlockBlacklist].value invariant violation", msg)
 
     def test_forbidden_files_dirs_and_symlinks_raise_value_error(self) -> None:
         """Forbidden files/dirs (collective.json, playerdata, .zip, symlink) must fail pre-flight."""

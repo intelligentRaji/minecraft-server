@@ -230,53 +230,54 @@ class FarmersDelightSyncTest(unittest.TestCase):
         missing_section = copy.deepcopy(VALID_CONFIG)
         del missing_section["debug"]
         self._write_config(missing_section)
-        with self.assertRaises(ValueError) as ctx_missing_sec:
+        with self.assertRaisesRegex(ValueError, r"\[debug\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['debug']", str(ctx_missing_sec.exception))
 
         extra_section = copy.deepcopy(VALID_CONFIG)
         extra_section["client"] = {"fancy": True}
         self._write_config(extra_section)
-        with self.assertRaises(ValueError) as ctx_extra_sec:
+        with self.assertRaisesRegex(
+            ValueError, r"\[client\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['client']", str(ctx_extra_sec.exception))
 
         missing_nested = copy.deepcopy(VALID_CONFIG)
         stack_size = missing_nested["overrides"]["stack_size"]
         assert isinstance(stack_size, dict)
         del stack_size["soupItemList"]
         self._write_config(missing_nested)
-        with self.assertRaises(ValueError) as ctx_missing_nested:
+        with self.assertRaisesRegex(
+            ValueError, r"\[overrides\.stack_size\.soupItemList\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['soupItemList']", str(ctx_missing_nested.exception))
 
         extra_nested = copy.deepcopy(VALID_CONFIG)
         stack_size_extra = extra_nested["overrides"]["stack_size"]
         assert isinstance(stack_size_extra, dict)
         stack_size_extra["unknownFlag"] = False
         self._write_config(extra_nested)
-        with self.assertRaises(ValueError) as ctx_extra_nested:
+        with self.assertRaisesRegex(
+            ValueError, r"\[overrides\.stack_size\.unknownFlag\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['unknownFlag']", str(ctx_extra_nested.exception))
 
     def test_type_and_range_invariants_enforced(self) -> None:
         """Bad types (including bool for float) and out-of-range probabilities must raise ValueError."""
         bad_bool = copy.deepcopy(VALID_CONFIG)
         bad_bool["world"]["generateFDChestLoot"] = "true"
         self._write_config(bad_bool)
-        with self.assertRaises(ValueError) as ctx_bool:
+        with self.assertRaisesRegex(
+            ValueError, r"\[world\.generateFDChestLoot\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("'world.generateFDChestLoot' must be a boolean", str(ctx_bool.exception))
 
         bool_as_float = copy.deepcopy(VALID_CONFIG)
         bool_as_float["farming"]["richSoilBoostChance"] = True
         self._write_config(bool_as_float)
-        with self.assertRaises(ValueError) as ctx_bool_float:
+        with self.assertRaisesRegex(
+            ValueError, r"\[farming\.richSoilBoostChance\]:.*valid number"
+        ):
             self.sync.validate_configs()
-        self.assertIn(
-            "'farming.richSoilBoostChance' must be a number in [0.0, 1.0]",
-            str(ctx_bool_float.exception),
-        )
 
         for field_table, field_name, bad_val in (
             ("farming", "richSoilBoostChance", -0.01),
@@ -287,47 +288,39 @@ class FarmersDelightSyncTest(unittest.TestCase):
             out_of_range = copy.deepcopy(VALID_CONFIG)
             out_of_range[field_table][field_name] = bad_val
             self._write_config(out_of_range)
-            with self.assertRaises(ValueError) as ctx_range:
+            with self.assertRaisesRegex(
+                ValueError, rf"\[{field_table}\.{field_name}\]:"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                f"'{field_table}.{field_name}' must be a number in [0.0, 1.0]",
-                str(ctx_range.exception),
-            )
 
     def test_dye_colors_and_resource_location_invariants_enforced(self) -> None:
         """Invalid dye names and invalid resource locations must raise ValueError with rationale."""
         bad_dye = copy.deepcopy(VALID_CONFIG)
         bad_dye["settings"]["canvasSignDarkBackgroundList"] = ["gray", "crimson"]
         self._write_config(bad_dye)
-        with self.assertRaises(ValueError) as ctx_dye:
+        with self.assertRaisesRegex(
+            ValueError, r"\[settings\.canvasSignDarkBackgroundList\.1\]:"
+        ):
             self.sync.validate_configs()
-        self.assertIn(
-            "'settings.canvasSignDarkBackgroundList[1]' must be one of the 16 Minecraft dye colors",
-            str(ctx_dye.exception),
-        )
 
         for bad_rope in ("", "rope", "FarmersDelight:rope", "farmersdelight:rope with spaces"):
             bad_rope_cfg = copy.deepcopy(VALID_CONFIG)
             bad_rope_cfg["farming"]["defaultTomatoVineRope"] = bad_rope
             self._write_config(bad_rope_cfg)
-            with self.assertRaises(ValueError) as ctx_rope:
+            with self.assertRaisesRegex(
+                ValueError, r"\[farming\.defaultTomatoVineRope\]:.*pattern"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                "'farming.defaultTomatoVineRope' must be a valid Minecraft resource location",
-                str(ctx_rope.exception),
-            )
 
         bad_soup = copy.deepcopy(VALID_CONFIG)
         stack_size = bad_soup["overrides"]["stack_size"]
         assert isinstance(stack_size, dict)
         stack_size["soupItemList"] = ["minecraft:mushroom_stew", "invalid_item"]
         self._write_config(bad_soup)
-        with self.assertRaises(ValueError) as ctx_soup:
+        with self.assertRaisesRegex(
+            ValueError, r"\[overrides\.stack_size\.soupItemList\.1\]:.*pattern"
+        ):
             self.sync.validate_configs()
-        self.assertIn(
-            "'overrides.stack_size.soupItemList[1]' must be a valid Minecraft resource location",
-            str(ctx_soup.exception),
-        )
 
     def test_secret_guards_reject_credentials(self) -> None:
         """Secret patterns or credential keys in configs/ must fail validation."""

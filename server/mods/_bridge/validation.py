@@ -9,12 +9,17 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from .files import (
     DEFAULT_FORBIDDEN_SUFFIXES,
     check_forbidden_entries,
     collect_config_files,
 )
+from .schema import validate_pydantic_model
 from .secrets import scan_mapping_for_secrets, scan_text_for_secrets
+
+ConfigValidator = type[BaseModel] | Callable[[Any], list[str]]
 
 
 def _parse_static_config(rel: str, raw_text: str) -> tuple[Any, str | None]:
@@ -67,7 +72,7 @@ def _check_file_inventory(
 def _validate_single_file(
     rel: str,
     raw_bytes: bytes,
-    validator: Callable[[Any], list[str]] | None,
+    validator: ConfigValidator | None,
     extra_secret_keys: frozenset[str],
 ) -> list[str]:
     """Decode, secret-scan, parse, and run mod-specific validation for one file."""
@@ -90,7 +95,10 @@ def _validate_single_file(
         )
 
     if validator is not None:
-        errors.extend(validator(parsed))
+        if isinstance(validator, type) and issubclass(validator, BaseModel):
+            errors.extend(validate_pydantic_model(parsed, validator, rel))
+        else:
+            errors.extend(validator(parsed))
 
     return errors
 
@@ -98,7 +106,7 @@ def _validate_single_file(
 def validate_static_configs(
     configs_dir: Path,
     static_files: Mapping[str, tuple[str, ...]],
-    validators: Mapping[str, Callable[[Any], list[str]]] | None = None,
+    validators: Mapping[str, ConfigValidator] | None = None,
     *,
     forbidden_names: Iterable[str] = (),
     forbidden_suffixes: Iterable[str] = DEFAULT_FORBIDDEN_SUFFIXES,

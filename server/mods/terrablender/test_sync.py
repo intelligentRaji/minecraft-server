@@ -216,34 +216,34 @@ class TerraBlenderSyncTest(unittest.TestCase):
         self.assertIn("invalid TOML", str(ctx_toml.exception))
 
         toml_path.write_text(format_terrablender_toml(include_general=False), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing_root:
+        with self.assertRaisesRegex(ValueError, r"\[general\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['general']", str(ctx_missing_root.exception))
 
         toml_path.write_text(
             format_terrablender_toml(extra_root={"unexpected_root": 1}),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_extra_root:
+        with self.assertRaisesRegex(
+            ValueError, r"\[unexpected_root\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['unexpected_root']", str(ctx_extra_root.exception))
 
     def test_general_must_be_empty_table(self) -> None:
         """Non-table or non-empty `general` section must raise ValueError with rationale."""
         toml_path = self._toml_path()
 
         toml_path.write_text(format_terrablender_toml(general=True), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_type:
+        with self.assertRaisesRegex(ValueError, r"\[general\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("'general' must be an empty TOML table", str(ctx_type.exception))
 
         toml_path.write_text(
             format_terrablender_toml(general={"debug": True}),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_nonempty:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.debug\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("'general' must be an empty TOML table with 0 keys", str(ctx_nonempty.exception))
 
     def test_generation_settings_keys_and_types_rejected(self) -> None:
         """Missing/extra keys and non-strict-int types (including bool) must raise ValueError."""
@@ -253,9 +253,10 @@ class TerraBlenderSyncTest(unittest.TestCase):
             format_terrablender_toml(generation_settings="invalid"),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_not_table:
+        with self.assertRaisesRegex(
+            ValueError, r"\[generation_settings\]:.*valid dictionary"
+        ):
             self.sync.validate_configs()
-        self.assertIn("expected a mapping/table", str(ctx_not_table.exception))
 
         missing = dict(VALID_GENERATION_SETTINGS)
         del missing["nether_region_size"]
@@ -263,9 +264,10 @@ class TerraBlenderSyncTest(unittest.TestCase):
             format_terrablender_toml(generation_settings=missing),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_missing:
+        with self.assertRaisesRegex(
+            ValueError, r"\[generation_settings\.nether_region_size\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['nether_region_size']", str(ctx_missing.exception))
 
         extra = dict(VALID_GENERATION_SETTINGS)
         extra["extra_setting"] = 1
@@ -273,9 +275,11 @@ class TerraBlenderSyncTest(unittest.TestCase):
             format_terrablender_toml(generation_settings=extra),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_extra:
+        with self.assertRaisesRegex(
+            ValueError,
+            r"\[generation_settings\.extra_setting\]:.*Extra inputs are not permitted",
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra_setting']", str(ctx_extra.exception))
 
         for key in VALID_GENERATION_SETTINGS:
             for bad_val in (True, False, 4.0, "4"):
@@ -285,37 +289,40 @@ class TerraBlenderSyncTest(unittest.TestCase):
                     format_terrablender_toml(generation_settings=bad),
                     encoding="utf-8",
                 )
-                with self.assertRaises(ValueError, msg=f"Expected ValueError for {key}={bad_val!r}") as ctx_type:
+                with self.assertRaisesRegex(
+                    ValueError,
+                    rf"\[generation_settings\.{key}\]:.*valid integer",
+                    msg=f"Expected ValueError for {key}={bad_val!r}",
+                ):
                     self.sync.validate_configs()
-                self.assertIn(f"generation_settings.{key} must be a strict integer", str(ctx_type.exception))
 
     def test_generation_settings_ranges_enforced(self) -> None:
         """Out-of-range region sizes and vanilla weights must raise ValueError with rationale."""
         toml_path = self._toml_path()
 
         out_of_range_cases = [
-            ("overworld_region_size", 1, "[2, 6]"),
-            ("overworld_region_size", 7, "[2, 6]"),
-            ("nether_region_size", 1, "[2, 6]"),
-            ("nether_region_size", 7, "[2, 6]"),
-            ("vanilla_overworld_region_weight", -1, "[0, 2147483647]"),
-            ("vanilla_overworld_region_weight", 2147483648, "[0, 2147483647]"),
-            ("vanilla_nether_region_weight", -1, "[0, 2147483647]"),
-            ("vanilla_nether_region_weight", 2147483648, "[0, 2147483647]"),
+            ("overworld_region_size", 1, "greater than or equal to 2"),
+            ("overworld_region_size", 7, "less than or equal to 6"),
+            ("nether_region_size", 1, "greater than or equal to 2"),
+            ("nether_region_size", 7, "less than or equal to 6"),
+            ("vanilla_overworld_region_weight", -1, "greater than or equal to 0"),
+            ("vanilla_overworld_region_weight", 2147483648, "less than or equal to 2147483647"),
+            ("vanilla_nether_region_weight", -1, "greater than or equal to 0"),
+            ("vanilla_nether_region_weight", 2147483648, "less than or equal to 2147483647"),
         ]
-        for key, bad_val, expected_range in out_of_range_cases:
+        for key, bad_val, expected_msg in out_of_range_cases:
             bad = dict(VALID_GENERATION_SETTINGS)
             bad[key] = bad_val
             toml_path.write_text(
                 format_terrablender_toml(generation_settings=bad),
                 encoding="utf-8",
             )
-            with self.assertRaises(ValueError, msg=f"Expected ValueError for {key}={bad_val}") as ctx:
+            with self.assertRaisesRegex(
+                ValueError,
+                rf"\[generation_settings\.{key}\]:.*{expected_msg}",
+                msg=f"Expected ValueError for {key}={bad_val}",
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                f"generation_settings.{key} must be in range {expected_range}",
-                str(ctx.exception),
-            )
 
     def test_secret_guards_reject_credentials(self) -> None:
         """Secret patterns or credential keys in configs/ must fail validation."""

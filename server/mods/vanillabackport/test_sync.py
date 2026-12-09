@@ -167,14 +167,14 @@ class VanillaBackportSyncTest(unittest.TestCase):
         )
         without_wilderness = original.replace(wilderness_block, "")
         cfg.write_text(without_wilderness, encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing_table:
+        with self.assertRaisesRegex(ValueError, r"\[Wilderness Bound\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['Wilderness Bound']", str(ctx_missing_table.exception))
 
         cfg.write_text(original + '\n["Extra Update"]\n\tenabled = true\n', encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_extra_table:
+        with self.assertRaisesRegex(
+            ValueError, r"\[Extra Update\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['Extra Update']", str(ctx_extra_table.exception))
 
         hot_lava_block = (
             '["Hot as Lava"]\n'
@@ -185,19 +185,20 @@ class VanillaBackportSyncTest(unittest.TestCase):
             '"Hot as Lava" = true\n' + original.replace(hot_lava_block, ""),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_non_table:
+        with self.assertRaisesRegex(ValueError, r"\[Hot as Lava\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn('["Hot as Lava"] must be a TOML table', str(ctx_non_table.exception))
 
         cfg.write_text(original.replace("\ttuff_blocks = true\n", ""), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[Tricky Trials\.tuff_blocks\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['tuff_blocks']", str(ctx_missing_key.exception))
 
         cfg.write_text(original + "\textra_flag = false\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_extra_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[Wilderness Bound\.extra_flag\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra_flag']", str(ctx_extra_key.exception))
 
     def test_field_types_enums_and_ranges_enforced(self) -> None:
         """All field types, recipe enums, RGB bounds, chances, speeds, and Copper Age ticks must validate."""
@@ -207,74 +208,63 @@ class VanillaBackportSyncTest(unittest.TestCase):
         for bad_bool in ("1", '"true"'):
             self._config_path().write_text(original, encoding="utf-8")
             self._replace_toml_kv("tuff_blocks", bad_bool)
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(
+                ValueError, r"\[Tricky Trials\.tuff_blocks\]:.*valid boolean"
+            ):
                 self.sync.validate_configs()
-            self.assertIn('["Tricky Trials"].tuff_blocks must be a boolean', str(ctx.exception))
 
         # Recipe enum
         for bad_recipe in ('"OVERWRITE"', "123", "true"):
             self._config_path().write_text(original, encoding="utf-8")
             self._replace_toml_kv("bundle_recipe", bad_recipe)
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(
+                ValueError, r"\[Bundles of Bravery\.bundle_recipe\]:"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                '["Bundles of Bravery"].bundle_recipe must be one of {APPEND, IGNORE, REPLACE}',
-                str(ctx.exception),
-            )
 
         # RGB colors (0..0xFFFFFF)
         for bad_color in ("-1", "16777216", "true", "12.5", '"#ffffff"'):
             self._config_path().write_text(original, encoding="utf-8")
             self._replace_toml_kv("creaking_particle_color", bad_color)
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(
+                ValueError, r"\[The Garden Awakens\.creaking_particle_color\]:"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                '["The Garden Awakens"].creaking_particle_color must be a strict integer in 0..16777215',
-                str(ctx.exception),
-            )
 
         # Probability chances (0.0..1.0)
         for bad_chance in ("-0.01", "1.01", "nan", "inf", "true", '"0.5"'):
             self._config_path().write_text(original, encoding="utf-8")
             self._replace_toml_kv("mob_variants_spawn_chance", bad_chance)
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(
+                ValueError, r"\[Spring to Life\.mob_variants_spawn_chance\]:"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                '["Spring to Life"].mob_variants_spawn_chance must be a finite number in 0.0..1.0',
-                str(ctx.exception),
-            )
 
         # Non-negative speed modifier (>= 0.0)
         for bad_speed in ("-0.1", "nan", "inf", "false", '"1.0"'):
             self._config_path().write_text(original, encoding="utf-8")
             self._replace_toml_kv("happy_ghast_speed_modifier", bad_speed)
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(
+                ValueError, r"\[Chase the Skies\.happy_ghast_speed_modifier\]:"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                '["Chase the Skies"].happy_ghast_speed_modifier must be a finite number >= 0.0',
-                str(ctx.exception),
-            )
 
         # Copper Age positive ints and carry amount > 1
         for bad_tick in ("0", "-10", "true", "1.5"):
             self._config_path().write_text(original, encoding="utf-8")
             self._replace_toml_kv("golem_weathering_tick_from", bad_tick)
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(
+                ValueError, r"\[Copper Age\.golem_weathering_tick_from\]:"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                '["Copper Age"].golem_weathering_tick_from must be a strict integer > 0',
-                str(ctx.exception),
-            )
 
         for bad_carry in ("1", "0", "-1", "true", "2.5"):
             self._config_path().write_text(original, encoding="utf-8")
             self._replace_toml_kv("golem_item_carry_amount", bad_carry)
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(
+                ValueError, r"\[Copper Age\.golem_item_carry_amount\]:"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                '["Copper Age"].golem_item_carry_amount must be a strict integer > 1',
-                str(ctx.exception),
-            )
 
         # Cross-key invariant: golem_weathering_tick_from <= golem_weathering_tick_to
         self._config_path().write_text(original, encoding="utf-8")

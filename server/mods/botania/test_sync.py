@@ -163,25 +163,29 @@ class BotaniaSyncTest(unittest.TestCase):
         cfg_missing_root = copy.deepcopy(VALID_CONFIG)
         del cfg_missing_root["relics"]
         self._write_config(cfg_missing_root)
-        with self.assertRaisesRegex(ValueError, "missing required keys.*relics"):
+        with self.assertRaisesRegex(ValueError, r"\[relics\]:.*Field required"):
             self.sync.validate_configs()
 
         cfg_extra_root = copy.deepcopy(VALID_CONFIG)
         cfg_extra_root["unexpectedFlag"] = True
         self._write_config(cfg_extra_root)
-        with self.assertRaisesRegex(ValueError, "unexpected keys.*unexpectedFlag"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[unexpectedFlag\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
 
         cfg_missing_table = copy.deepcopy(VALID_CONFIG)
         del cfg_missing_table["manaSpreaders"]["traceTime"]  # type: ignore[index]
         self._write_config(cfg_missing_table)
-        with self.assertRaisesRegex(ValueError, "missing required keys.*traceTime"):
+        with self.assertRaisesRegex(ValueError, r"\[manaSpreaders\.traceTime\]:.*Field required"):
             self.sync.validate_configs()
 
         cfg_extra_table = copy.deepcopy(VALID_CONFIG)
         cfg_extra_table["gardenOfGlass"]["extraKey"] = 42  # type: ignore[index]
         self._write_config(cfg_extra_table)
-        with self.assertRaisesRegex(ValueError, "unexpected keys.*extraKey"):
+        with self.assertRaisesRegex(
+            ValueError, r"\[gardenOfGlass\.extraKey\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
 
     def test_bool_type_invariants(self) -> None:
@@ -197,7 +201,7 @@ class BotaniaSyncTest(unittest.TestCase):
             cfg = copy.deepcopy(VALID_CONFIG)
             cfg[key] = "true"
             self._write_config(cfg)
-            with self.assertRaisesRegex(ValueError, f"'{key}' must be a boolean"):
+            with self.assertRaisesRegex(ValueError, rf"\[{key}\]:.*valid boolean"):
                 self.sync.validate_configs()
 
         for section, key in (
@@ -209,7 +213,7 @@ class BotaniaSyncTest(unittest.TestCase):
             cfg = copy.deepcopy(VALID_CONFIG)
             cfg[section][key] = 1  # type: ignore[index]
             self._write_config(cfg)
-            with self.assertRaisesRegex(ValueError, f"'{section}.{key}' must be a boolean"):
+            with self.assertRaisesRegex(ValueError, rf"\[{section}\.{key}\]:.*valid boolean"):
                 self.sync.validate_configs()
 
     def test_strict_int_and_range_invariants(self) -> None:
@@ -243,13 +247,15 @@ class BotaniaSyncTest(unittest.TestCase):
             cfg_not_list = copy.deepcopy(VALID_CONFIG)
             cfg_not_list["rannuncarpus"][key] = "storagedrawers"  # type: ignore[index]
             self._write_config(cfg_not_list)
-            with self.assertRaisesRegex(ValueError, f"rannuncarpus.{key}.*list of strings"):
+            with self.assertRaisesRegex(ValueError, rf"\[rannuncarpus\.{key}\]:.*valid list"):
                 self.sync.validate_configs()
 
             cfg_bad_elem = copy.deepcopy(VALID_CONFIG)
             cfg_bad_elem["rannuncarpus"][key] = [123]  # type: ignore[index]
             self._write_config(cfg_bad_elem)
-            with self.assertRaisesRegex(ValueError, rf"rannuncarpus\.{key}\[0\].*must be a string"):
+            with self.assertRaisesRegex(
+                ValueError, rf"\[rannuncarpus\.{key}\.0\]:.*valid string"
+            ):
                 self.sync.validate_configs()
 
     def test_invalid_toml_rejected(self) -> None:
