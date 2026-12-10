@@ -51,6 +51,12 @@
     },
     {
       "category": "server-client",
+      "filename": "culturaldelights-0.16.7.jar",
+      "sha256": "b4c587bf5ce53ff6381b7e36b653fab91380b3eb3bcf7bec9c295755433362a3",
+      "size": 267386
+    },
+    {
+      "category": "server-client",
       "filename": "curios-forge-5.14.1+1.20.1.jar",
       "sha256": "1e817919a35b37cf30524aaec73f0ca5130452f23f168f844854df282eb8e51f",
       "size": 398066
@@ -72,6 +78,12 @@
       "filename": "DynamicTreesTheTwilightForest-1.20.1-2.2.0.jar",
       "sha256": "303598487bc3ef8378fb57d5652111bbef6048a0fb3e67fb67d142602916c3e5",
       "size": 295107
+    },
+    {
+      "category": "server-client",
+      "filename": "ends_delight-2.6.1+forge.1.20.1.jar",
+      "sha256": "1729543f252d02aef7a9a0f685d05426c5f3abc1ae4e3b0a673ff1cb27ebf8c8",
+      "size": 264014
     },
     {
       "category": "server-client",
@@ -102,6 +114,12 @@
       "filename": "FarmersDelight-1.20.1-1.3.4.jar",
       "sha256": "34f03eb671ea1ca579b00c98e4541404cb96d1a292014aed9cc5eb45ad8afbce",
       "size": 3311051
+    },
+    {
+      "category": "server-client",
+      "filename": "farmersrespite-1.20.1-2.1.2.jar",
+      "sha256": "21c15ef71f66684cbd94080e04649741bdf2b2ea6a6d542783e8961365d090bb",
+      "size": 537307
     },
     {
       "category": "server-client",
@@ -159,6 +177,18 @@
     },
     {
       "category": "server-client",
+      "filename": "nethersdelight-1.20.1-4.0.jar",
+      "sha256": "28b072bc5c09ee889468546676c9bf0268eaa415865704bbeeb33f6a37005a30",
+      "size": 366047
+    },
+    {
+      "category": "server-client",
+      "filename": "oceansdelight-1.0.2-1.20.jar",
+      "sha256": "ea6ae6bd1459046b7d7fd2c515a80b6966ff2c629bdf22d6298f0a73432b932d",
+      "size": 90353
+    },
+    {
+      "category": "server-client",
       "filename": "PassiveSkillTree-1.20.1-BETA-0.6.14a-all.jar",
       "sha256": "284d1e962b92f262429e159d139f2f550f1e55555ede3f44dc0d42b9dad42967",
       "size": 2365949
@@ -198,6 +228,12 @@
       "filename": "tf_dnv-1.2.3.jar",
       "sha256": "f6c4780c214c098a20b5d666f8ef0b8d6e92fa67a36f68f8259de1d9a12ed6f8",
       "size": 257178
+    },
+    {
+      "category": "server-client",
+      "filename": "twilightdelight-2.2.10.jar",
+      "sha256": "b1870007d5d09daa51bbfeb187c0eceaf5d574ab26a66bd01469c12ce9de01d8",
+      "size": 1754788
     },
     {
       "category": "server-client",

@@ -1,0 +1,6 @@
+slug = "farmersrespite_kettle_fix"
+description = "Fix Farmer's Respite kettle not dropping when broken"
+pack_format = 15
+mode = "static"
+required_mods = ["farmersrespite"]
+reload_scope = "reload"

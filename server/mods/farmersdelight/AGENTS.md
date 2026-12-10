@@ -3,7 +3,7 @@
 ## 1. Configuration Scope (`server/mods/farmersdelight/configs/`)
 - Edit Farmer's Delight configuration directly inside `server/mods/farmersdelight/configs/`:
   - `config/farmersdelight-common.toml` — Forge common configuration covering villager/trader trades, rope reeling, canvas sign dark-background dyes, farming/rich soil/tomato vine ropes, crafting/recipe book/cutting board Fortune bonus, vanilla soup & pumpkin pie & dispenser overrides, world generation loot/villages, and tomato rope permanence debug behavior.
-- For full section/key schemas, valid ranges, and operational notes, activate the [`farmersdelight-config` skill](file:///home/wakaria/dev/minecraft-server/server/mods/farmersdelight/.agents/skills/farmersdelight-config/SKILL.md).
+- For full section/key schemas, valid ranges, and operational notes, activate the [`farmersdelight-config` skill](./.agents/skills/farmersdelight-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Valid Forge TOML Syntax & Ranges:**
