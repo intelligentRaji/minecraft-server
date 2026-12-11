@@ -3,6 +3,12 @@
   "mods": [
     {
       "category": "server-client",
+      "filename": "architectury-9.2.14-forge.jar",
+      "sha256": "218b471d0b8a1f6cda14cfc1beb9eeb0df54304500acc6c5613d9b88ec65d9af",
+      "size": 580602
+    },
+    {
+      "category": "server-client",
       "filename": "AttributeFix-Forge-1.20.1-21.0.5.jar",
       "sha256": "43ccfd91c1a24d1b3c9d3ccf2dd6a86e9f0c2ba442b111a2238fbff3cf88af11",
       "size": 19499
@@ -36,6 +42,12 @@
       "filename": "CodeChickenLib-1.20.1-4.4.0.528-universal.jar",
       "sha256": "754240e1cd05caaf511a808ddf6fc74ece68a8fca7d94548d9ac967287f7960d",
       "size": 1473536
+    },
+    {
+      "category": "server-client",
+      "filename": "copycats-3.0.10+mc.1.20.1-forge.jar",
+      "sha256": "684a7a65a576d84bee4250b3cc10ddcaa66958cee05b541b1cd99df8bdc0185e",
+      "size": 2003713
     },
     {
       "category": "server-client",
@@ -243,6 +255,12 @@
     },
     {
       "category": "server-client",
+      "filename": "supermartijn642configlib-1.1.8-forge-mc1.20.jar",
+      "sha256": "bea425ef7e9cd27a7fc0f4b89e00cbd0a1ee050f071ecaa9f28f7238f400f0a3",
+      "size": 206584
+    },
+    {
+      "category": "server-client",
       "filename": "TerraBlender-forge-1.20.1-3.0.1.11.jar",
       "sha256": "63da472e55998162159ef3038ee9561bf5c23a4430e4155301cbecbf65d1e80a",
       "size": 107575
@@ -294,6 +312,12 @@
       "filename": "ferritecore-6.0.1-forge.jar",
       "sha256": "9c2c9396a49e796d88497758caa4637d2bcbb433c318e2dd9cebcffbaf0f6c54",
       "size": 123034
+    },
+    {
+      "category": "server-only",
+      "filename": "grieflogger-1.2.4-1.20.1-forge.jar",
+      "sha256": "5c416c2158c4f3b3a257a0e9d1dafa73e11830464a71548df9e4173ae60f9794",
+      "size": 19001735
     },
     {
       "category": "server-only",
