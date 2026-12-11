@@ -158,72 +158,59 @@ class CollectiveSyncTest(unittest.TestCase):
 
         # Root is a list instead of JSON object
         self._write_config([])
-        with self.assertRaises(ValueError) as ctx_root_type:
+        with self.assertRaisesRegex(ValueError, r"\[<root>\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("expected a mapping/table", str(ctx_root_type.exception))
-        self.assertIn(
-            "Collective JSON root must declare all 13 documented setting objects",
-            str(ctx_root_type.exception),
-        )
 
         # Missing required root key
         missing_root = copy.deepcopy(base)
         del missing_root["serverLanguage"]
         self._write_config(missing_root)
-        with self.assertRaises(ValueError) as ctx_missing_key:
+        with self.assertRaisesRegex(ValueError, r"\[serverLanguage\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['serverLanguage']", str(ctx_missing_key.exception))
-        self.assertIn("Serilum's config parser", str(ctx_missing_key.exception))
 
         # Unexpected extra root key
         extra_root = copy.deepcopy(base)
         extra_root["rogueSetting"] = {"value": True}
         self._write_config(extra_root)
-        with self.assertRaises(ValueError) as ctx_extra_key:
+        with self.assertRaisesRegex(ValueError, r"\[rogueSetting\]:.*Extra inputs are not permitted"):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['rogueSetting']", str(ctx_extra_key.exception))
 
         # Non-string root '//' comment
         bad_root_comment = copy.deepcopy(base)
         bad_root_comment["//"] = 123
         self._write_config(bad_root_comment)
-        with self.assertRaises(ValueError) as ctx_root_comment:
+        with self.assertRaisesRegex(ValueError, r"\[//\]:.*valid string"):
             self.sync.validate_configs()
-        self.assertIn("[root].'//' invariant violation", str(ctx_root_comment.exception))
-        self.assertIn("Serilum's JSON comment metadata remains valid", str(ctx_root_comment.exception))
 
         # Entry is not a dict
         bad_entry_type = copy.deepcopy(base)
         bad_entry_type["enableUpdateChecker"] = True
         self._write_config(bad_entry_type)
-        with self.assertRaises(ValueError) as ctx_entry_type:
+        with self.assertRaisesRegex(ValueError, r"\[enableUpdateChecker\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("[enableUpdateChecker]: expected a mapping/table", str(ctx_entry_type.exception))
-        self.assertIn("Each Collective setting entry must be a JSON object", str(ctx_entry_type.exception))
 
         # Entry missing 'value'
         missing_value = copy.deepcopy(base)
         del missing_value["enableUpdateChecker"]["value"]
         self._write_config(missing_value)
-        with self.assertRaises(ValueError) as ctx_missing_val:
+        with self.assertRaisesRegex(ValueError, r"\[enableUpdateChecker\.value\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['value']", str(ctx_missing_val.exception))
 
         # Entry unexpected extra key
         extra_entry_key = copy.deepcopy(base)
         extra_entry_key["enableUpdateChecker"]["default"] = True
         self._write_config(extra_entry_key)
-        with self.assertRaises(ValueError) as ctx_extra_entry_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[enableUpdateChecker\.default\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['default']", str(ctx_extra_entry_key.exception))
 
         # Non-string entry '//' comment
         bad_entry_comment = copy.deepcopy(base)
         bad_entry_comment["enableUpdateChecker"]["//"] = ["not", "a", "str"]
         self._write_config(bad_entry_comment)
-        with self.assertRaises(ValueError) as ctx_entry_comment:
+        with self.assertRaisesRegex(ValueError, r"\[enableUpdateChecker\.//\]:.*valid string"):
             self.sync.validate_configs()
-        self.assertIn("[enableUpdateChecker].'//' invariant violation", str(ctx_entry_comment.exception))
 
     def test_value_type_range_and_enum_violations_raise_value_error(self) -> None:
         """All bool, strict int range, locale regex, string, and enum violations raise ValueError with rationale."""
@@ -245,22 +232,16 @@ class CollectiveSyncTest(unittest.TestCase):
                 mutated = copy.deepcopy(base)
                 mutated[key]["value"] = bad_bool
                 self._write_config(mutated)
-                with self.assertRaises(ValueError) as ctx_bool:
+                with self.assertRaisesRegex(ValueError, rf"\[{key}\.value\]:.*valid boolean"):
                     self.sync.validate_configs()
-                msg = str(ctx_bool.exception)
-                self.assertIn(f"[{key}].value invariant violation: must be a strict JSON boolean", msg)
-                self.assertIn("Collective deserializes this flag", msg)
 
         # disabledSerilumMods rejects non-strings
         for bad_mods in (123, True, ["doubledoors"], None):
             mutated = copy.deepcopy(base)
             mutated["disabledSerilumMods"]["value"] = bad_mods
             self._write_config(mutated)
-            with self.assertRaises(ValueError) as ctx_str:
+            with self.assertRaisesRegex(ValueError, r"\[disabledSerilumMods\.value\]:.*valid string"):
                 self.sync.validate_configs()
-            msg = str(ctx_str.exception)
-            self.assertIn("[disabledSerilumMods].value invariant violation: must be a string", msg)
-            self.assertIn("disabled Serilum mod list string", msg)
 
         # Integer range keys reject bools, floats, strings, and out-of-range ints
         for key, bad_values in (
@@ -271,33 +252,24 @@ class CollectiveSyncTest(unittest.TestCase):
                 mutated = copy.deepcopy(base)
                 mutated[key]["value"] = bad_int
                 self._write_config(mutated)
-                with self.assertRaises(ValueError) as ctx_int:
+                with self.assertRaisesRegex(ValueError, rf"\[{key}\.value\]:"):
                     self.sync.validate_configs()
-                msg = str(ctx_int.exception)
-                self.assertIn(f"[{key}].value invariant violation: must be a strict integer in", msg)
-                self.assertIn("remain safe and well-defined on server startup", msg)
 
         # serverLanguage rejects invalid locale strings and non-strings
         for bad_locale in ("", "EN_US", "en-us", "en__us", "_en_us", "en_us_", "en_us\n", 123, True):
             mutated = copy.deepcopy(base)
             mutated["serverLanguage"]["value"] = bad_locale
             self._write_config(mutated)
-            with self.assertRaises(ValueError) as ctx_loc:
+            with self.assertRaisesRegex(ValueError, r"\[serverLanguage\.value\]:"):
                 self.sync.validate_configs()
-            msg = str(ctx_loc.exception)
-            self.assertIn("[serverLanguage].value invariant violation: must be a non-empty Minecraft locale code", msg)
-            self.assertIn("resolves server-side Serilum mod translations deterministically", msg)
 
         # itemNameTranslationMode rejects invalid enum values
         for bad_mode in ("", "AUTO", "hybrid", 1, None):
             mutated = copy.deepcopy(base)
             mutated["itemNameTranslationMode"]["value"] = bad_mode
             self._write_config(mutated)
-            with self.assertRaises(ValueError) as ctx_mode:
+            with self.assertRaisesRegex(ValueError, r"\[itemNameTranslationMode\.value\]:"):
                 self.sync.validate_configs()
-            msg = str(ctx_mode.exception)
-            self.assertIn("[itemNameTranslationMode].value invariant violation: must be one of", msg)
-            self.assertIn("only supports 'auto', 'server', and 'client'", msg)
 
     def test_forbidden_files_dirs_suffixes_symlinks_and_secrets_rejected(self) -> None:
         """Forbidden sibling/runtime names, dirs, suffixes, symlinks, and secrets raise ValueError."""

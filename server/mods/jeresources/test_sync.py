@@ -198,18 +198,18 @@ class JeResourcesSyncTest(unittest.TestCase):
         missing_key = dict(VALID_JER_CONFIG)
         del missing_key["disableLootManagerReloading"]
         common_path.write_text(format_toml(missing_key), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing:
+        with self.assertRaisesRegex(
+            ValueError, r"\[disableLootManagerReloading\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['disableLootManagerReloading']", str(ctx_missing.exception))
-        self.assertIn("all 8 static keys", str(ctx_missing.exception))
 
         extra_key = dict(VALID_JER_CONFIG)
         extra_key["extraSetting"] = True
         common_path.write_text(format_toml(extra_key), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_extra:
+        with self.assertRaisesRegex(
+            ValueError, r"\[extraSetting\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extraSetting']", str(ctx_extra.exception))
-        self.assertIn("all 8 static keys", str(ctx_extra.exception))
 
     def test_grid_bounds_and_strict_types_enforced(self) -> None:
         """Out-of-range grid ints, bool-as-int, and wrong types must raise ValueError with rationale."""
@@ -220,37 +220,31 @@ class JeResourcesSyncTest(unittest.TestCase):
                 bad_cfg = dict(VALID_JER_CONFIG)
                 bad_cfg[grid_key] = bad_val
                 main_path.write_text(format_toml(bad_cfg), encoding="utf-8")
-                with self.assertRaises(ValueError) as ctx:
+                with self.assertRaisesRegex(ValueError, rf"\[{grid_key}\]:"):
                     self.sync.validate_configs()
-                msg = str(ctx.exception)
-                self.assertIn(f"'{grid_key}' must be an integer in range 1..4", msg)
-                self.assertIn("grid layout", msg)
 
         for bool_key in ("diyData", "showDevData", "disableLootManagerReloading"):
             bad_cfg = dict(VALID_JER_CONFIG)
             bad_cfg[bool_key] = 1
             main_path.write_text(format_toml(bad_cfg), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(ValueError, rf"\[{bool_key}\]:.*valid boolean"):
                 self.sync.validate_configs()
-            self.assertIn(f"'{bool_key}' must be a boolean", str(ctx.exception))
 
         for str_list_key in ("enchantsBlacklist", "hiddenTabs"):
             bad_cfg = dict(VALID_JER_CONFIG)
             bad_cfg[str_list_key] = [123]
             main_path.write_text(format_toml(bad_cfg), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(
+                ValueError, rf"\[{str_list_key}\.0\]:.*valid string"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(f"'{str_list_key}' must be a list of strings", str(ctx.exception))
 
         for bad_dims in ([True], ["minecraft:the_nether"], -11):
             bad_cfg = dict(VALID_JER_CONFIG)
             bad_cfg["dimensionsBlacklist"] = bad_dims
             main_path.write_text(format_toml(bad_cfg), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaisesRegex(ValueError, r"\[dimensionsBlacklist"):
                 self.sync.validate_configs()
-            msg = str(ctx.exception)
-            self.assertIn("'dimensionsBlacklist' must be a list of integers", msg)
-            self.assertIn("booleans are rejected", msg)
 
     def test_secret_guards_reject_credentials(self) -> None:
         """Secret patterns or credential keys in configs/ must fail validation."""

@@ -170,43 +170,36 @@ class JeiSyncTest(unittest.TestCase):
     def test_missing_section_raises_value_error(self) -> None:
         """An INI file missing [permissions] section must raise ValueError."""
         self._write_default("# Just comments, no section\n")
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[permissions\]:.*Field required"):
             self.sync.validate_configs()
-        msg = str(ctx.exception)
-        self.assertIn("missing required keys ['permissions']", msg)
-        self.assertIn("mezz_config deserializes server cheat permissions", msg)
 
     def test_extra_section_raises_value_error(self) -> None:
         """An INI file with an extraneous section must raise ValueError."""
         bad_ini = format_ini(VALID_PERMISSIONS, extra_sections={"rogue": {"key": "val"}})
         self._write_server(bad_ini)
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[rogue\]:.*Extra inputs are not permitted"):
             self.sync.validate_configs()
-        msg = str(ctx.exception)
-        self.assertIn("unexpected keys ['rogue']", msg)
-        self.assertIn("mezz_config deserializes server cheat permissions", msg)
 
     def test_missing_permission_key_raises_value_error(self) -> None:
         """A missing cheat permission key must raise ValueError."""
         bad_perms = copy.deepcopy(VALID_PERMISSIONS)
         del bad_perms["enableCheatModeForGive"]
         self._write_default(format_ini(bad_perms))
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError, r"\[permissions\.enableCheatModeForGive\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        msg = str(ctx.exception)
-        self.assertIn("missing required keys ['enableCheatModeForGive']", msg)
-        self.assertIn("cheat mode access is explicitly and deterministically configured", msg)
 
     def test_extra_permission_key_raises_value_error(self) -> None:
         """An extraneous cheat permission key must raise ValueError."""
         bad_perms = copy.deepcopy(VALID_PERMISSIONS)
         bad_perms["enableCheatModeForEveryone"] = "true"
         self._write_server(format_ini(bad_perms))
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(
+            ValueError,
+            r"\[permissions\.enableCheatModeForEveryone\]:.*Extra inputs are not permitted",
+        ):
             self.sync.validate_configs()
-        msg = str(ctx.exception)
-        self.assertIn("unexpected keys ['enableCheatModeForEveryone']", msg)
-        self.assertIn("cheat mode access is explicitly and deterministically configured", msg)
 
     def test_non_boolean_value_raises_value_error(self) -> None:
         """Cheat permission values must be strict boolean strings ('true' or 'false')."""
@@ -217,7 +210,7 @@ class JeiSyncTest(unittest.TestCase):
             with self.assertRaises(ValueError) as ctx:
                 self.sync.validate_configs()
             msg = str(ctx.exception)
-            self.assertIn("invariant violation: must be a strict boolean string ('true' or 'false')", msg)
+            self.assertIn("must be a strict boolean string ('true' or 'false')", msg)
             self.assertIn("controlling whether JEI cheat mode is granted", msg)
 
     def test_consistency_drift_raises_value_error(self) -> None:

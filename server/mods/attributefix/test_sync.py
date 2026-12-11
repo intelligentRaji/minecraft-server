@@ -157,23 +157,22 @@ class AttributeFixSyncTest(unittest.TestCase):
 
         # 1. Non-dict root
         cfg_path.write_text('["not", "an", "object"]', encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_root:
+        with self.assertRaisesRegex(ValueError, r"\[<root>\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("expected a mapping/table", str(ctx_root.exception))
 
         # 2. Unexpected top-level key
         bad_top = dict(orig)
         bad_top["runtime_players"] = {}
         cfg_path.write_text(json.dumps(bad_top), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_top:
+        with self.assertRaisesRegex(
+            ValueError, r"\[runtime_players\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['runtime_players']", str(ctx_top.exception))
 
         # 3. Non-dict attributes
         cfg_path.write_text(json.dumps({"attributes": []}), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_attrs_type:
+        with self.assertRaisesRegex(ValueError, r"\[attributes\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("'attributes' must be a JSON object", str(ctx_attrs_type.exception))
 
         # 4. Empty attribute ID key
         cfg_path.write_text(
@@ -190,9 +189,10 @@ class AttributeFixSyncTest(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_empty_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[attributes\..*\]:.*non-empty, non-whitespace string"
+        ):
             self.sync.validate_configs()
-        self.assertIn("must be a non-empty string resource-location ID", str(ctx_empty_key.exception))
 
         # 5. Non-bool enabled (strict bool check rejects int 1)
         cfg_path.write_text(
@@ -209,11 +209,12 @@ class AttributeFixSyncTest(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_bool:
+        with self.assertRaisesRegex(
+            ValueError, r"\[attributes\.minecraft:generic\.max_health\.enabled\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("expected a strict boolean", str(ctx_bool.exception))
 
-        # 6. Non-numeric bound field (bool True rejected by is_finite_number)
+        # 6. Non-numeric bound field (bool True rejected by FiniteNumber)
         cfg_path.write_text(
             json.dumps(
                 {
@@ -228,9 +229,10 @@ class AttributeFixSyncTest(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_num:
+        with self.assertRaisesRegex(
+            ValueError, r"\[attributes\.minecraft:generic\.max_health\.min\.default\]:.*valid number"
+        ):
             self.sync.validate_configs()
-        self.assertIn("expected a finite number", str(ctx_num.exception))
 
         # 7. min.default > max.default
         cfg_path.write_text(

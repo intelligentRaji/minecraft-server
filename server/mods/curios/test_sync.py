@@ -219,24 +219,22 @@ class CuriosSyncTest(unittest.TestCase):
         self.assertIn("invalid TOML", str(ctx_toml.exception))
 
         self._write_common({})
-        with self.assertRaises(ValueError) as ctx_missing:
+        with self.assertRaisesRegex(ValueError, r"\[slots\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['slots']", str(ctx_missing.exception))
 
         self._write_common({"slots": [], "extraKey": True})
-        with self.assertRaises(ValueError) as ctx_extra:
+        with self.assertRaisesRegex(
+            ValueError, r"\[extraKey\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extraKey']", str(ctx_extra.exception))
 
         self._write_common({"slots": "ring"})
-        with self.assertRaises(ValueError) as ctx_not_list:
+        with self.assertRaisesRegex(ValueError, r"\[slots\]:.*valid list"):
             self.sync.validate_configs()
-        self.assertIn("'slots' must be a list of strings", str(ctx_not_list.exception))
 
         self._write_common({"slots": ["id=ring;size=2", 42]})
-        with self.assertRaises(ValueError) as ctx_bad_elem:
+        with self.assertRaisesRegex(ValueError, r"\[slots\.1\]:.*valid string"):
             self.sync.validate_configs()
-        self.assertIn("'slots' must be a list of strings", str(ctx_bad_elem.exception))
 
         self._write_common({"slots": ["id=ring;size=2"]})
         self.sync.validate_configs()
@@ -246,33 +244,35 @@ class CuriosSyncTest(unittest.TestCase):
         missing_root = copy.deepcopy(VALID_SERVER)
         del missing_root["keepCurios"]
         self._write_server(missing_root)
-        with self.assertRaises(ValueError) as ctx_mr:
+        with self.assertRaisesRegex(ValueError, r"\[keepCurios\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['keepCurios']", str(ctx_mr.exception))
 
         extra_root = copy.deepcopy(VALID_SERVER)
         extra_root["unexpected"] = 1
         self._write_server(extra_root)
-        with self.assertRaises(ValueError) as ctx_er:
+        with self.assertRaisesRegex(
+            ValueError, r"\[unexpected\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['unexpected']", str(ctx_er.exception))
 
         for bad_keep in ("ALWAYS", 123, True):
             bad_enum = copy.deepcopy(VALID_SERVER)
             bad_enum["keepCurios"] = bad_keep
             self._write_server(bad_enum)
-            with self.assertRaises(ValueError) as ctx_enum:
+            with self.assertRaisesRegex(
+                ValueError, r"\[keepCurios\]:.*'ON', 'DEFAULT' or 'OFF'"
+            ):
                 self.sync.validate_configs()
-            self.assertIn("'keepCurios' must be one of", str(ctx_enum.exception))
 
         bad_bool = copy.deepcopy(VALID_SERVER)
         menu = bad_bool["menu"]
         assert isinstance(menu, dict)
         menu["enableLegacyMenu"] = "false"
         self._write_server(bad_bool)
-        with self.assertRaises(ValueError) as ctx_bool:
+        with self.assertRaisesRegex(
+            ValueError, r"\[menu\.enableLegacyMenu\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("'menu.enableLegacyMenu' must be a boolean", str(ctx_bool.exception))
 
         for key, bad_vals in (
             ("minimumColumns", (True, 0, 9)),
@@ -283,9 +283,10 @@ class CuriosSyncTest(unittest.TestCase):
                 exp = bad_range["menu"]["experimental"]  # type: ignore[index]
                 exp[key] = bad_val
                 self._write_server(bad_range)
-                with self.assertRaises(ValueError) as ctx_range:
+                with self.assertRaisesRegex(
+                    ValueError, rf"\[menu\.experimental\.{key}\]:"
+                ):
                     self.sync.validate_configs()
-                self.assertIn(f"[menu.experimental].{key} invariant violation", str(ctx_range.exception))
 
     def test_secret_guards_reject_credentials(self) -> None:
         """Secret patterns or credential keys in configs/ must fail validation."""

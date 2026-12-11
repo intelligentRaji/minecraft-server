@@ -37,11 +37,14 @@ lint: ## Run Ruff and Pyright checks across the repository
 	uv run ruff check .
 	uv run pyright
 
-test: ## Run server, bridge, per-mod, CI, modsync-api, and client unit tests
+test: ## Run server, bridge, per-mod, datapack, CI, modsync-api, and client unit tests
 	python3 -m unittest discover -s server/sync_mods/tests -p "test_*.py" -v
 	python3 -m unittest discover -s server/sync_mod_configurations/tests -p "test_*.py" -v
-	python3 -m unittest discover -s server/mods/_bridge/tests -p "test_*.py" -v
-	python3 -m unittest server/mods/*/test_sync.py
+	uv --directory server run --no-sync python -m unittest discover -s mods/_bridge/tests -p "test_*.py" -v
+	cd server && uv run --no-sync python -m unittest mods/*/test_sync.py
+	uv --directory server run --no-sync python -m unittest discover -s sync_datapacks/tests -p "test_*.py" -v
+	uv --directory server run --no-sync python -m unittest discover -s datapacks/_bridge/tests -p "test_*.py" -v
+	cd server && uv run --no-sync python -m unittest datapacks/*/test_sync.py
 	python3 -m unittest discover -s ci/tests -p "test_*.py" -v
 	python3 -m unittest discover -s builder/tests -p "test_*.py" -v
 	uv --directory modsync_api run pytest -v

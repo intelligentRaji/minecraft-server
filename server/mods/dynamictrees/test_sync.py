@@ -187,28 +187,28 @@ class DynamicTreesSyncTest(unittest.TestCase):
         self.assertIn("invalid TOML", str(ctx_toml.exception))
 
         common_path.write_text(original + "\n[extra]\na = 1\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_extra_table:
+        with self.assertRaisesRegex(
+            ValueError, r"\[extra\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra']", str(ctx_extra_table.exception))
 
         common_path.write_text(
             original.replace("replaceVanillaSapling = false", 'replaceVanillaSapling = "false"'),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_bool:
+        with self.assertRaisesRegex(
+            ValueError, r"\[vanilla\.replaceVanillaSapling\]:.*valid boolean"
+        ):
             self.sync.validate_configs()
-        self.assertIn("[vanilla].replaceVanillaSapling invariant violation: must be a boolean", str(ctx_bool.exception))
 
         common_path.write_text(
             original.replace('biocharBrewingBase = "thick"', 'biocharBrewingBase = "   "'),
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_str:
+        with self.assertRaisesRegex(
+            ValueError, r"\[misc\.biocharBrewingBase\]:.*non-empty"
+        ):
             self.sync.validate_configs()
-        self.assertIn(
-            "[misc].biocharBrewingBase invariant violation: must be a non-empty string",
-            str(ctx_str.exception),
-        )
 
     def test_server_enums_ranges_and_types_enforced(self) -> None:
         """Server TOML must enforce root/table ranges, enum values, blacklist types, and strict bools."""
@@ -218,65 +218,47 @@ class DynamicTreesSyncTest(unittest.TestCase):
         for bad_val in ("-1", "4097", "true"):
             self._server_path().write_text(original, encoding="utf-8")
             self._replace_server_line("growthFolding", bad_val)
-            with self.assertRaises(ValueError) as ctx_gf:
+            with self.assertRaisesRegex(ValueError, r"\[growthFolding\]:"):
                 self.sync.validate_configs()
-            self.assertIn("growthFolding invariant violation: must be an integer in [0, 4096]", str(ctx_gf.exception))
 
         # [seeds].leavesSeedDropRate range (0.0..64.0)
         self._server_path().write_text(original, encoding="utf-8")
         self._replace_server_line("leavesSeedDropRate", "65.0")
-        with self.assertRaises(ValueError) as ctx_seed_rate:
+        with self.assertRaisesRegex(ValueError, r"\[seeds\.leavesSeedDropRate\]:"):
             self.sync.validate_configs()
-        self.assertIn(
-            "[seeds].leavesSeedDropRate invariant violation: must be a finite number in [0.0, 64.0]",
-            str(ctx_seed_rate.exception),
-        )
 
         # [seeds].timeToLive range (0..6000)
         self._server_path().write_text(original, encoding="utf-8")
         self._replace_server_line("timeToLive", "6001")
-        with self.assertRaises(ValueError) as ctx_ttl:
+        with self.assertRaisesRegex(ValueError, r"\[seeds\.timeToLive\]:"):
             self.sync.validate_configs()
-        self.assertIn("[seeds].timeToLive invariant violation: must be an integer in [0, 6000]", str(ctx_ttl.exception))
 
         # [trees].swampOaksInWater enum
         self._server_path().write_text(original, encoding="utf-8")
         self._replace_server_line("swampOaksInWater", '"FLOATING"')
-        with self.assertRaises(ValueError) as ctx_swamp:
+        with self.assertRaisesRegex(ValueError, r"\[trees\.swampOaksInWater\]:"):
             self.sync.validate_configs()
-        self.assertIn(
-            "[trees].swampOaksInWater invariant violation: must be one of {DISABLED, ROOTED, SUNK}",
-            str(ctx_swamp.exception),
-        )
 
         # [interaction].axeDamageMode enum
         self._server_path().write_text(original, encoding="utf-8")
         self._replace_server_line("axeDamageMode", '"DURABILITY"')
-        with self.assertRaises(ValueError) as ctx_axe:
+        with self.assertRaisesRegex(ValueError, r"\[interaction\.axeDamageMode\]:"):
             self.sync.validate_configs()
-        self.assertIn(
-            "[interaction].axeDamageMode invariant violation: must be one of {THICKNESS, VANILLA, VOLUME}",
-            str(ctx_axe.exception),
-        )
 
         # [world].dimensionsBlacklist list of non-empty strings
         for bad_list in ('"minecraft:the_nether"', "[123]", '[""]'):
             self._server_path().write_text(original, encoding="utf-8")
             self._replace_server_line("dimensionsBlacklist", bad_list)
-            with self.assertRaises(ValueError) as ctx_bl:
+            with self.assertRaisesRegex(
+                ValueError, r"\[world\.dimensionsBlacklist(?:\.0)?\]:"
+            ):
                 self.sync.validate_configs()
-            self.assertIn(
-                "[world].dimensionsBlacklist invariant violation: "
-                "must be a list of non-empty dimension registry name strings",
-                str(ctx_bl.exception),
-            )
 
         # [debug].debug strict bool
         self._server_path().write_text(original, encoding="utf-8")
         self._replace_server_line("debug", "1")
-        with self.assertRaises(ValueError) as ctx_dbg:
+        with self.assertRaisesRegex(ValueError, r"\[debug\.debug\]:.*valid boolean"):
             self.sync.validate_configs()
-        self.assertIn("[debug].debug invariant violation: must be a boolean", str(ctx_dbg.exception))
 
     def test_secret_guards_reject_credentials(self) -> None:
         """Secret patterns or credential keys in configs/ must fail validation."""

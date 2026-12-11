@@ -23,6 +23,11 @@ MODS_DIR = MOD_DIR.parent
 if str(MODS_DIR) not in sys.path:
     sys.path.insert(0, str(MODS_DIR))
 
+from chickenchunks.schema import (  # noqa: E402
+    EXPECTED_TYPE_PREFIXES,
+    ChickenChunksStaticConfig,
+)
+
 from _bridge import (  # noqa: E402
     DEFAULT_FORBIDDEN_SUFFIXES,
     atomic_write_bytes,
@@ -32,6 +37,7 @@ from _bridge import (  # noqa: E402
     run_sync_cli,
     scan_text_for_secrets,
     sha256_bytes,
+    validate_pydantic_model,
 )
 
 REPO_ROOT = MODS_DIR.parent
@@ -49,19 +55,6 @@ DEFAULT_PLAYER_RESTRICTIONS_SECTION = (
     '"playerRestrictions" {\n'
     "}"
 )
-
-MAX_OFFLINE_TIMEOUT_MINUTES = 60
-MAX_TOTAL_ALLOWED_CHUNKS = 25
-MAX_CHUNKS_PER_LOADER = 25
-
-STATIC_KEY_SPECS: dict[str, tuple[str, str]] = {
-    "opsBypassRestrictions": ("B", "bool"),
-    "opsAccessAllLoaders": ("B", "bool"),
-    "allowOffline": ("B", "bool"),
-    "offlineTimeout": ("I", "non_neg_int"),
-    "totalAllowedChunks": ("I", "non_neg_int"),
-    "chunksPerLoader": ("I", "non_neg_int"),
-}
 
 FORBIDDEN_NAMES: frozenset[str] = frozenset({
     "chickenchunks",
@@ -219,15 +212,10 @@ def _validate_static_entries(parsed: ParsedCfg, rel: str) -> list[str]:
             )
 
     seen_keys: dict[str, CfgEntry] = {}
+    parsed_values: dict[str, object] = {}
     for entry in parsed.entries:
         if entry.key == RUNTIME_BLOCK_NAME:
             errors.append(runtime_isolation_msg)
-            continue
-        if entry.key not in STATIC_KEY_SPECS:
-            errors.append(
-                f"{rel} schema violation: unexpected key '{entry.key}' at line {entry.line_number} "
-                f"(allowed static keys: {', '.join(STATIC_KEY_SPECS)})"
-            )
             continue
         if entry.key in seen_keys:
             errors.append(
@@ -237,79 +225,35 @@ def _validate_static_entries(parsed: ParsedCfg, rel: str) -> list[str]:
             continue
         seen_keys[entry.key] = entry
 
-    for key, (expected_prefix, kind) in STATIC_KEY_SPECS.items():
-        entry = seen_keys.get(key)
-        if entry is None:
-            errors.append(
-                f"{rel} schema violation: missing required static administrator key '{key}' "
-                "(all 6 ChickenChunks chunkloading policy keys must be explicitly declared in configs/)"
-            )
+        expected_prefix = EXPECTED_TYPE_PREFIXES.get(entry.key)
+        if expected_prefix is None:
+            parsed_values[entry.key] = entry.value
             continue
 
         if entry.type_prefix != expected_prefix:
             errors.append(
-                f"{rel} type violation: '{key}' must use CodeChickenLib type prefix '{expected_prefix}:' "
-                f"(got {entry.type_prefix!r}) so CodeChickenLib deserializes the setting cleanly on startup."
+                f"{rel} type violation: '{entry.key}' must use CodeChickenLib type prefix "
+                f"'{expected_prefix}:' (got {entry.type_prefix!r}) so CodeChickenLib "
+                "deserializes the setting cleanly on startup."
             )
             continue
 
-        if kind == "bool" and entry.value not in {"true", "false"}:
-            errors.append(
-                f"{rel} value violation: boolean key '{key}' must be 'true' or 'false' "
-                f"(got {entry.value!r}) so ChickenChunks chunkloading policy parses deterministically."
-            )
-            continue
-        if kind == "non_neg_int" and (not re.fullmatch(r"-?\d+", entry.value) or int(entry.value) < 0):
-            errors.append(
-                f"{rel} value violation: integer key '{key}' must be a non-negative integer >= 0 "
-                f"(got {entry.value!r}) so chunkloading limits and logout timeouts remain well-defined."
-            )
-            continue
+        if expected_prefix == "B":
+            if entry.value == "true":
+                parsed_values[entry.key] = True
+            elif entry.value == "false":
+                parsed_values[entry.key] = False
+            else:
+                parsed_values[entry.key] = entry.value
+        elif expected_prefix == "I":
+            if re.fullmatch(r"-?\d+", entry.value):
+                parsed_values[entry.key] = int(entry.value)
+            else:
+                parsed_values[entry.key] = entry.value
 
-        if key == "opsBypassRestrictions" and entry.value != "false":
-            errors.append(
-                f"{rel} invariant violation: opsBypassRestrictions must be 'false' "
-                f"(got {entry.value!r}) so OP players remain subject to the server's chunkloading caps."
-            )
-        elif key == "allowOffline" and entry.value != "false":
-            errors.append(
-                f"{rel} invariant violation: allowOffline must be 'false' "
-                f"(got {entry.value!r}) so chunkloaders unload when their owner is offline to protect server TPS/RAM."
-            )
-        elif key == "offlineTimeout" and int(entry.value) > MAX_OFFLINE_TIMEOUT_MINUTES:
-            errors.append(
-                f"{rel} invariant violation: offlineTimeout must be in 0..{MAX_OFFLINE_TIMEOUT_MINUTES} minutes "
-                f"(got {entry.value!r}) to prevent excessive post-logout chunk retention."
-            )
-        elif key == "totalAllowedChunks":
-            total_chunks = int(entry.value)
-            if total_chunks < 1 or total_chunks > MAX_TOTAL_ALLOWED_CHUNKS:
-                errors.append(
-                    f"{rel} invariant violation: totalAllowedChunks must be in 1..{MAX_TOTAL_ALLOWED_CHUNKS} "
-                    f"(got {entry.value!r}) to cap per-player chunkloading within the 6G server budget."
-                )
-        elif key == "chunksPerLoader":
-            per_loader = int(entry.value)
-            if per_loader < 1 or per_loader > MAX_CHUNKS_PER_LOADER:
-                errors.append(
-                    f"{rel} invariant violation: chunksPerLoader must be in 1..{MAX_CHUNKS_PER_LOADER} "
-                    f"(got {entry.value!r}) to cap each ChunkLoader at a 5x5 area (25 chunks)."
-                )
-
-    total_entry = seen_keys.get("totalAllowedChunks")
-    loader_entry = seen_keys.get("chunksPerLoader")
-    if (
-        total_entry is not None
-        and loader_entry is not None
-        and total_entry.type_prefix == "I"
-        and loader_entry.type_prefix == "I"
-        and re.fullmatch(r"\d+", total_entry.value)
-        and re.fullmatch(r"\d+", loader_entry.value)
-        and int(loader_entry.value) > int(total_entry.value)
-    ):
-        errors.append(
-            f"{rel} invariant violation: chunksPerLoader ({loader_entry.value}) must not exceed "
-            f"totalAllowedChunks ({total_entry.value}) so a single loader fits within a player's chunk quota."
+    if not errors:
+        errors.extend(
+            validate_pydantic_model(parsed_values, ChickenChunksStaticConfig, rel)
         )
 
     return errors

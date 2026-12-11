@@ -1,0 +1,1 @@
+../../.agents/plugins/minecraft-ops/rules/minecraft-server-operations.md

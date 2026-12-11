@@ -11,6 +11,7 @@ MODS_DIR = Path(__file__).resolve().parent.parent.parent
 if str(MODS_DIR) not in sys.path:
     sys.path.insert(0, str(MODS_DIR))
 
+from _bridge.schema import StrictModConfigModel  # noqa: E402
 from _bridge.validation import validate_static_configs  # noqa: E402
 
 
@@ -58,6 +59,34 @@ class BridgeValidationTest(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx_ini:
             validate_static_configs(configs, static_files, validators)
         self.assertIn("invalid INI", str(ctx_ini.exception))
+
+    def test_validate_static_configs_with_pydantic_model(self) -> None:
+        class SettingsModel(StrictModConfigModel):
+            enabled: bool
+            max_count: int
+
+        configs = self.root / "configs"
+        configs.mkdir()
+        (configs / "settings.toml").write_text(
+            "enabled = true\nmax_count = 10\n", encoding="utf-8"
+        )
+        static_files = {"settings.toml": ("config", "settings.toml")}
+
+        loaded = validate_static_configs(
+            configs,
+            static_files,
+            {"settings.toml": SettingsModel},
+        )
+        self.assertEqual(set(loaded.keys()), {"settings.toml"})
+
+        (configs / "settings.toml").write_text(
+            "enabled = true\nmax_count = true\nextra = 1\n", encoding="utf-8"
+        )
+        with self.assertRaises(ValueError) as ctx:
+            validate_static_configs(configs, static_files, {"settings.toml": SettingsModel})
+        msg = str(ctx.exception)
+        self.assertIn("settings.toml [max_count]:", msg)
+        self.assertIn("settings.toml [extra]:", msg)
 
 
 if __name__ == "__main__":

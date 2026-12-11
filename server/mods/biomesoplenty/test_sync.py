@@ -209,31 +209,29 @@ class BiomesOPlentySyncTest(unittest.TestCase):
         self.assertIn("invalid JSON", str(ctx_json.exception))
 
         toggles_path.write_text("[]", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_list:
+        with self.assertRaisesRegex(ValueError, r"\[<root>\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("root JSON value must be an object", str(ctx_list.exception))
 
         missing = dict(original)
         del missing["woodland_enabled"]
         toggles_path.write_text(json.dumps(missing, indent=2), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing:
+        with self.assertRaisesRegex(ValueError, r"\[woodland_enabled\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['woodland_enabled']", str(ctx_missing.exception))
 
         extra = dict(original)
         extra["custom_biome_enabled"] = True
         toggles_path.write_text(json.dumps(extra, indent=2), encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_extra:
+        with self.assertRaisesRegex(
+            ValueError, r"\[custom_biome_enabled\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['custom_biome_enabled']", str(ctx_extra.exception))
 
         for bad_val in (1, "true"):
             wrong_type = dict(original)
             wrong_type["bayou_enabled"] = bad_val
             toggles_path.write_text(json.dumps(wrong_type, indent=2), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_type:
+            with self.assertRaisesRegex(ValueError, r"\[bayou_enabled\]:.*valid boolean"):
                 self.sync.validate_configs()
-            self.assertIn("'bayou_enabled' must be a boolean", str(ctx_type.exception))
 
     def test_gameplay_schema_and_types_enforced(self) -> None:
         """Invalid TOML, missing/unexpected tables or keys, and non-bool trade toggle must fail."""
@@ -245,38 +243,38 @@ class BiomesOPlentySyncTest(unittest.TestCase):
         self.assertIn("invalid TOML", str(ctx_toml.exception))
 
         gameplay_path.write_text("", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_no_table:
+        with self.assertRaisesRegex(ValueError, r"\[general\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['general']", str(ctx_no_table.exception))
 
         gameplay_path.write_text("[general]\nwandering_trader_trades = true\n[extra]\na = 1\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_extra_table:
+        with self.assertRaisesRegex(ValueError, r"\[extra\]:.*Extra inputs are not permitted"):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra']", str(ctx_extra_table.exception))
 
         gameplay_path.write_text("general = true\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_non_table:
+        with self.assertRaisesRegex(ValueError, r"\[general\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("[general] must be a TOML table", str(ctx_non_table.exception))
 
         gameplay_path.write_text("[general]\n", encoding="utf-8")
-        with self.assertRaises(ValueError) as ctx_missing_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.wandering_trader_trades\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['wandering_trader_trades']", str(ctx_missing_key.exception))
 
         gameplay_path.write_text(
             "[general]\nwandering_trader_trades = true\nextra_flag = false\n",
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_extra_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[general\.extra_flag\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra_flag']", str(ctx_extra_key.exception))
 
         for bad_val in (1, "true"):
             gameplay_path.write_text(format_gameplay_toml(bad_val), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_type:
+            with self.assertRaisesRegex(
+                ValueError, r"\[general\.wandering_trader_trades\]:.*valid boolean"
+            ):
                 self.sync.validate_configs()
-            self.assertIn("[general].wandering_trader_trades must be a boolean", str(ctx_type.exception))
 
     def test_generation_schema_types_and_ranges_enforced(self) -> None:
         """Generation TOML must enforce exact tables, keys, and strict non-negative integer weights."""
@@ -291,17 +289,15 @@ class BiomesOPlentySyncTest(unittest.TestCase):
             "[nether]\nbop_nether_region_weight = 13\nbop_nether_rare_region_weight = 2\n",
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_missing_table:
+        with self.assertRaisesRegex(ValueError, r"\[overworld\]:.*Field required"):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['overworld']", str(ctx_missing_table.exception))
 
         gen_path.write_text(
             format_generation_toml() + "\n[end]\nweight = 1\n",
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_extra_table:
+        with self.assertRaisesRegex(ValueError, r"\[end\]:.*Extra inputs are not permitted"):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['end']", str(ctx_extra_table.exception))
 
         gen_path.write_text(
             "[nether]\nbop_nether_region_weight = 13\n"
@@ -309,26 +305,24 @@ class BiomesOPlentySyncTest(unittest.TestCase):
             "bop_overworld_rare_region_weight = 2\nbop_secondary_overworld_region_weight = 8\n",
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_missing_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[nether\.bop_nether_rare_region_weight\]:.*Field required"
+        ):
             self.sync.validate_configs()
-        self.assertIn("missing required keys ['bop_nether_rare_region_weight']", str(ctx_missing_key.exception))
 
         gen_path.write_text(
             format_generation_toml() + "\textra_weight = 5\n",
             encoding="utf-8",
         )
-        with self.assertRaises(ValueError) as ctx_extra_key:
+        with self.assertRaisesRegex(
+            ValueError, r"\[overworld\.extra_weight\]:.*Extra inputs are not permitted"
+        ):
             self.sync.validate_configs()
-        self.assertIn("unexpected keys ['extra_weight']", str(ctx_extra_key.exception))
 
         for bad_weight in (-1, True, 1.5, "13"):
             gen_path.write_text(format_generation_toml(nether_weight=bad_weight), encoding="utf-8")
-            with self.assertRaises(ValueError) as ctx_weight:
+            with self.assertRaisesRegex(ValueError, r"\[nether\.bop_nether_region_weight\]:"):
                 self.sync.validate_configs()
-            self.assertIn(
-                "[nether].bop_nether_region_weight must be a non-negative integer >= 0",
-                str(ctx_weight.exception),
-            )
 
         gen_path.write_text(
             format_generation_toml(

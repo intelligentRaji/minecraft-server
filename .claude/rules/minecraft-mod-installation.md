@@ -1,0 +1,1 @@
+../../.agents/plugins/minecraft-dev/rules/minecraft-mod-installation.md

@@ -27,7 +27,7 @@ The ModSync client release pipeline (`.github/workflows/release-client.yml`) pub
 ### Do **NOT** bump when ANY of the following is true:
 - **Mid-task / on every edit:** Never bump the version on every local edit or agent turn. Wait until you are ready to push or open a PR.
 - **Already bumped in this release cycle:** If tag `client-v<version>` does **not** exist yet (e.g., an earlier commit or PR on `develop` already bumped `0.1.5` → `0.1.6` for the upcoming release), **do not bump it again**.
-- **Non-shipped edits only:** Changes limited to `client/tests/**`, `client/README.md`, `client/.agents/**`, or `client-e2e/**` do not ship a new binary and do not require a bump.
+- **Non-shipped edits only:** Changes limited to `client/tests/**`, `client/README.md`, or `client-e2e/**` do not ship a new binary and do not require a bump.
 
 ---
 

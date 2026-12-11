@@ -129,66 +129,56 @@ class JadeSyncTest(unittest.TestCase):
     def test_overrides_root_not_object_raises(self) -> None:
         """server-plugin-overrides.json with non-object root must raise ValueError."""
         self._write_overrides("[]")
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[<root>\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("JSON object", str(ctx.exception))
 
     def test_overrides_empty_key_raises(self) -> None:
         """server-plugin-overrides.json with empty or whitespace key must raise ValueError."""
         self._write_overrides(json.dumps({"  ": True}))
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"non-empty, non-whitespace string"):
             self.sync.validate_configs()
-        self.assertIn("non-empty string", str(ctx.exception))
 
     def test_overrides_non_finite_float_raises(self) -> None:
         """server-plugin-overrides.json with NaN/Infinity must raise ValueError."""
         self._write_overrides('{"minecraft:furnace.scale": NaN}')
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"finite number"):
             self.sync.validate_configs()
-        self.assertIn("finite", str(ctx.exception))
 
     def test_overrides_nested_empty_key_raises(self) -> None:
         """Nested dict in server-plugin-overrides.json with empty key must raise ValueError."""
         self._write_overrides(json.dumps({"minecraft:furnace": {"": 1}}))
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"non-empty, non-whitespace string"):
             self.sync.validate_configs()
-        self.assertIn("non-empty strings", str(ctx.exception))
 
     def test_sort_order_root_not_object_raises(self) -> None:
         """sort-order.json with non-object root must raise ValueError."""
         self._write_sort_order('["jade:object_name"]')
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[<root>\]:.*valid dictionary"):
             self.sync.validate_configs()
-        self.assertIn("JSON object", str(ctx.exception))
 
     def test_sort_order_empty_key_raises(self) -> None:
         """sort-order.json with empty provider ID key must raise ValueError."""
         self._write_sort_order(json.dumps({"": None}))
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"non-empty, non-whitespace string"):
             self.sync.validate_configs()
-        self.assertIn("non-empty string", str(ctx.exception))
 
     def test_sort_order_bool_priority_raises(self) -> None:
         """sort-order.json with boolean priority must raise ValueError."""
         self._write_sort_order(json.dumps({"jade:object_name": True}))
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[jade:object_name\]:.*valid number"):
             self.sync.validate_configs()
-        self.assertIn("null", str(ctx.exception))
-        self.assertIn("finite number", str(ctx.exception))
 
     def test_sort_order_string_priority_raises(self) -> None:
         """sort-order.json with string priority must raise ValueError."""
         self._write_sort_order(json.dumps({"jade:object_name": "high"}))
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[jade:object_name\]:.*valid number"):
             self.sync.validate_configs()
-        self.assertIn("finite number", str(ctx.exception))
 
     def test_sort_order_non_finite_priority_raises(self) -> None:
         """sort-order.json with Infinity priority must raise ValueError."""
         self._write_sort_order('{"jade:object_name": Infinity}')
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaisesRegex(ValueError, r"\[jade:object_name\]:.*finite number"):
             self.sync.validate_configs()
-        self.assertIn("finite number", str(ctx.exception))
 
     def test_forbidden_client_files_and_dirs_raise(self) -> None:
         """Client-only Jade files/dirs and forbidden suffixes must raise ValueError."""
