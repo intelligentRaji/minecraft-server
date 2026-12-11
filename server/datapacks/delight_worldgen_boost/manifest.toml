@@ -1,0 +1,6 @@
+slug = "delight_worldgen_boost"
+description = "More avocado trees (also in Biomes O' Plenty jungles) and wild coffee bushes"
+pack_format = 15
+mode = "static"
+required_mods = ["biomesoplenty", "culturaldelights", "farmersrespite"]
+reload_scope = "restart_new_chunks"
