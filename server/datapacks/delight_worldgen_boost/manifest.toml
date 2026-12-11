@@ -1,5 +1,5 @@
 slug = "delight_worldgen_boost"
-description = "More avocado trees (also in Biomes O' Plenty jungles) and wild coffee bushes"
+description = "Avocado trees that survive Dynamic Trees (also in Biomes O' Plenty jungles) and more wild coffee bushes"
 pack_format = 15
 mode = "static"
 required_mods = ["biomesoplenty", "culturaldelights", "farmersrespite"]

@@ -12,7 +12,7 @@
 
 ## 2. Server Invariants
 1. Avocado biomes are the three vanilla jungles plus `floodplain`, `fungal_jungle`, `rainforest`, `rocky_rainforest` and `tropics` from Biomes O' Plenty.
-2. Avocado: `count = 1` per chunk, heightmap `MOTION_BLOCKING_NO_LEAVES`.
+2. Avocado: `rarity_filter` chance `10` (1 in 10 chunks), heightmap `MOTION_BLOCKING_NO_LEAVES`.
 3. Coffee: `count = 40` attempts per chunk, no rarity filter.
 4. The exclusion tag keeps `"replace": false` and lists `culturaldelights:trees_avocado`.
 5. These values are pinned. To change one, update `schema.py` (including its table of mod defaults) together with the JSON.

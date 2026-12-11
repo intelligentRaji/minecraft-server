@@ -78,6 +78,12 @@ class TestDelightWorldgenBoostSync(unittest.TestCase):
 
         self._assert_rejected(path, data, "40")
 
+    def test_changed_avocado_rarity_is_rejected(self) -> None:
+        path, data = self._copied(AVOCADO_REL)
+        data["placement"][0]["chance"] = 1
+
+        self._assert_rejected(path, data, "10")
+
     def test_default_avocado_heightmap_is_rejected(self) -> None:
         path, data = self._copied(AVOCADO_REL)
         data["placement"][3]["heightmap"] = "OCEAN_FLOOR"

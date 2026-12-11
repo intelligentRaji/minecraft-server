@@ -4,7 +4,7 @@ Custom values (each is pinned, so an accidental edit fails validation):
 
 - Avocado biomes: default 3 vanilla jungles; ours adds 5 Biomes O' Plenty ones,
   because that is where players mostly are.
-- Avocado frequency: default 1 in 10 chunks; ours every chunk, so trees are easy to find.
+- Avocado frequency: 1 in 10 chunks, same as the mod default. Every chunk was too many.
 - Avocado heightmap: default OCEAN_FLOOR; ours MOTION_BLOCKING_NO_LEAVES, because dense
   canopies put the tree on top of leaves, where it fails.
 - Coffee: default 1 attempt in 1 of 25 chunks; ours 40 in every chunk, because the
@@ -59,9 +59,9 @@ class AvocadoBiomeModifier(_Strict):
     step: Literal["vegetal_decoration"]
 
 
-class AvocadoCount(_Strict):
-    type: Literal["minecraft:count"]
-    count: Literal[1]
+class AvocadoRarity(_Strict):
+    type: Literal["minecraft:rarity_filter"]
+    chance: Literal[10]
 
 
 class CoffeeCount(_Strict):
@@ -108,7 +108,7 @@ class HeightRange(_Strict):
 
 class AvocadoPlacedFeature(_Strict):
     feature: Literal["culturaldelights:avocado_spawn"]
-    placement: tuple[AvocadoCount, InSquare, WaterDepth, Heightmap, BiomeFilter] = Field(strict=False)
+    placement: tuple[AvocadoRarity, InSquare, WaterDepth, Heightmap, BiomeFilter] = Field(strict=False)
 
 
 class CoffeePlacedFeature(_Strict):

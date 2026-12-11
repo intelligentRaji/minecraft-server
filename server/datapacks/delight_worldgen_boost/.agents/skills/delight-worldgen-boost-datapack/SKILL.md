@@ -15,11 +15,11 @@ Files live under `server/datapacks/delight_worldgen_boost/pack/data/`. Rules and
 ## Tuning
 | Want | Change |
 |---|---|
-| Fewer avocado trees | Replace `count` with a weighted list or add a `minecraft:rarity_filter` |
+| More or fewer avocado trees | Lower or raise `chance` in the avocado `minecraft:rarity_filter` (currently 1 in 10 chunks) |
 | Avocado in another biome | Add its ID to `biomes.values` in the biome modifier |
 | Less or more coffee | Lower or raise `count` in the coffee placed feature |
 
-Measured over 625 freshly generated chunks per area: avocado trees in 24 chunks around a sparse jungle and 26 around a Biomes O' Plenty rainforest; coffee bushes in about 100 chunks around basalt deltas.
+Measured over 625 freshly generated chunks per area: at one avocado attempt per chunk, trees in 24 chunks around a sparse jungle and 26 around a Biomes O' Plenty rainforest (expect about a tenth of that now); coffee bushes in about 100 chunks around basalt deltas.
 
 ## Applying changes
 Restart the server. Only chunks generated afterwards are affected; explore new land to see the result.
