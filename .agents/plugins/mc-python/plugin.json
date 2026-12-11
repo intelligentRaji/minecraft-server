@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mc-python",
+  "displayName": "Minecraft Server Python Development",
+  "version": "1.0.0",
+  "description": "Development and testing standards for the repository's Python projects."
+}
