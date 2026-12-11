@@ -1,5 +1,5 @@
 ---
-name: farmersrespite_kettle_fix-datapack
+name: farmersrespite-kettle-fix-datapack
 description: Maintain the datapack that makes the Farmer's Respite kettle drop when broken, by replacing its unparseable loot table. Use when editing the kettle's drops or updating Farmer's Respite.
 ---
 

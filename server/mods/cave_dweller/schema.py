@@ -1,7 +1,7 @@
-"""Pydantic v2 schema for Cave Ambience `cave_ambience-server.toml`.
+"""Pydantic v2 schema for Better Cave Dweller `cave_dweller-server.toml`.
 
-Server customizations (so the creature is extremely rare, about one
-sighting per week for a small group) are pinned with `custom_value`:
+Server customizations (so the creature is rare, about one spawn per
+5 hours underground, but deadly) are pinned with `custom_value`:
 any other value is rejected. To change one, update it both here and in the TOML.
 Other fields only have to stay within the mod's own range.
 """
@@ -14,7 +14,7 @@ from pydantic import Field
 
 from _bridge import ResourceLocation, StrictModConfigModel, custom_value
 
-TARGET_REL_PATH = "serverconfig/cave_ambience-server.toml"
+TARGET_REL_PATH = "serverconfig/cave_dweller-server.toml"
 
 
 class SpawnTimers(StrictModConfigModel):
@@ -56,13 +56,13 @@ class Biomes(StrictModConfigModel):
 class SpawnConditions(StrictModConfigModel):
     spawn_chance_per_tick: Annotated[
         float,
-        custom_value(0.0000014, 0.005, "About 10 hours underground per spawn; survives restarts."),
+        custom_value(0.0000028, 0.005, "About 5 hours underground per spawn; survives restarts."),
     ]
     spawn_height: int
     allow_surface_spawn: bool
     sky_light_level: int = Field(ge=0, le=15)
     block_light_level: int = Field(ge=0, le=15)
-    maximum_amount: Annotated[int, custom_value(1, 3, "Only one creature can exist at a time.")]
+    maximum_amount: Annotated[int, custom_value(1, 3, "Only one Cave Dweller can exist at a time.")]
     spawn_distance: int = Field(ge=0, le=64)
     check_path_to_spawn: bool
     dimensions: Dimensions = Field(alias="Dimensions")
@@ -71,7 +71,9 @@ class SpawnConditions(StrictModConfigModel):
 
 class Behaviour(StrictModConfigModel):
     spotting_range: int = Field(ge=0, le=128)
-    can_disable_shields: bool
+    can_disable_shields: Annotated[
+        bool, custom_value(True, False, "A shield must not keep the victim alive.")
+    ]
     can_climb: bool
     can_break_door: bool
     break_door_time: int = Field(ge=1, le=60)
@@ -80,8 +82,8 @@ class Behaviour(StrictModConfigModel):
 
 
 class Attributes(StrictModConfigModel):
-    maximum_health: float = Field(ge=1.0, le=100000.0)
-    attack_damage: float = Field(ge=0.0, le=1000.0)
+    maximum_health: Annotated[float, custom_value(10000.0, 60.0, "Practically unkillable.")]
+    attack_damage: Annotated[float, custom_value(1000.0, 6.0, "Kills any player in one hit.")]
     attack_speed: float = Field(ge=0.0, le=10.0)
     movement_speed: float = Field(ge=0.0, le=5.0)
     depth_strider_bonus: float = Field(ge=0.0, le=3.0)
@@ -93,7 +95,7 @@ class Misc(StrictModConfigModel):
     ]
 
 
-class CaveAmbienceServerConfig(StrictModConfigModel):
+class CaveDwellerServerConfig(StrictModConfigModel):
     timers: Timers = Field(alias="Timers")
     spawn_conditions: SpawnConditions = Field(alias="Spawn Conditions")
     behaviour: Behaviour = Field(alias="Behaviour")

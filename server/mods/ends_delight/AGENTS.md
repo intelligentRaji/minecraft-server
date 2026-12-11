@@ -2,7 +2,7 @@
 
 ## 1. Configuration Scope (`server/mods/ends_delight/configs/`)
 - The only managed configuration file is `server/mods/ends_delight/configs/config/ends_delight-common.toml` — Forge common configuration for Dragon Tooth Knife bonus-damage targets and Enderman Gristle teleport behaviour.
-- For the full key reference, defaults, and tuning notes, activate the [`ends_delight-config` skill](./.agents/skills/ends_delight-config/SKILL.md).
+- For the full key reference, defaults, and tuning notes, activate the [`ends-delight-config` skill](./.agents/skills/ends-delight-config/SKILL.md).
 
 ## 2. Server Invariants
 1. **Exact Structure & Key Set:**

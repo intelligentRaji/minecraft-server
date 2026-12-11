@@ -61,7 +61,7 @@ flowchart TD
 
     subgraph DatapackSlices["2. Per-Datapack Vertical Slices (server/datapacks/*/)"]
         Bridge["_bridge/\n(Shared Pydantic v2 models, atomic file sync,\nlowercase checks, pruning, secret guard)"]
-        DP1["tf_larger_biomes/ (Mode B: compiled)\nmanifest.toml, config.toml, schema.py, sync.py, test_sync.py\nAGENTS.md + .agents/skills/tf_larger_biomes-datapack/"]
+        DP1["tf_larger_biomes/ (Mode B: compiled)\nmanifest.toml, config.toml, schema.py, sync.py, test_sync.py\nAGENTS.md + .agents/skills/tf-larger-biomes-datapack/"]
         DPN["<slug>/ (Mode A: static or Mode B: compiled)\nmanifest.toml, pack/ or config.toml, schema.py, sync.py, test_sync.py\nAGENTS.md + .agents/skills/<slug>-datapack/"]
     end
 
@@ -130,7 +130,7 @@ server/
         ├── AGENTS.md
         └── .agents/
             └── skills/
-                └── tf_larger_biomes-datapack/
+                └── tf-larger-biomes-datapack/
                     └── SKILL.md
 ```
 
@@ -233,7 +233,7 @@ Migrates the `deploy/local/data/world/datapacks/tf_larger_biomes/` prototype int
   - `RandomForestBiomesStack(ZoomLayer)` enforces all 5 core Twilight Forest progression layers remain present, strict lowercase `ResourceLocation` biome IDs, `extra="forbid"`, `strict=True`, and total `twilightforest:zoom` count within `6..9` (vanilla 6 + `0..3` extra zooms; values `> 9` push boss biomes tens of thousands of blocks apart and can break progression inside bounded worlds like `prod`'s 40,000 × 40,000 border).
 * **`sync.py`:** Calls `validate_static_datapack(DATAPACK_DIR, json_validators={TARGET_REL_PATH: RandomForestBiomesStack}, ...)` and atomically syncs/prunes into `data/world/datapacks/tf_larger_biomes/`.
 * **`test_sync.py`:** Tests live `pack/` validation (7 zoom layers), Pydantic rejection of `< 6` or `> 9` zooms, extra keys, wrong types, uppercase biome IDs, secret leaks, `--dry-run`, apply, idempotency, and intra-pack stale file pruning.
-* **`AGENTS.md` & `.agents/skills/tf_larger_biomes-datapack/SKILL.md`:** Document zoom scale math (`2^N` width, `4^N` area), landmark spacing impact, `prod` 40k border considerations, and `restart_new_chunks` semantics.
+* **`AGENTS.md` & `.agents/skills/tf-larger-biomes-datapack/SKILL.md`:** Document zoom scale math (`2^N` width, `4^N` area), landmark spacing impact, `prod` 40k border considerations, and `restart_new_chunks` semantics.
 
 ---
 
@@ -273,7 +273,7 @@ Migrates the `deploy/local/data/world/datapacks/tf_larger_biomes/` prototype int
 * **Files to create:**
   - `server/datapacks/tf_larger_biomes/{manifest.toml, config.toml, schema.py, sync.py, test_sync.py}`
   - `server/datapacks/tf_larger_biomes/AGENTS.md`
-  - `server/datapacks/tf_larger_biomes/.agents/skills/tf_larger_biomes-datapack/SKILL.md`
+  - `server/datapacks/tf_larger_biomes/.agents/skills/tf-larger-biomes-datapack/SKILL.md`
 * **Migration step on `local`:** Remove the manual prototype directory `deploy/local/data/world/datapacks/tf_larger_biomes/` once `sync_datapacks` is wired, let `make local-up` / `make local-restart` place it automatically, and verify `data/.mc-sync-datapacks.json` records `"tf_larger_biomes"`.
 * **Acceptance criteria:** `test_sync.py` passes; `sync.py --dry-run` passes; `mc-forge-local` boots cleanly (`Done (...s)!`), `/datapack list enabled` shows `file/tf_larger_biomes (world)`, and `/locate structure` resolves all Twilight Forest progression landmarks cleanly.
 

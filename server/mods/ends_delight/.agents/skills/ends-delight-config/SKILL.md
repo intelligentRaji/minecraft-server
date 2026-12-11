@@ -1,9 +1,9 @@
 ---
-name: ends_delight-config
+name: ends-delight-config
 description: Inspect and configure End's Delight common settings (Dragon Tooth Knife bonus-damage mob list and Enderman Gristle teleport toggle and vertical teleport window) in server/mods/ends_delight/configs/config/ends_delight-common.toml.
 ---
 
-# End's Delight Configuration Guide (`ends_delight-config`)
+# End's Delight Configuration Guide (`ends-delight-config`)
 
 Use this skill to inspect and modify **End's Delight** (`modpack/server-client/ends_delight-2.6.1+forge.1.20.1.jar`) configuration in `server/mods/ends_delight/configs/`. The mod is a Farmer's Delight addon themed around the End.
 

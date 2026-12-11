@@ -83,27 +83,16 @@ def discover_sync_scripts(
     )
 
 
-def resolve_slice_mod_id(slice_dir: Path) -> str:
-    """Return the modId a slice configures: `mod_id` from slice.toml, else the folder name."""
-    manifest = slice_dir / "slice.toml"
-    if not manifest.is_file():
-        return slice_dir.name.lower()
-    mod_id = tomllib.loads(manifest.read_text(encoding="utf-8")).get("mod_id")
-    if not isinstance(mod_id, str) or not mod_id.strip():
-        raise ValueError(f"{slice_dir.name}/slice.toml must define a non-empty string 'mod_id'.")
-    return mod_id.strip().lower()
-
-
 def filter_scripts_for_delivered_mods(
     scripts: list[Path],
     delivered_mod_ids: set[str],
 ) -> tuple[list[Path], list[str]]:
-    """Keep only sync scripts whose slice targets a mod delivered in data/mods/."""
+    """Keep only sync scripts whose slug matches a mod delivered in data/mods/."""
     selected: list[Path] = []
     omitted: list[str] = []
     for script in scripts:
         slug = script.parent.name
-        if resolve_slice_mod_id(script.parent) in delivered_mod_ids:
+        if slug.lower() in delivered_mod_ids:
             selected.append(script)
         else:
             omitted.append(slug)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for mods/cave_ambience/sync.py."""
+"""Unit tests for mods/cave_dweller/sync.py."""
 
 from __future__ import annotations
 
@@ -17,11 +17,11 @@ if TYPE_CHECKING:
     from _bridge import SyncModuleProtocol
 
 MOD_DIR = Path(__file__).resolve().parent
-REL_PATH = "serverconfig/cave_ambience-server.toml"
+REL_PATH = "serverconfig/cave_dweller-server.toml"
 
 
 def load_sync_module() -> SyncModuleProtocol:
-    spec = importlib.util.spec_from_file_location("cave_ambience_sync", MOD_DIR / "sync.py")
+    spec = importlib.util.spec_from_file_location("cave_dweller_sync", MOD_DIR / "sync.py")
     if spec is None or spec.loader is None:
         raise RuntimeError("Could not load sync.py")
     module = importlib.util.module_from_spec(spec)
@@ -29,7 +29,7 @@ def load_sync_module() -> SyncModuleProtocol:
     return cast("SyncModuleProtocol", module)
 
 
-class CaveAmbienceSyncTest(unittest.TestCase):
+class CaveDwellerSyncTest(unittest.TestCase):
     def setUp(self) -> None:
         self.sync = load_sync_module()
         tmp = tempfile.TemporaryDirectory()
@@ -93,6 +93,9 @@ class CaveAmbienceSyncTest(unittest.TestCase):
             "reset_noise_min": "240",
             "reset_noise_max": "360",
             "spawn_chance_per_tick": "0.005",
+            "can_disable_shields": "false",
+            "maximum_health": "60.0",
+            "attack_damage": "6.0",
             "maximum_amount": "3",
             "only_play_noise_to_target": "false",
         }

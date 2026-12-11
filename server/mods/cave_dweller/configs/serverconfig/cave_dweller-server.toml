@@ -27,38 +27,38 @@
 		reset_noise_max = 86400
 
 	[Timers.Leave]
-		#Time (in seconds) it takes for the creature to leave
+		#Time (in seconds) it takes for the Cave Dweller to leave
 		#Range: 1 ~ 6000
 		time_until_leave = 300
-		#Time (in seconds) it takes for the creature to leave once a chase begins
+		#Time (in seconds) it takes for the Cave Dweller to leave once a chase begins
 		#Range: 1 ~ 600
 		time_until_leave_chase = 30
 
 ["Spawn Conditions"]
 	#The spawn chance per tick (once the spawn timer is finished)
 	#Range: 0.0 ~ 1.0
-	spawn_chance_per_tick = 0.0000014
-	#Depth at which the creature can start to spawn
+	spawn_chance_per_tick = 0.0000028
+	#Depth at which the Cave Dweller can start to spawn
 	spawn_height = 40
-	#Whether the creature can spawn on the surface or not
+	#Whether the Cave Dweller can spawn on the surface or not
 	allow_surface_spawn = false
-	#The maximum sky light level the creature can spawn at
+	#The maximum sky light level the Cave Dweller can spawn at
 	#Range: 0 ~ 15
 	sky_light_level = 8
-	#The maximum block light level the creature can spawn at
+	#The maximum block light level the Cave Dweller can spawn at
 	#Range: 0 ~ 15
 	block_light_level = 15
-	#The maximum amount of creature which can exist at the same time
+	#The maximum amount of cave dwellers which can exist at the same time
 	#Range: 0 ~ 100
 	maximum_amount = 1
-	#How close to players the creature is allowed to spawn (in blocks)
+	#How close to players the cave dweller is allowed to spawn (in blocks)
 	#Range: 0 ~ 64
 	spawn_distance = 16
-	#If set to true the creature will try to find a spawn position with a possible path to the player
+	#If set to true the cave dweller will try to find a spawn position with a possible path to the player
 	check_path_to_spawn = true
 
 	["Spawn Conditions".Dimensions]
-		#The dimensions where the creature can spawn in (Whitelist)
+		#The dimensions where the Cave Dweller can spawn in (Whitelist)
 		dimension_whitelist = ["minecraft:overworld"]
 
 	["Spawn Conditions".Biomes]
@@ -66,23 +66,23 @@
 		override_biome_datapack_config = false
 		#Use the surface biome list either as white- or blacklist
 		surface_biomes_is_whitelist = true
-		#Either white- or blacklist of the surface biomes the creature can spawn in (Syntax: modid:biome, e.g. `minecraft:plains`)
+		#Either white- or blacklist of the surface biomes the Cave Dweller can spawn in (Syntax: modid:biome, e.g. `minecraft:plains`)
 		surface_biomes = []
 
 [Behaviour]
-	#The distance in blocks at which the creature can detect whether a player is looking at it or not
+	#The distance in blocks at which the Cave Dweller can detect whether a player is looking at it or not
 	#Range: 0 ~ 128
 	spotting_range = 60
 	#Whether it can disable shields or not
-	can_disable_shields = false
-	#Whether the creature can climb or not
+	can_disable_shields = true
+	#Whether the cave dweller can climb or not
 	can_climb = true
-	#Whether the creature can break down doors or not
+	#Whether the cave dweller can break down doors or not
 	can_break_door = true
-	#Time (in seconds) it takes the creature to break down a door
+	#Time (in seconds) it takes the Cave Dweller to break down a door
 	#Range: 1 ~ 60
 	break_door_time = 3
-	#Allow the creature to follow vanilla riding logic (e.g. boats)
+	#Allow the Cave Dweller to follow vanilla riding logic (e.g. boats)
 	allow_riding = false
 	#Whether invisible players can be targets or not
 	target_invisible = true
@@ -90,10 +90,10 @@
 [Attributes]
 	#Maximum health
 	#Range: 1.0 ~ 100000.0
-	maximum_health = 60.0
+	maximum_health = 10000.0
 	#Attack damage
 	#Range: 0.0 ~ 1000.0
-	attack_damage = 6.0
+	attack_damage = 1000.0
 	#Attack speed
 	#Range: 0.0 ~ 10.0
 	attack_speed = 0.35

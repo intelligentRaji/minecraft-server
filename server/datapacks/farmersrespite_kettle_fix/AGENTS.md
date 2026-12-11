@@ -5,7 +5,7 @@
   - `manifest.toml`: metadata (`pack_format = 15`, `required_mods = ["farmersrespite"]`, `reload_scope = "reload"`).
   - `pack/pack.mcmeta`: Minecraft 1.20.1 pack descriptor.
   - `pack/data/farmersrespite/loot_tables/blocks/kettle.json`: replacement kettle loot table.
-- For background and editing guidance, activate the [`farmersrespite_kettle_fix-datapack` skill](.agents/skills/farmersrespite_kettle_fix-datapack/SKILL.md).
+- For background and editing guidance, activate the [`farmersrespite-kettle-fix-datapack` skill](.agents/skills/farmersrespite-kettle-fix-datapack/SKILL.md).
 
 ## 2. Server Invariants
 1. The loot table has exactly one pool with `rolls = 1`, dropping `farmersrespite:kettle`, with the `minecraft:survives_explosion` condition.
