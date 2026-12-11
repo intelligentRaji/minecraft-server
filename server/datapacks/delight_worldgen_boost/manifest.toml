@@ -1,0 +1,6 @@
+slug = "delight_worldgen_boost"
+description = "Avocado trees that survive Dynamic Trees (also in Biomes O' Plenty jungles) and more wild coffee bushes"
+pack_format = 15
+mode = "static"
+required_mods = ["biomesoplenty", "culturaldelights", "farmersrespite"]
+reload_scope = "restart_new_chunks"
