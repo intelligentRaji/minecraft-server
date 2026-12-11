@@ -2,7 +2,7 @@
 
 Organized by domain:
 - `secrets`: secret pattern & credential key scanning
-- `schema`: Pydantic v2 base model, shared types, and error formatting helpers
+- `schema`: Pydantic v2 base model, shared types, pinned custom values, and error formatting
 - `files`: forbidden entry guards, SHA-256 hashing, and atomic file placement
 - `validation`: pre-flight static config directory validation pipeline
 - `cli`: standard `--dry-run` / apply CLI runner
@@ -27,6 +27,7 @@ from .schema import (
     NonEmptyStr,
     ResourceLocation,
     StrictModConfigModel,
+    custom_value,
     format_pydantic_error,
     validate_pydantic_model,
 )
@@ -54,6 +55,7 @@ __all__ = [
     "atomic_write_bytes",
     "check_forbidden_entries",
     "collect_config_files",
+    "custom_value",
     "format_pydantic_error",
     "resolve_data_dir",
     "run_sync_cli",

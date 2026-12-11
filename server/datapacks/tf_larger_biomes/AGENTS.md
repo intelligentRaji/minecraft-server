@@ -5,7 +5,7 @@
   - `manifest.toml` — Datapack metadata (`slug`, `pack_format = 15`, `required_mods = ["twilightforest"]`, `reload_scope = "restart_new_chunks"`).
   - `pack/pack.mcmeta` — Minecraft 1.20.1 pack descriptor (`pack_format = 15`).
   - `pack/data/twilightforest/twilight/biome_layer_stack/random_forest_biomes.json` — Raw Twilight Forest biome layer stack JSON validated by Pydantic v2 in `schema.py`.
-- For zoom-layer math, landmark spacing trade-offs, and editing guidance, activate the [`tf_larger_biomes-datapack` skill](.agents/skills/tf_larger_biomes-datapack/SKILL.md).
+- For zoom-layer math, landmark spacing trade-offs, and editing guidance, activate the [`tf-larger-biomes-datapack` skill](.agents/skills/tf-larger-biomes-datapack/SKILL.md).
 
 ## 2. Server Invariants
 1. **Strict Pydantic v2 Schema (`manifest.toml`, `pack/pack.mcmeta`, and `random_forest_biomes.json`):**

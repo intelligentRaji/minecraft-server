@@ -21,6 +21,12 @@
     },
     {
       "category": "server-client",
+      "filename": "cave-ambience-1.20.1-2.0.jar",
+      "sha256": "ae4cc6ccfab9cbf0cb047ffc11779c009f2625ac49752fac0047fd6e30bd2909",
+      "size": 1935453
+    },
+    {
+      "category": "server-client",
       "filename": "ChickenChunks-1.20.1-2.10.0.100-universal.jar",
       "sha256": "6bbf74cc3ce0ca9e5fc89a14c9a1fe6fe120d12f4f00eb7ba593b56f14496b93",
       "size": 112603
@@ -51,9 +57,21 @@
     },
     {
       "category": "server-client",
+      "filename": "culturaldelights-0.16.7.jar",
+      "sha256": "b4c587bf5ce53ff6381b7e36b653fab91380b3eb3bcf7bec9c295755433362a3",
+      "size": 267386
+    },
+    {
+      "category": "server-client",
       "filename": "curios-forge-5.14.1+1.20.1.jar",
       "sha256": "1e817919a35b37cf30524aaec73f0ca5130452f23f168f844854df282eb8e51f",
       "size": 398066
+    },
+    {
+      "category": "server-client",
+      "filename": "dummmmmmy-1.20-2.0.12-forge.jar",
+      "sha256": "bd7f168ec56f14a25d36d9d0dc4d281e88f77b1ba678907b5c570e5c051a5ca4",
+      "size": 839685
     },
     {
       "category": "server-client",
@@ -72,6 +90,12 @@
       "filename": "DynamicTreesTheTwilightForest-1.20.1-2.2.0.jar",
       "sha256": "303598487bc3ef8378fb57d5652111bbef6048a0fb3e67fb67d142602916c3e5",
       "size": 295107
+    },
+    {
+      "category": "server-client",
+      "filename": "ends_delight-2.6.1+forge.1.20.1.jar",
+      "sha256": "1729543f252d02aef7a9a0f685d05426c5f3abc1ae4e3b0a673ff1cb27ebf8c8",
+      "size": 264014
     },
     {
       "category": "server-client",
@@ -105,9 +129,21 @@
     },
     {
       "category": "server-client",
+      "filename": "farmersrespite-1.20.1-2.1.2.jar",
+      "sha256": "21c15ef71f66684cbd94080e04649741bdf2b2ea6a6d542783e8961365d090bb",
+      "size": 537307
+    },
+    {
+      "category": "server-client",
       "filename": "fcmclans-0.1.0.jar",
       "sha256": "84b324e8e7157ff3a4ba9e5a59ed11bff7949c5eaead133a689269af4cc02124",
       "size": 4532530
+    },
+    {
+      "category": "server-client",
+      "filename": "geckolib-forge-1.20.1-4.8.6.jar",
+      "sha256": "6a7b96faf47ff6f925a0934795a3a61fca098fb82881f5be5b48bb6e18ab4019",
+      "size": 1045192
     },
     {
       "category": "server-client",
@@ -159,6 +195,18 @@
     },
     {
       "category": "server-client",
+      "filename": "nethersdelight-1.20.1-4.0.jar",
+      "sha256": "28b072bc5c09ee889468546676c9bf0268eaa415865704bbeeb33f6a37005a30",
+      "size": 366047
+    },
+    {
+      "category": "server-client",
+      "filename": "oceansdelight-1.0.2-1.20.jar",
+      "sha256": "ea6ae6bd1459046b7d7fd2c515a80b6966ff2c629bdf22d6298f0a73432b932d",
+      "size": 90353
+    },
+    {
+      "category": "server-client",
       "filename": "PassiveSkillTree-1.20.1-BETA-0.6.14a-all.jar",
       "sha256": "284d1e962b92f262429e159d139f2f550f1e55555ede3f44dc0d42b9dad42967",
       "size": 2365949
@@ -174,6 +222,12 @@
       "filename": "Platform-forge-1.20.1-1.4.2.jar",
       "sha256": "90a8dbe620614f4be677e43071cfaf01bbad382ad3354088d6caaf182fca7166",
       "size": 1197800
+    },
+    {
+      "category": "server-client",
+      "filename": "polymorph-forge-0.49.11+1.20.1.jar",
+      "sha256": "cb633f3a3220ccfd00efbb57fb37bf7be44b5266195103af26add462fa71d86a",
+      "size": 301935
     },
     {
       "category": "server-client",
@@ -198,6 +252,12 @@
       "filename": "tf_dnv-1.2.3.jar",
       "sha256": "f6c4780c214c098a20b5d666f8ef0b8d6e92fa67a36f68f8259de1d9a12ed6f8",
       "size": 257178
+    },
+    {
+      "category": "server-client",
+      "filename": "twilightdelight-2.2.10.jar",
+      "sha256": "b1870007d5d09daa51bbfeb187c0eceaf5d574ab26a66bd01469c12ce9de01d8",
+      "size": 1754788
     },
     {
       "category": "server-client",
@@ -300,6 +360,18 @@
       "filename": "embeddium-0.3.31+mc1.20.1.jar",
       "sha256": "eed3d1325f2acc2fd4e69bb495e5ccb91d962126ac5330f0582ebc2a3daf47fb",
       "size": 1320675
+    },
+    {
+      "category": "client-only",
+      "filename": "GeckoLibOculusCompat-Forge-1.0.1.jar",
+      "sha256": "d2047c888aa0ded9ba13a24d3eafd37239e28a9eea0b18d20a3e3e74a3a19250",
+      "size": 6239
+    },
+    {
+      "category": "client-only",
+      "filename": "highly_customizable_damage_numbers-forge-1.20.1-1.1.3.jar",
+      "sha256": "886f6b370ba21c3d8bde00989237227c70d29fab77e875f670a18ffa051ccf02",
+      "size": 138531
     },
     {
       "category": "client-only",

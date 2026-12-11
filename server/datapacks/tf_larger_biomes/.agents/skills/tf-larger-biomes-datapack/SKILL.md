@@ -1,9 +1,9 @@
 ---
-name: tf_larger_biomes-datapack
+name: tf-larger-biomes-datapack
 description: Inspect and configure Twilight Forest biome scaling in server/datapacks/tf_larger_biomes/pack/data/twilightforest/twilight/biome_layer_stack/random_forest_biomes.json.
 ---
 
-# Twilight Forest Larger Biomes Guide (`tf_larger_biomes-datapack`)
+# Twilight Forest Larger Biomes Guide (`tf-larger-biomes-datapack`)
 
 Use this skill to inspect and tune **Twilight Forest Larger Biomes** (`server/datapacks/tf_larger_biomes/`), a static Minecraft 1.20.1 datapack targeting **The Twilight Forest** (`twilightforest-1.20.1-4.3.2508-universal.jar`).
 

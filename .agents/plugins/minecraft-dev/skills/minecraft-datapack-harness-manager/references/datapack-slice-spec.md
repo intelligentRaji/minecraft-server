@@ -58,6 +58,7 @@ Authoritative Layer 1 and Layer 2 contract for onboarding, maintaining, and audi
    - Concisely defines configuration scope (`manifest.toml`, `pack/` or `config.toml`), `mode`, every required Pydantic invariant, truthful `reload_scope` behavior (`reload` vs `restart` vs `restart_new_chunks`), and excluded files/secrets (including prohibition on editing `deploy/*/data/world/datapacks/` directly).
 2. **`server/datapacks/<slug>/.agents/skills/<slug>-datapack/SKILL.md`:**
    - Starts with valid YAML frontmatter (`name: <slug>-datapack` and a clear `description`).
+   - Skill names allow only lowercase letters, numbers, and hyphens: replace every `_` in `<slug>` with `-` in the skill folder name and `name:` (e.g. slug `tf_larger_biomes` → `tf-larger-biomes-datapack`).
    - Provides clear, accurate domain guidance: file overview, parameter/JSON reference, Minecraft 1.20.1 worldgen/gameplay impact notes, tuning trade-offs, truthful `reload_scope` behavior, and mandatory invariants.
 3. **Pure Datapack Domain Hygiene (No Sync or Meta-Architecture Leak):**
    - Never mention `sync.py`, `sync_datapacks`, syncing `data/` with the repo, "Datapack Bridge", "AI Harness", or "two-layer architecture".

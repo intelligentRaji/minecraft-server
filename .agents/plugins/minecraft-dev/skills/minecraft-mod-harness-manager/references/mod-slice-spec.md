@@ -64,6 +64,7 @@ Authoritative Layer 1 and Layer 2 contract for onboarding, maintaining, and audi
    - Concisely defines configuration scope (`server/mods/<slug>/configs/`), every required mod invariant, and every security/exclusion rule (excluded secret/credential files & keys, excluded runtime state directories/keys, and security-critical config invariants).
 2. **`server/mods/<slug>/.agents/skills/<slug>-config/SKILL.md`:**
    - Starts with valid YAML frontmatter (`name: <slug>-config` and a clear `description`).
+   - Skill names allow only lowercase letters, numbers, and hyphens: replace every `_` in `<slug>` with `-` in the skill folder name and `name:` (e.g. slug `ends_delight` → `ends-delight-config`).
    - Provides clear, accurate domain guidance: file overview, exact schema/format conventions, valid types/ranges/enums, placeholders/formatting syntax, tuning guidance, reload/restart behavior, and mandatory invariants.
 3. **Pure Mod Domain Hygiene (No Sync or Meta-Architecture Leak):**
    - Never mention `sync.py`, syncing `data/` with the repo, "Mod Bridge", "AI Harness", or "two-layer architecture".

@@ -16,6 +16,20 @@ def _require_non_empty_str(value: str) -> str:
     return value
 
 
+def custom_value(expected: object, mod_default: object, reason: str) -> AfterValidator:
+    """Pin a server-customized setting, rejecting any other value the mod would allow."""
+
+    def check(value: object) -> object:
+        if value != expected:
+            raise ValueError(
+                f"must be {expected!r} (server customization, mod default {mod_default!r}): "
+                f"{reason} To change it on purpose, update the mod's schema.py as well."
+            )
+        return value
+
+    return AfterValidator(check)
+
+
 ResourceLocation = Annotated[str, Field(pattern=RESOURCE_LOCATION_RE.pattern)]
 NonEmptyStr = Annotated[str, AfterValidator(_require_non_empty_str)]
 FiniteNumber = Annotated[float, Field(allow_inf_nan=False)]
