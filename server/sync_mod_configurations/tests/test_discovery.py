@@ -46,6 +46,27 @@ class SyncModConfigurationsDiscoveryTest(unittest.TestCase):
                 zf.writestr(f"META-INF/jarjar/{nested_name}", buf.getvalue())
         return jar_path
 
+    def _write_slice(self, slug: str, manifest: str) -> Path:
+        slice_dir = self.mods_dir / slug
+        slice_dir.mkdir()
+        (slice_dir / "slice.toml").write_text(manifest, encoding="utf-8")
+        script = slice_dir / "sync.py"
+        script.write_text("", encoding="utf-8")
+        return script
+
+    def test_slice_toml_mod_id_overrides_folder_name(self) -> None:
+        script = self._write_slice("alias", 'mod_id = "real_mod"\n')
+
+        selected, omitted = discovery.filter_scripts_for_delivered_mods([script], {"real_mod"})
+
+        self.assertEqual((selected, omitted), ([script], []))
+
+    def test_slice_toml_without_mod_id_is_rejected(self) -> None:
+        script = self._write_slice("alias", "")
+
+        with self.assertRaisesRegex(ValueError, "mod_id"):
+            discovery.filter_scripts_for_delivered_mods([script], {"alias"})
+
     def test_extract_mod_ids_from_jar_handles_top_level_nested_and_corrupt(self) -> None:
         jar = self._write_jar(
             "create-1.20.1.jar",

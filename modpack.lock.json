@@ -21,6 +21,12 @@
     },
     {
       "category": "server-client",
+      "filename": "cave-ambience-1.20.1-2.0.jar",
+      "sha256": "ae4cc6ccfab9cbf0cb047ffc11779c009f2625ac49752fac0047fd6e30bd2909",
+      "size": 1935453
+    },
+    {
+      "category": "server-client",
       "filename": "ChickenChunks-1.20.1-2.10.0.100-universal.jar",
       "sha256": "6bbf74cc3ce0ca9e5fc89a14c9a1fe6fe120d12f4f00eb7ba593b56f14496b93",
       "size": 112603
@@ -129,6 +135,12 @@
     },
     {
       "category": "server-client",
+      "filename": "geckolib-forge-1.20.1-4.8.6.jar",
+      "sha256": "6a7b96faf47ff6f925a0934795a3a61fca098fb82881f5be5b48bb6e18ab4019",
+      "size": 1045192
+    },
+    {
+      "category": "server-client",
       "filename": "GlitchCore-forge-1.20.1-0.0.1.1.jar",
       "sha256": "dedd857b1ee356f002471ec97a2174c7d193d6d1aede60782d0bbe2c241b2a7f",
       "size": 87551
@@ -204,6 +216,12 @@
       "filename": "Platform-forge-1.20.1-1.4.2.jar",
       "sha256": "90a8dbe620614f4be677e43071cfaf01bbad382ad3354088d6caaf182fca7166",
       "size": 1197800
+    },
+    {
+      "category": "server-client",
+      "filename": "polymorph-forge-0.49.11+1.20.1.jar",
+      "sha256": "cb633f3a3220ccfd00efbb57fb37bf7be44b5266195103af26add462fa71d86a",
+      "size": 301935
     },
     {
       "category": "server-client",
@@ -336,6 +354,12 @@
       "filename": "embeddium-0.3.31+mc1.20.1.jar",
       "sha256": "eed3d1325f2acc2fd4e69bb495e5ccb91d962126ac5330f0582ebc2a3daf47fb",
       "size": 1320675
+    },
+    {
+      "category": "client-only",
+      "filename": "GeckoLibOculusCompat-Forge-1.0.1.jar",
+      "sha256": "d2047c888aa0ded9ba13a24d3eafd37239e28a9eea0b18d20a3e3e74a3a19250",
+      "size": 6239
     },
     {
       "category": "client-only",

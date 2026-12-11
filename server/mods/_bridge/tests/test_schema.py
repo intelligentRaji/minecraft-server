@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import Field, ValidationError
 
@@ -17,6 +18,7 @@ from _bridge.schema import (  # noqa: E402
     NonEmptyStr,
     ResourceLocation,
     StrictModConfigModel,
+    custom_value,
     format_pydantic_error,
     validate_pydantic_model,
 )
@@ -84,6 +86,18 @@ class BridgeSchemaTest(unittest.TestCase):
         formatted = format_pydantic_error(ctx.exception, "sample.toml")
         self.assertEqual(len(formatted), 1)
         self.assertIn("sample.toml [<root>]:", formatted[0])
+
+    def test_custom_value_accepts_only_the_pinned_value(self) -> None:
+        class SampleConfig(StrictModConfigModel):
+            limit: Annotated[int, custom_value(1, 3, "Keep it rare.")]
+
+        self.assertEqual(validate_pydantic_model({"limit": 1}, SampleConfig, "sample.toml"), [])
+
+        errors = validate_pydantic_model({"limit": 3}, SampleConfig, "sample.toml")
+
+        self.assertEqual(len(errors), 1)
+        self.assertIn("sample.toml [limit]:", errors[0])
+        self.assertIn("must be 1 (server customization, mod default 3): Keep it rare.", errors[0])
 
 
 if __name__ == "__main__":
