@@ -8,7 +8,7 @@
 >
 > **Target Platform:** Minecraft Forge 1.20.1 (`server-client` mod `mc-ai-admin-cli`) + Python 3.12 / Google ADK service  
 > **Interface:** In-game CLI provided by the `mc-ai-admin-cli` client mod, opened with the `/ai` command (admins only)  
-> **Status:** Agreed, revised on 2026-12-13 for the client mod in v1, client-stored settings, and resumable conversations. Details not yet confirmed by the owner are defaults in section 5. Section 6 lists the technical checks to run before relying on specific assumptions.
+> **Status:** Agreed, revised on 2026-12-13 for the client mod in v1, client-stored settings, client-side conversation history, the agent plugin system (`.mcai/`), the plugin curator, skill scripts, and the ADK framework choice. Details not yet confirmed by the owner are defaults in section 5. Section 6 lists the technical checks to run before relying on specific assumptions.
 
 ---
 
@@ -22,10 +22,10 @@ The helper is also **conversational**: admins can ask what a command does, how a
 
 **Names (Agreed).** The mod is `mc-ai-admin-cli`: one `server-client` jar with server, client, and network packages. Its permission node is `mcaiadmin.use`. The service keeps the working name `mc-admin-agent`.
 
-* **In scope:** security, safety, confirmation, performance, availability, audit, privacy, deployment isolation, testing, tool-evolution constraints, the client experience and settings, and conversation persistence.
+* **In scope:** security, safety, confirmation, performance, availability, the mutation log, privacy, deployment isolation, testing, tool-evolution constraints, the client experience and settings, conversation persistence, and the agent plugin system.
 * **Out of scope (next document):** functional requirements such as the CLI command surface, the tool catalogue, prompts, and response schemas.
 * **Out of scope (future):** a code execution sandbox for the agent and other deferred items; see [section 7](#7-future-work-out-of-scope).
-* **Hard constraint:** the AI feature must **never** have permission to modify anything in the `minecraft-server` repository. It is an assistant for admins, not a development agent.
+* **Hard constraint:** the admin helper (the mod and `mc-admin-agent`) must **never** have permission to modify anything in the `minecraft-server` repository. It is an assistant for admins, not a development agent. The one related capability is the separate plugin curator (X7), which may only propose changes to `.mcai/` as pull requests that a human reviews and merges.
 
 ---
 
@@ -40,13 +40,19 @@ The helper is also **conversational**: admins can ask what a command does, how a
    * `mc-ai-knowledge`: embedding provider, hybrid `sqlite-vec` + FTS5 index, chunking, and a generic proposal-queue + scheduled-curator framework (extract when the second consumer, Guide docs index or tool registry, is built).
 
 6. **Client-server mod, required on every client (Agreed).** `mc-ai-admin-cli` is a single `server-client` jar, so the protocol versions of its two sides cannot drift. Every player must have it installed, as with the other content mods, and ModSync distributes it. `mc-core` stays server-only, and the server side of the new mod depends on it. The player's client is untrusted: it displays state, stores preferences, and sends decisions as packets, while the server validates everything (see [3.9](#39-client-experience--settings)).
+7. **Google ADK is the service framework (Agreed).** `mc-admin-agent` uses Google ADK, as `mc-ai-sidecar` does (locked at 1.39.1). The Antigravity SDK (`google-antigravity`, alpha `0.1.x`) was evaluated and not chosen: it is alpha, its defaults are coding-agent tools (files, shell, web) that would have to be disabled, its documentation does not state Docker support or grounding-metadata access, and ADK already provides skills, sessions, and built-in Google Search grounding. The mod-to-service API (plans and answers) stays framework-neutral so the framework can be replaced. Details in [3.11](#311-framework-and-adk-mapping).
+8. **Agent plugins in `.mcai/` (Agreed).** The agent's rules, skills, docs, and agents are packaged as plugins following the agent-plugins-spec, live in a repo folder `.mcai/`, and are baked into the image by CI. Users write them directly. A separate curator may update them only through pull requests. See [3.10](#310-agent-plugins--extensibility).
 
 ```text
 Forge server (mc-core: per-service endpoint config)
    ├── /issue, /ask ──►  mc-ai-sidecar    (player-facing: untrusted input, shared index/embeddings)
-   └── /ai          ──►  mc-admin-agent   (admin-facing: no GitHub, no docs write, calls only Gemini)
+   └── /ai (CLI)    ──►  mc-admin-agent   (admin-facing: no GitHub, no docs write, calls only Gemini)
+                              └── skill scripts ──►  mc-script-runner  (no internet, no secrets)
 
-             both depend on ──►  mc-service-common  (plumbing only)
+.mcai/ plugins ──► CI validates ──► baked into the mc-admin-agent image
+mc-plugin-curator (separate daemon, PR-only GitHub credentials) ──► pull requests changing .mcai/** only
+
+             services depend on ──►  mc-service-common  (plumbing only)
 ```
 
 ---
@@ -59,7 +65,7 @@ Forge server (mc-core: per-service endpoint config)
 | :--- | :--- | :--- |
 | **S1** | **The AI acts as the invoking admin, never as console.** Commands run with the admin's own `CommandSourceStack`, so the AI can never do more than that admin could type by hand. There is no console or RCON mode. | Agreed |
 | **S2** | Opening the CLI with `/ai` and every request from it require the permission node `mcaiadmin.use`, granted through LuckPerms and re-checked on every request. `owner` and `admin` receive it through their `*` wildcard, and `moderator` is granted it explicitly (Agreed). Because of S1, a moderator can only run what their own permissions allow. | Agreed |
-| **S3** | **No repo access.** The `mc-admin-agent` container has no repo mount, no git credentials, no Docker socket, and no host filesystem access. Its tools are an explicit allowlist. | Agreed |
+| **S3** | **No repo access.** The `mc-admin-agent` and `mc-script-runner` containers have no repo mount, no git credentials, no Docker socket, and no host filesystem access. Their tools are an explicit allowlist. The only component with GitHub credentials is the plugin curator (X7), which is separate, can only open pull requests, and is limited to `.mcai/**`. | Agreed |
 | **S4** | **Process isolation (option C).** `mc-admin-agent` is a separate container and image from `mc-ai-sidecar`, with its own token, its own Gemini key or project, and no GitHub secrets or GitHub code. See [3.5](#35-isolation--deployment). | Agreed |
 | **S5** | **Command policy is enforced in the mod, not in the prompt.** See [3.2](#32-confirmation-policy--modes). | Agreed |
 | **S6** | **Prompt-injection resistance.** Player names, chat, signs, item names, and command output are untrusted data. Only the invoking admin's text is treated as instructions. | Agreed |
@@ -95,7 +101,7 @@ Classification rules:
 8. **Standalone plans (Agreed: strict).** Each Tier 3 command is its own plan, so its warning is the only thing on screen and cannot be buried in a batch. A request that needs several Tier 3 commands becomes a queue of plans confirmed one at a time, in order; cancelling one discards the rest of the queue (Agreed).
 9. **Tainted conversations (Agreed).** Tier 3 commands may run in a conversation tainted by web grounding (K10), with the same confirmation plus an extra line in the warning: "This conversation used web content; the command may have been influenced by it." The owner declined blocking them.
 10. **IP ban guard (Agreed).** `ban-ip` is limited to online players in v1 (Agreed). The mod refuses to run it for private, loopback, or internal addresses (for example Docker, WireGuard, or CGNAT ranges), and the warning shows how many known accounts share the address. Before enabling IP bans, verify on `local` and `prod` which address the server actually sees for a test connection.
-11. **Tier 3 confirmation switch (Agreed).** Tier 3 confirmation can be disabled only by a server-wide setting in the helper mod's static config under `server/mods/<slug>/configs/` (default: enabled). It is never per player or per admin, and no mode, `allow` rule, in-game command, or the AI can change it. Changing it follows the repo's static-config workflow (edit on `local`, ship to `prod` through `main` and the baked image). If an admin asks the AI to turn it off, the AI declines and explains that the static config has to be changed through that workflow; it has no tool to edit configs. A non-default value must be documented in the config's `schema.py` with its default and the reason. While disabled, the HIGH IMPACT warning is still printed and the command is still audited; `deny` still blocks, and a web-tainted conversation still asks for confirmation (Agreed).
+11. **Tier 3 confirmation switch (Agreed).** Tier 3 confirmation can be disabled only by a server-wide setting in the helper mod's static config under `server/mods/<slug>/configs/` (default: enabled). It is never per player or per admin, and no mode, `allow` rule, in-game command, or the AI can change it. Changing it follows the repo's static-config workflow (edit on `local`, ship to `prod` through `main` and the baked image). If an admin asks the AI to turn it off, the AI declines and explains that the static config has to be changed through that workflow; it has no tool to edit configs. A non-default value must be documented in the config's `schema.py` with its default and the reason. While disabled, the HIGH IMPACT warning is still printed and the command is still written to the mutation log; `deny` still blocks, and a web-tainted conversation still asks for confirmation (Agreed).
 
 **Modes (Agreed, modeled on Claude Code's permission modes):**
 
@@ -123,7 +129,7 @@ Classification rules:
 
 | ID | Requirement | Status |
 | :--- | :--- | :--- |
-| **A1** | **Audit log** written by the **mod** (never by the AI service) so the AI cannot alter it. Each entry records admin, time, request text, proposed plan, confirmation outcome, commands run, and results. **Retention: 90 days**, daily rotated and compressed files, deleted automatically. The log applies the same secret scrubbing as outbound data. The audit folder must be excluded from backups, or backup retention is accepted as the effective limit. | Agreed (90 days) |
+| **A1** | **Mutation log** written by the **mod** (never by the AI service) so the AI cannot alter it. It is the only conversation-related record the server keeps (see K14). Each entry covers one mutating plan (Tier 2 or 3) and records the admin, time, conversation ID, the admin's request that led to the plan, the plan, its tier, how it was decided (the admin's choice, a mode or `allow` rule, or a cancel or expiry), the commands run, their results, the web-taint flag, for a web-tainted plan the grounding queries and source URLs, and for a plan that used a skill script the plugin, skill, script, and content hash (X9). Refused, cancelled, and expired mutating plans are logged too. Tier 1 reads and answer-only turns are not logged on the server. **Retention: 90 days**, daily rotated and compressed files, deleted automatically. The log applies the same secret scrubbing as outbound data. The folder must be excluded from backups, or backup retention is accepted as the effective limit. | Agreed (90 days) |
 | **A2** | **Outbound data handling** (see below). | Agreed |
 
 **A2 details:**
@@ -131,8 +137,8 @@ Classification rules:
 * **Sent as-is:** player nicknames and UUIDs (the model needs real names to build commands). Coordinates are included in each request.
 * **Secrets** (tokens, RCON password, keys): scrubbed irreversibly in both directions. They are never substituted back.
 * **IP addresses and other values an admin may need to act on:** replaced by stable, request-scoped **handles** such as `{ip:1}`. The mod substitutes the real value back only in an allowlisted set of commands (for example `ban-ip`, `pardon-ip`), after which classification and preview use the real command. Handles never resolve in broadcast commands such as `say`, `tellraw`, or `msg`. Equal values share a handle, so the model can reason about relationships without seeing the value. Explicit admin lookups ("what IP is qepeq on?") are displayed to the admin directly by the mod.
-* **Data minimization:** the mod builds context from a fixed field allowlist. Large or sensitive outputs (`banlist ips`, large `data get` results) are truncated or summarized before reaching the model.
-* **Service logging:** metadata only (request IDs, timings, token counts). Prompt bodies are never logged. Conversation history is stored only as described in K14, scrubbed per this section, and never written to service logs.
+* **Data minimization:** the mod builds context from a fixed field allowlist. Large or sensitive outputs (`banlist ips`, large `data get` results) are truncated or summarized before reaching the model. The reduction uses fixed rules in the mod (for example the first N entries plus a total count), never a request to the model to summarize, because that would send the data first. Tools accept filter parameters so the model can ask for exactly what it needs.
+* **Service logging:** metadata only (request IDs, timings, token counts). Prompt bodies are never logged. Conversation history is held by the service only in memory for the active conversation (K14), is scrubbed per this section, and is never written to service logs.
 * **Web access** is limited to Gemini's built-in Google Search grounding (see K9 and K10). There is no custom fetch or search tool, so the service only calls the Gemini API. This is by design, not enforced at the network level (see [3.5](#35-isolation--deployment)).
 * **Provider terms:** the admin Gemini project must have billing enabled. Google's archived 2025 terms say paid usage is not used to improve products but is logged briefly for abuse detection; verify against the live terms page. Players are told (first time the CLI is opened and server rules) that admin AI conversations are processed by Google's API.
 
@@ -145,7 +151,9 @@ For `mc-admin-agent` (**Agreed**, option C):
 * Non-root user, read-only root filesystem, `cap_drop: ALL`, `no-new-privileges`.
 * Private compose network reachable only by the Forge container; no published port.
 * **Egress is not restricted for now (Agreed).** The container can reach the internet, so the service must contain no tool that makes arbitrary outbound requests (no fetch or search tools; web grounding runs on Google's side). Docker cannot allowlist domains natively, so a later restriction needs an egress proxy or host firewall rules.
-* The knowledge bundle (command reference, role and permission conventions, guardrails distilled from the repo rules and skills) is baked into the image at build time. The service never reads the live repo.
+* The agent plugins from `.mcai/` and a command reference generated at build time are baked into the image (X2). The service never reads the live repo.
+* **Script runner (Proposed, X8).** A separate container, working name `mc-script-runner`, on a Docker network marked `internal: true` shared only with `mc-admin-agent`, so it has no route to the internet. Non-root, read-only root filesystem with a memory-backed temp directory, `cap_drop: ALL`, `no-new-privileges`, no secrets and no environment passthrough, with CPU, memory, process, time, and output limits. It holds no plugin content, because the code travels with each request.
+* **Plugin curator (X7).** A separate daemon with its own GitHub credentials, never in the `mc-admin-agent` container.
 * The compose file, CI image build and publish, and E2E harness follow the existing `mc-ai-sidecar` pattern for `local` and `prod`.
 
 ### 3.6 Operations, Testing & Maintainability
@@ -153,8 +161,8 @@ For `mc-admin-agent` (**Agreed**, option C):
 | ID | Requirement |
 | :--- | :--- |
 | **O1** | **Emergency off (Agreed).** Revoking `mcaiadmin.use` live through LuckPerms, or stopping the `mc-admin-agent` container, disables the feature at once with no rebuild. A static `enabled` setting also exists, but it follows the normal static-config workflow. |
-| **O2** | Prompts and the knowledge bundle are versioned with the code. CI rebuilds the bundle from the repo rules and skills so it cannot drift. |
-| **O3** | Unit tests (JUnit for the mod, pytest for the service) include adversarial cases for S1, S5, and S6. The service gets an E2E suite in the style of `mc-ai-sidecar-e2e`, including an assertion that the image holds no GitHub secrets. The client part gets unit tests for its non-visual logic (settings, key mapping, packet handling), and the UI itself is covered by the checks in section 6. |
+| **O2** | Prompts and the `.mcai/` plugins are versioned with the code. CI validates the plugins (X3) and builds the image from them, so the agent's knowledge cannot drift from the source. |
+| **O3** | Unit tests (JUnit for the mod, pytest for the service) include adversarial cases for S1, S5, and S6. The service gets an E2E suite in the style of `mc-ai-sidecar-e2e`, including an assertion that the image holds no GitHub secrets. The client part gets unit tests for its non-visual logic (settings, key mapping, packet handling), and the UI itself is covered by the checks in section 6. Further tests cover the plugin validator, the script runner isolation (no route to the internet, no secrets, timeouts, output cap), the curator's path restriction, and the S8 permission cases. |
 | **O4** | Replies are scrollable or paginated to fit the CLI view. |
 | **O5** | The admin agent uses `gemini-3.5-flash-lite` (Agreed), configurable through the service environment. |
 
@@ -162,14 +170,14 @@ For `mc-admin-agent` (**Agreed**, option C):
 
 The agent's actions are exposed as ADK function tools that return command strings. The mod classifies and executes the output regardless of which tool produced it.
 
-* **v1 (Agreed):** tools are **human-written Python code with pytest tests**, reviewed and shipped through the normal PR, CI, and image path. Parameters are typed and validated. The service records **usage events** (normalized command patterns, admin, time, tier) for phase 2 analysis; this is analytics only and is separate from the authoritative audit log (A1).
+* **v1 (Agreed):** tools are **human-written Python code with pytest tests**, reviewed and shipped through the normal PR, CI, and image path. Parameters are typed and validated. The service records **usage events** (normalized command patterns, admin, time, tier) for phase 2 analysis; this is analytics only and is separate from the authoritative mutation log (A1).
 * **Phase 2 (Agreed direction, not yet scheduled):**
-  * **T1:** The daemon curator may only enqueue requests and draft a tool plus tests as a draft artifact. It can never activate or deploy anything and has no repo access.
-  * **T2:** A human exports the draft and opens a PR. CI runs the tests. No AI-authored code runs before PR review and CI. (A possible future exception for ephemeral sandboxed code is described in [section 7](#7-future-work-out-of-scope).)
+  * **T1:** The daemon curator is a separate component with its own PR-only credentials (X7). It may enqueue requests, draft plugin changes (and, for tools, a tool plus tests), and open a pull request for them. It can never merge, push to `main`, activate, or deploy anything, and it has no write access outside `.mcai/**` (and the tool paths agreed for phase 2).
+  * **T2:** A human reviews and merges the PR, and CI runs the tests and the plugin checks (X3). No AI-authored code or content runs before PR review and CI. Reviewed skill scripts run in the isolated runner (X8). A possible future exception for ephemeral sandboxed model-written code is described in [section 7](#7-future-work-out-of-scope).
   * **T3:** Requests are triggered by deterministic aggregation (for example at least N occurrences across M days), never by the model deciding. Queue size and tool count are capped.
   * **T4:** Tool output is only command strings, so the mod always re-classifies it. A tool can never raise its own tier.
   * **T5 (optional):** acceptance tests may run a tool's commands on `mc-forge-local` and assert the result, for example with `execute if block`. Unit tests alone verify structure and bounds, not Minecraft semantics.
-  * **T6:** Layers stay separate. Knowledge is static markdown curated in the repo and baked at build time. Built-in tools are human-written code. Curated tools arrive through the PR path.
+  * **T6:** Layers stay separate. Knowledge is static markdown in `.mcai/` plugins, baked at build time. Built-in tools are human-written code. Curated tools arrive through the PR path.
 * **Revisit declarative specs only if** new tools are needed several times a week, non-developers need to author tools, or usage data shows most requests are simple templates. A spec format would then supplement, not replace, code tools.
 
 ### 3.8 Conversational Assistance & Knowledge
@@ -181,17 +189,17 @@ Admins can chat with the helper (for example "what does `/lp group` do?", "which
 | **K1** | **Grounded answers.** Facts about commands come from live data first: a read-only `describe_command` tool backed by the live Brigadier tree (usage, argument types, and whether the invoking admin may run it) and the baked knowledge bundle. Source priority is live tree > bundle > web grounding > model memory. Web-derived and memory-derived claims are labeled as unverified, and web claims carry source URLs. | Agreed |
 | **K2** | **S7 applies to explanations.** Every command shown in an answer is parsed against the live tree, and unparseable examples are not presented as valid. Shown commands are rendered by the CLI as insertable text: the admin can place them in the prompt, and they never execute on their own. | Agreed |
 | **K3** | **Answer turns are read-only.** An answer can only call Tier 1 tools. Anything that changes state must go through a plan and the confirmation policy in [3.2](#32-confirmation-policy--modes). | Agreed (follows from S5) |
-| **K4** | **Conversation isolation.** One active conversation per admin, stored on the server (lifecycle in K11, persistence in K14), with no cap on turns or tokens per conversation (Agreed). The per-admin daily budget (P4) and the model's context window are the effective limits; when a conversation outgrows the context window, the admin is asked to start a new conversation with `/new`. An admin can never read another admin's conversation. | Agreed |
-| **K5** | **Knowledge sources.** The bundle contains the distilled rules and skills, a command reference, and a build-time snapshot of `docs/`. It is rebuilt in CI (O2) and versioned. The service never reads the live repo (S3). Questions about live server state use Tier 1 read tools, including an allowlisted read-only config reader for current values (default-deny allowlist of exact file paths per mod, secret scrubbing, size cap, requested keys only). | Agreed |
+| **K4** | **Conversation isolation.** One active conversation per admin, held in the service's memory (lifecycle in K11; history is stored on the admin's machine, see K14), with no cap on turns or tokens per conversation (Agreed). The per-admin daily budget (P4) and the model's context window are the effective limits; when a conversation outgrows the context window, the admin is asked to start a new conversation with `/new`. An admin can never read another admin's conversation. | Agreed |
+| **K5** | **Knowledge sources.** The agent's knowledge comes from the `.mcai/` plugins baked into the image (X1, X2): docs, rules, and skills, plus a command reference generated at build time. Repo `docs/` reach the agent only through a plugin that CI generates or a person writes. It is rebuilt in CI (O2) and versioned. The agent reaches it through the layers in X5, not by loading everything into the prompt. The service never reads the live repo (S3). Questions about live server state use Tier 1 read tools, including an allowlisted read-only config reader for current values (default-deny allowlist of exact file paths per mod, secret scrubbing, size cap, requested keys only). | Agreed |
 | **K6** | **No topic restriction.** Classifying a question's scope is unreliable and would cause false refusals, so cost is controlled by per-admin token and web-query budgets (P4), not by topic policing. Safety rules (S1-S7 and the tiers) apply regardless of topic. | Agreed |
-| **K7** | **Audit.** Q&A turns are logged under A1 with the same retention and scrubbing, because answers influence admin decisions. | Agreed |
+| **K7** | **Logging of answers.** Answers and other Q&A turns are not stored on the server. They exist in the admin's client transcript (K14). Every mutating plan is recorded in the mutation log (A1) together with the request and the web sources behind it. Answers that only informed an admin's decision are therefore not auditable from the server, and the owner accepts this. | Agreed |
 | **K8** | **CLI output.** Plain text (no Markdown) rendered by the CLI, scrollable or paginated per O4, with a clear separation between "answer" and "proposed plan" and a source label from K1. | Agreed |
-| **K9** | **Web grounding.** Only Gemini's built-in Google Search grounding is allowed, with no custom fetch or search tool. It is available in answer turns and in plan turns (see K10). Queries and source URLs are recorded in the audit log (K7). A separate `web_enabled` kill switch and a per-admin web-query budget apply. Queries are generated inside Google's pipeline and cannot be filtered beforehand, so the instructions tell the model to keep them generic. Grounding has its own service-specific terms and per-query billing, to be verified before enabling. Source links shown to the admin come from the grounding metadata, never from text written by the model, and are clickable (http and https only). The first time web grounding is used in a conversation, the admin sees a one-time note that plans changing anything will now ask for confirmation. | Agreed |
-| **K10** | **Taint rule.** Once a conversation has used web grounding, it is *tainted*: every plan with Tier 2 commands in that conversation requires confirmation, even in `accept` or `auto` mode, for the life of the conversation, including after it is suspended and resumed (K11, K14). The preview is labeled "based on web information". Tier 1 reads still run immediately, and the Tier 3 rules in [3.2](#32-confirmation-policy--modes) still apply. The mod holds the flag, so later requests cannot clear it. The service reports `web_used` when the response carries grounding queries or sources; if grounding was enabled and the metadata is missing or unparseable, the conversation is treated as tainted. `/web off` in the CLI disables web for the current conversation. The preview always shows the exact commands generated by the mod; the model's plain-language effect description is secondary and labeled as such. | Agreed |
-| **K11** | **Conversation lifecycle.** The mod owns the conversation: one *active* conversation per admin, identified by a mod-issued conversation ID. A new conversation starts with the first message when none is active, or with `/new` in the CLI, which closes the current conversation and starts a clean one. An active conversation is **suspended** after **30 minutes of inactivity** (sliding), on logout or disconnect, and on server or service restart, and a suspended conversation can be resumed (K14). Pending plans are discarded when a conversation is suspended. The web taint and `/web off` belong to the conversation: a new conversation starts clean, and a resumed one keeps them. Access requires `mcaiadmin.use`, re-checked on every request. The service never extends a conversation on its own, and every audit entry carries the conversation ID. | Agreed (30 minutes); suspend and resume details in section 5 |
+| **K9** | **Web grounding.** Only Gemini's built-in Google Search grounding is allowed, with no custom fetch or search tool. It is available in answer turns and in plan turns (see K10). Queries and source URLs are saved in the client transcript (K14) and, for a plan that used web content, copied into its mutation log entry (A1). A separate `web_enabled` kill switch and a per-admin web-query budget apply. Queries are generated inside Google's pipeline and cannot be filtered beforehand, so the instructions tell the model to keep them generic. Grounding has its own service-specific terms and per-query billing, to be verified before enabling. Source links shown to the admin come from the grounding metadata, never from text written by the model, and are clickable (http and https only). The first time web grounding is used in a conversation, the admin sees a one-time note that plans changing anything will now ask for confirmation. | Agreed |
+| **K10** | **Taint rule.** Once a conversation has used web grounding, it is *tainted*: every plan with Tier 2 commands in that conversation requires confirmation, even in `accept` or `auto` mode, for the life of the conversation, including after it is resumed from a transcript (K11, K14). The preview is labeled "based on web information". Tier 1 reads still run immediately, and the Tier 3 rules in [3.2](#32-confirmation-policy--modes) still apply. The mod holds the flag, so later requests cannot clear it. The service reports `web_used` when the response carries grounding queries or sources; if grounding was enabled and the metadata is missing or unparseable, the conversation is treated as tainted. `/web off` in the CLI disables web for the current conversation. The preview always shows the exact commands generated by the mod; the model's plain-language effect description is secondary and labeled as such. | Agreed |
+| **K11** | **Conversation lifecycle.** The mod owns the conversation: one *active* conversation per admin, identified by a mod-issued conversation ID. A new conversation starts with the first message when none is active, or with `/new` in the CLI, which closes the current conversation and starts a clean one. The service drops the active conversation after **30 minutes of inactivity** (sliding), on logout or disconnect, and on server or service restart. The admin's transcript stays on their machine and can be resumed with `/resume` (K14). Pending plans are discarded when the active conversation is dropped. The web taint and `/web off` belong to the conversation: a new conversation starts clean, and a resumed one keeps them, because they are part of the signed transcript (K14). Access requires `mcaiadmin.use`, re-checked on every request. The service never extends a conversation on its own, and every mutation log entry carries the conversation ID. | Agreed (30 minutes); suspend and resume details in section 5 |
 | **K12** | **Chat mode.** Superseded on 2026-12-13 by the CLI client mod (3.9). Chat mode, the clickable buttons, and the command-suggestion design are not built. | Superseded |
 | **K13** | **Conversation state.** `/status` shows the current mode, whether web is on, whether the conversation is tainted, the conversation ID, any pending plan, and the remaining daily budget. The CLI also shows this state under the prompt line. | Agreed |
-| **K14** | **Resumable conversations.** Conversation history is stored on the server and survives logout and restart (Agreed). Retention is **30 days** after the last activity (Agreed). Conversations are managed with three CLI commands, each opening a list the admin navigates with Up and Down and chooses with Enter (Agreed): `/list` browses the admin's conversations, `/resume` resumes the chosen one, and `/delete` deletes the chosen one. They act only on the owning admin's own conversations. No IDs are typed and there are no flags. Defaults, listed in section 5: the web taint flag is stored with the conversation; A2 scrubbing is applied before anything is stored. The audit log (A1) stays the authoritative record. Where the history is stored (the service's database through ADK's session store, or the mod) is decided in the functional requirements. | Agreed (storage); details in section 5 |
+| **K14** | **Client-side conversation history (Agreed).** Conversation transcripts are stored by the client mod on the admin's own machine, not on the server, and are kept for **90 days after their last activity** (Agreed), matching the mutation log. The client mod deletes expired transcripts automatically when the CLI opens, and the admin can delete one earlier with `/delete`. The retention period is a client preference in `/settings` (default 90 days). The server keeps only the mutation log (A1).<br>• **Commands.** Three CLI commands, each opening a list the admin navigates with Up and Down and chooses with Enter: `/list` browses the admin's conversations, `/resume` resumes the chosen one, and `/delete` deletes the chosen one. They read and change only the local transcript files. No IDs are typed and there are no flags.<br>• **Resume.** The client uploads the chosen transcript, the mod verifies it (below), and the service rebuilds the active conversation from it. A resumed conversation's tokens count against P4, and one too large for the model's context window is refused with a request to start `/new`.<br>• **Integrity.** The client is untrusted, so each transcript turn carries a signature that the mod creates with a key held on the server and kept out of the repo and static configs. The signature covers the conversation ID, the admin's UUID, a hash chain of the turns, and the web-taint flag. The mod refuses to resume a transcript whose signature is invalid or whose owner differs from the requesting admin, so the taint cannot be cleared by editing the file. Every plan from a resumed conversation still passes the full mod-side validation and confirmation policy. Each environment has its own key, so a `local` transcript cannot be resumed on `prod`, and losing the key makes older transcripts view-only.<br>• **Data handling.** A2 scrubbing is applied before a turn is sent to the client. IP handles in a stored transcript were scoped to one request and no longer resolve after a resume, so an old handle cannot ban an address.<br>• **Location.** Transcripts are plain files in the client mod's folder under the game directory (exact path in the functional requirements), unencrypted, and readable by anyone with access to that machine. They are available only on the machine that created them unless the admin copies them. | Agreed |
 
 ### 3.9 Client Experience & Settings
 
@@ -202,13 +210,72 @@ Admins can chat with the helper (for example "what does `/lp group` do?", "which
 
 | Where | What | Examples |
 | :--- | :--- | :--- |
-| **Client** (the player's own mod config, not synced) | Preferences only | start mode (`ask`, `accept`, or `auto`, within the server's ceiling; default `accept`), key bindings (including the mode key, Shift+Tab by default), prompt style, output width, status-line visibility |
-| **Server** (static config under `server/mods/<slug>/configs/`, plus LuckPerms nodes) | Everything about security, cost, and rules | tiers, `allow`/`ask`/`deny` rules, mode ceiling, Tier 3 switch, budgets, model, `web_enabled`, conversation retention, tool permissions |
+| **Client** (the player's own mod folder, not synced) | Preferences and the admin's own conversation transcripts | start mode (`ask`, `accept`, or `auto`, within the server's ceiling; default `accept`), key bindings (including the mode key, Shift+Tab by default), prompt style, output width, status-line visibility, signed conversation transcripts and their retention period (K14) |
+| **Server** (static config under `server/mods/<slug>/configs/`, plus LuckPerms nodes) | Everything about security, cost, and rules | tiers, `allow`/`ask`/`deny` rules, mode ceiling, Tier 3 switch, budgets, model, `web_enabled`, the mutation log, tool permissions |
 
-* **The client is untrusted (Agreed).** It displays state, stores preferences, and sends decisions as packets bound to a plan ID. The server validates and clamps everything: a preferred start mode can never exceed the server's ceiling or the rules above, the taint flag, pending plans, budgets, and permissions are held only by the server, and a decision for a stale plan ID or from another player is rejected.
+* **The client is untrusted (Agreed).** It displays state, stores preferences, and sends decisions as packets bound to a plan ID. The server validates and clamps everything: a preferred start mode can never exceed the server's ceiling or the rules above, pending plans, budgets, and permissions are held only by the server, the taint flag travels in a signed transcript that the server verifies (K14), and a decision for a stale plan ID or from another player is rejected.
 * **Protocol and releases (Proposed).** The handshake carries a protocol version. Every release of the jar means clients update through ModSync, and a client with the wrong version cannot join.
 * **Existing mods:** a survey on 2026-12-12 (Chat Plus, MacroMenu, Limitless Chat, Better Forge Chat forks) found none that provides a prompt with key-driven option selection, so the CLI is custom work.
 * **Minecraft upgrade:** version 1.21.6 and later offer native server-driven dialogs with yes/no confirmation. Revisit if the server moves off 1.20.1.
+
+### 3.10 Agent Plugins & Extensibility
+
+Users extend the agent the way they extend Gemini CLI or Claude Code: by writing plugins that contain rules, skills, docs, and agents. This is separate from the repo's own developer skills under `.agents/`, which are written for development agents and are not loaded.
+
+| ID | Requirement | Status |
+| :--- | :--- | :--- |
+| **X1** | **Format: follow the agent-plugins-spec (Agreed).** A plugin is a folder with `plugin.json` (required `$schema` and `name`) and skills in `skills/<name>/SKILL.md`, which follow the Agent Skills spec. The spec (1.0.0 published, 1.1.0 a working draft) defines only skills, MCP servers, and (in 1.1.0) hooks as components. **MCP servers and hooks are not loaded**: the spec allows a client to skip component types, and they would break S3 and the no-outbound-tools rule. **Rules, docs, and agents are not spec components**, so they live under the spec's `extensions` field in our own reverse-domain namespace, with a matching top-level folder that other runtimes ignore. The namespace and an `audience` value (`admin-agent`, `guide`) are chosen at implementation. | Agreed (format); layout Proposed |
+| **X2** | **Source folder: `.mcai/` (Agreed).** The repo root folder `.mcai/` holds the plugins, one subfolder each. CI builds the `mc-admin-agent` image from it, and the service never reads the live repo (S3). The build context and `.dockerignore` must include it. Selected `docs/` reach the agent only inside a plugin (hand-written or CI-generated). | Agreed |
+| **X3** | **CI validation (Proposed details).** A plugin that fails any check fails the build, as the spec requires of a client: `plugin.json` validates against its `$schema`; every path stays inside the plugin root, including after symlink resolution; each skill folder name equals its frontmatter `name`; size limits; every script has a test and an argument schema (X8); a secret scan passes. | Proposed |
+| **X4** | **Content types are treated by type (Agreed).** See the table below. In every case plugin text is **guidance, never policy**: tiers, `allow`/`ask`/`deny` rules, modes, and confirmation stay in the mod (S5), so a plugin cannot relax them. | Agreed |
+| **X5** | **Knowledge access in layers (Proposed).** Measured on 2026-12-13, the repo's rules, skills, and docs total about 680 KB (roughly 170,000 tokens), nearly the whole per-admin daily input budget (P4), so nothing is loaded wholesale. (1) A **core prompt** of a few KB: the role, the tier concepts, the guardrails, and a short topic index. (2) **Knowledge lookup** tools, `search_knowledge(query)` and `read_knowledge(id)`, over an index built from plugin docs at image build time and baked in read-only. Start with keyword search (SQLite FTS5) and add embeddings only if retrieval quality needs it. (3) **Live data** tools (K1, K5). Retrieved text is untrusted data (S6) and labeled with its source. | Proposed |
+| **X6** | **Authoring.** Users write plugins directly and ship them through a pull request. A plugin can be a hand-written change to `.mcai/` with no curator involved. | Agreed |
+| **X7** | **Plugin curator (Agreed: PR only; details Proposed).** The agent can request a plugin update, and the daemon curator drafts it and opens a pull request. It is a separate daemon (working name `mc-plugin-curator`) with its own GitHub credentials, and `mc-admin-agent` holds none. It can only create a branch and open a PR. It cannot merge or push to `main`. A required CI check fails any curator PR that touches paths outside `.mcai/**`, and a human reviews and merges (CODEOWNERS on `.mcai/`). Its inputs are the request text and mutation-log aggregates, never raw conversations (K14). **Requests** start either from deterministic usage triggers (T3) or from the agent when an admin explicitly asks in the CLI and confirms the request text, as for a Tier 2 action. The model alone never creates a request. A request derived from a web-tainted conversation is labeled, and the queue is capped. | Agreed; details Proposed |
+| **X8** | **Scripts run through skills (Agreed); isolation Proposed.** Skills may contain scripts, and the agent runs them with ADK's `run_skill_script`. The executor is an adapter that sends ADK's generated Python program to the script runner (3.5) and returns its output. It is attached to the skill toolset only, **never to the agent**, so the model cannot run its own code. The model supplies only a skill name, a script path from the loaded skills, and arguments. Python only: the runner has no `bash`, and `.sh` and `.bash` scripts are rejected. Arguments are validated against a per-script schema before the call, and the output has a size cap and is untrusted text. Dependencies are the standard library only in v1. The mod re-classifies every command, so no script can raise its own tier (T4). Skills, rules, and docs that reach the agent do so only from baked plugins whose audience matches. | Agreed (scripts via skills); rest Proposed |
+| **X9** | **Provenance.** A mutation log entry for a plan that used a skill script records the plugin, skill, script, and content hash (A1). The curator's pull requests are the history of plugin changes. | Proposed |
+| **X10** | **Scope by release (Proposed).** **v1:** the plugin format and validation, loading rules, skills, and docs, the knowledge lookup, and scripts through the runner. **Phase 2:** the curator and its PR flow, and plugin-defined sub-agents. A plugin may not widen what the agent can do: sub-agents use only tools from the existing allowlist. | Proposed |
+
+| Content | Where it lives | How the agent uses it |
+| :--- | :--- | :--- |
+| **Docs** | `docs/` folder in our extension namespace | Indexed for `search_knowledge`. Retrieved as data, never obeyed as instructions. |
+| **Rules** | `rules/` folder in our extension namespace | Guidance for the model. Short always-on rules go into the core prompt, longer ones load by topic. |
+| **Skills** | `skills/<name>/SKILL.md` (spec) | ADK `SkillToolset`: only the name and description sit in the prompt, the body loads on request, and resources load on demand. |
+| **Agents** | `agents/` folder in our extension namespace | An ADK sub-agent definition with its own instructions and an allowlist of existing tools. Phase 2. |
+| **Scripts** | `scripts/` inside a skill | X8, in the runner. |
+| **MCP servers, hooks** | spec components | Not loaded. |
+
+### 3.11 Framework and ADK Mapping
+
+Verified on 2026-12-13 by reading the ADK version installed for `mc-ai-sidecar` (1.39.1). The latest release is 2.16.1, and its behavior was read only from documentation, so recheck these points if the pin moves to 2.x.
+
+**Policy configuration.** ADK has no allow, deny, ask, mode, or tier configuration, and no policy or permission API. Our command rules live only in the mod (S5) and never reach ADK, so **nothing needs to be renamed or mapped for them**. What ADK does offer, and how we use it:
+
+| Our concept | ADK offers | Decision |
+| :--- | :--- | :--- |
+| `deny`, `ask`, `allow` rules, tiers, modes, Tier 3 switch, mode ceiling | Nothing. | Mod only. The service never sees them. An optional digest of denied commands in the prompt could help the model avoid proposing them, but the mod enforces regardless. |
+| Asking for confirmation | `FunctionTool(require_confirmation=bool or predicate)`: the first call returns a request, and the client resumes with a `ToolConfirmation`. Marked experimental, and documented as unsupported with database sessions. | **Not used.** One confirmation mechanism exists, in the mod and CLI. An admin-confirmed plugin request is a plan-style action decided by the mod. |
+| Blocking a service-side tool call | `before_tool_callback` on the agent or in a runtime plugin: a returned response skips the tool. | A small runtime plugin enforces our service-side rules (X8 script checks, tool exposure). |
+| Which tools an admin sees (S8) | Toolset `tool_filter` (a list or a predicate) and `get_tools(readonly_context)`. | Adapter: the mod sends the admin's permission snapshot with each request, and the filter hides tools the admin may not use. The mod still checks on every call. |
+| Mod-side tools (`describe_command`, config reader, usage) | Tools run in the service. `LongRunningFunctionTool` lets a result arrive later. | **Bridge adapter:** the service returns a tool request, the mod executes it with its S8 check, and the turn resumes with the result. The exact mechanism is decided in the functional requirements. |
+| Skill `allowed-tools` | Parsed into the skill model but not enforced anywhere. In the Agent Skills spec it means "pre-approved", not "restricted". | **Ignored** in our runtime, and the CI check warns about it. It must not be confused with our `allow` rules. |
+| Conversation | A session: `create_session(app_name, user_id, session_id, state=...)` and `append_event`, with in-memory, SQLite-backed, or Vertex services. | Mapping: `user_id` is the admin UUID, `session_id` is the mod-issued conversation ID. A resume creates a session and appends the events from the verified transcript (K14). |
+| Web grounding | The `google_search` tool, with `groundingMetadata` carrying chunks and source URLs. | Adapter extracts sources and decides `web_used` (K10). Whether search queries are exposed is still to verify. |
+| Skills, scripts | `SkillToolset` (experimental in the installed code), `run_skill_script`, and an executor. | Plugin loader and runner adapter (X8). The executor goes on the toolset only. |
+| Rules | No loader. Instructions are a string or a function with `{state}` placeholders. | Plugin loader builds the instructions. |
+| Plugin packages | None. ADK's `BasePlugin` is a runtime hook, not a package. | Our plugin loader (X1). |
+| Budgets and rate limits | Not found in what was read. | Implemented in our service (P4). |
+
+**Terminology to keep distinct** (rename in code and documents so the two meanings do not collide):
+
+| Term | Ours | ADK |
+| :--- | :--- | :--- |
+| plugin | **agent plugin**, a folder in `.mcai/` (code: `McaiPlugin`) | **ADK runtime plugin**, a `BasePlugin` hook class |
+| confirmation | the mod's decision (3.2 rule 7) | `ToolConfirmation`, not used |
+| allow | the `allow` rule for Tier 2 plans | skill `allowed-tools`, ignored |
+| conversation | the admin's conversation (K11) | a session, keyed by our conversation ID |
+| tool | mod-side tools (S8) and service tools | function tools, which always run in the service |
+
+**Adapters to build** (small unless noted): plugin loader; script executor for the runner (the runner itself is the larger piece); mod-side tool bridge; tool-visibility filter and service-side policy plugin; web-grounding extractor; conversation and session mapper including resume.
 
 ---
 
@@ -225,12 +292,12 @@ Admins can chat with the helper (for example "what does `/lp group` do?", "which
 | 7 | v1 tools are human-written, tested Python; phase 2 tools arrive through a human PR | Agreed |
 | 8 | Nicknames and UUIDs sent as-is; coordinates included in each request | Agreed |
 | 9 | Secrets scrubbed irreversibly; IPs replaced by scoped, reversible handles | Agreed |
-| 10 | Audit log retention: 90 days, written by the mod | Agreed |
+| 10 | Mutation log retention: 90 days, written by the mod (A1) | Agreed |
 | 11 | Conversational Q&A in the same CLI, with read-only answer turns (K3) | Agreed |
 | 12 | Answers grounded in the live command tree and the baked bundle; unverified claims labeled (K1) | Agreed |
 | 13 | No topic restriction for chat; cost controlled by budgets (K6) | Agreed |
 | 14 | Web: built-in Google Search grounding only, in answer and plan turns, with the taint rule (K9, K10) | Agreed |
-| 15 | Conversation lifecycle: 30-minute sliding inactivity timeout (K11). Idle, logout, and restart now suspend a conversation instead of ending it (decision 49) | Agreed |
+| 15 | Conversation lifecycle: 30-minute sliding inactivity timeout (K11). Idle, logout, and restart drop the server-side active conversation; the transcript stays on the client and can be resumed (decision 57) | Agreed |
 | 16 | Taint is conversation-level and sticky until the conversation ends, with `/web off` (K10) | Agreed |
 | 17 | Tier 3 is high impact: always confirmed, in every mode, with a HIGH IMPACT WARNING and an explanation of why (3.2) | Agreed |
 | 18 | Tier 3 explanations are mod-owned, and unclassified commands default to Tier 3 with an "impact unknown" warning (3.2 rule 6 and default) | Agreed |
@@ -252,7 +319,7 @@ Admins can chat with the helper (for example "what does `/lp group` do?", "which
 | 34 | Tier 3 confirmation can be disabled only by a server-wide static config switch, never per player, never by the AI (3.2 rule 11) | Agreed |
 | 35 | CLI commands, the mode key, and decisions are client packets, not Minecraft commands; the AI cannot send them, so it cannot change modes or confirm its own plans; plan commands rooted at `ai` are denied | Agreed |
 | 36 | Mode definitions: `ask`, `accept`, and `auto` as worded in 3.2; the default start mode is `accept` (revised 2026-12-13 from `ask`), and admins may change it to `ask` or `auto` | Agreed |
-| 37 | While the Tier 3 switch is off: warning still printed, command still audited, `deny` still blocks, tainted conversations still ask (3.2 rule 11) | Agreed |
+| 37 | While the Tier 3 switch is off: warning still printed, command still logged, `deny` still blocks, tainted conversations still ask (3.2 rule 11) | Agreed |
 | 38 | Conversation state via `/status`; `/new` starts a clean conversation; the CLI shows state under the prompt line (K13) | Agreed |
 | 39 | Moderators may use `/ai`; S1 limits them to their own permissions (S2) | Agreed |
 | 40 | Model: `gemini-3.5-flash-lite` (O5) | Agreed |
@@ -264,14 +331,25 @@ Admins can chat with the helper (for example "what does `/lp group` do?", "which
 | 46 | The client mod is part of v1 and required on every client, with no vanilla-client fallback (3.9) | Agreed |
 | 47 | Chat mode (K12) and the button and suggestion confirmation design are replaced by the CLI | Agreed |
 | 48 | Settings are split into client-stored preferences and server-stored security and cost settings; the server never trusts client state (3.9) | Agreed |
-| 49 | Conversations are resumable: history is stored on the server and survives logout and restart (K14) | Agreed |
+| 49 | Conversations are resumable (K14); storage superseded by decision 57 | Agreed |
 | 50 | Default start mode `accept`; an admin may switch to `ask` or `auto`, in-session or as a stored client preference (3.2, 3.9) | Agreed |
-| 51 | Conversations are kept 30 days after their last activity (K14) | Agreed |
-| 52 | Defaults for the resumable-conversation commands and suspend behavior (section 5) | Proposed |
+| 51 | Conversations kept 30 days after last activity | Superseded by 57 |
+| 52 | Defaults for the conversation list details and the dropped-conversation behavior (section 5) | Proposed |
 | 53 | Argument escalation: rules on selectors, numeric limits, and resolved target counts raise a tier or add a warning, never lower one; targets are re-resolved at execution (3.2 rule 2) | Agreed |
 | 54 | Confirmation uses the plain words `confirm` and `cancel` in the CLI prompt, not `/ai` commands, and is accepted only as a client packet (3.2 rule 7) | Agreed |
 | 55 | `/ai` only opens the CLI; inside it commands have no `ai` prefix (`/settings`, `/status`, `/web`, `/new`, `/list`, `/resume`, `/delete`, `/exit`); the mode changes with Shift+Tab (cycling `ask`, `accept`, `auto`) or `/settings` (3.2, 3.9) | Agreed |
 | 56 | Conversation management uses `/list`, `/resume`, and `/delete`, each opening a list chosen with Up, Down, and Enter; no `--` flags anywhere; `/status` replaces `/conversation --status` (3.9, K13, K14) | Agreed |
+| 57 | Conversation history is stored client-side, kept 90 days after last activity by default (adjustable in `/settings`), signed by the mod so the taint cannot be forged; the server keeps only the mutation log, and answer-only turns are not logged on the server (K14, K7, A1) | Agreed |
+| 58 | Google ADK is the service framework; the Antigravity SDK is not chosen (premise 7, 3.11) | Agreed |
+| 59 | Agent plugins follow the agent-plugins-spec; rules, docs, and agents use the spec's `extensions` field; MCP servers and hooks are not loaded (X1) | Agreed |
+| 60 | The `.mcai/` folder holds the plugins and is the build input for the agent image (X2) | Agreed |
+| 61 | Users write plugins directly through pull requests (X6) | Agreed |
+| 62 | The curator may update plugins on the agent's request, only through pull requests limited to `.mcai/**`; the hard constraint is reworded (X7, section 1) | Agreed |
+| 63 | Skills invoke scripts; they run in an isolated runner through an ADK executor attached to the toolset only (X8) | Agreed |
+| 64 | Runner design: internal network, no secrets, Python only, standard library only, argument schemas (3.5, X8) | Proposed |
+| 65 | Command policy (`allow`, `ask`, `deny`, modes, tiers) lives only in the mod; ADK has no equivalent and nothing is mapped (3.11) | Agreed |
+| 66 | ADK adapters and terminology split (3.11) | Proposed |
+| 67 | Knowledge access in layers with keyword search first (X5) | Proposed |
 
 ---
 
@@ -279,10 +357,17 @@ Admins can chat with the helper (for example "what does `/lp group` do?", "which
 
 Recommended defaults are used until the owner decides otherwise.
 
-1. **Conversation list details.** *Default: `/list` shows for each conversation its start time, last activity, a short title taken from the first message, and a marker if it is web-tainted. `/delete` asks one more yes/no question (No preselected) because deleting is permanent. History is scrubbed before storage, and the web taint flag persists with the conversation.*
-2. **Suspend instead of end.** *Default: inactivity, logout, and restart suspend a conversation. `/new` starts a clean one and keeps the old one resumable until retention expires.*
-3. **Where the history lives.** The service's database through ADK's session store, or the mod. *Default: the service database, decided in the functional requirements.*
-4. **Values set during implementation and kept configurable:** the argument-escalation thresholds (item counts, durations, region volumes, resolved target counts) and which rules raise a tier or only warn, the global token budget, the per-admin web-query budget, and the agent's tool-loop step cap.
+1. **Conversation list details.** *Default: `/list` shows for each local conversation its start time, last activity, a short title taken from the first message, and a marker if it is web-tainted. `/delete` asks one more yes/no question (No preselected) because deleting is permanent, and neither `/delete` nor the automatic 90-day cleanup touches the server's mutation log.*
+2. **Dropped conversations.** *Default: idle time, logout, and restart drop the server-side conversation, and the client transcript stays resumable until the admin deletes it. `/new` starts a clean conversation and keeps the previous transcript.*
+3. **Plugin layout details (X1).** *Default: a reverse-domain extension namespace based on the repo owner, folders `docs/`, `rules/`, and `agents/` inside it, and an `audience` value per plugin.*
+4. **Knowledge access (X5).** *Default: keyword search first, and embeddings only if retrieval quality needs them.*
+5. **Script runner (X8).** *Default: Python only, standard library only, one fresh process per call. Optional idea: the adapter stores a script's output under a handle that the plan step can reference, so the model does not copy large outputs such as hundreds of commands.*
+6. **Curator requests (X7).** *Default: deterministic triggers, or an admin-confirmed request from the agent, and never a request created by the model alone.*
+7. **Scope by release (X10).** *Default: plugin loading and scripts in v1, the curator and plugin sub-agents in phase 2.*
+8. **Admin sees full output (A2).** *Default: in explicit lookups the CLI shows the admin the full output, paged, while the model gets the reduced version.*
+9. **Plugin version in `/status` (K13).** *Default: `/status` also shows the plugin bundle version, so an admin can tell how old the agent's knowledge is.*
+10. **Mod-side tool bridge (3.11).** *Decided in the functional requirements.*
+11. **Values set during implementation and kept configurable:** the argument-escalation thresholds (item counts, durations, region volumes, resolved target counts) and which rules raise a tier or only warn, the global token budget, the per-admin web-query budget, and the agent's tool-loop step cap.
 
 ---
 
@@ -297,8 +382,13 @@ These assumptions could not be confirmed during design and must be checked on th
 5. **IP bans (3.2 rule 10):** which address the server actually sees for a test connection, given Docker on WSL2 and WireGuard, on `local` and `prod`.
 6. **Whitelist:** whether the whitelist is enabled and enforced (no setting was visible in the local compose file).
 7. **`describe_command` (K1):** the live command tree gives usage and per-source permission checks for every installed mod, and which mods provide in-game help text.
-8. **Session persistence (K14):** ADK's database-backed session store works with SQLite and replays history correctly, or the mod-side alternative is chosen.
+8. **Client-side history (K14):** the mod can sign turns and verify an uploaded transcript, the service can rebuild an ADK session from it, a resumed transcript's size against the context window and P4 budget is acceptable, and ModSync never deletes or overwrites the client's transcript folder.
 9. **Target resolution (3.2 rule 2):** the mod can resolve `@a`, `@e`, and filtered selectors with the admin's source on the server thread without side effects, and the set can be compared again at execution.
+10. **Plugin spec (X1):** the published `plugin.json` schema can be fetched and vendored for CI validation, and extension folders are ignored cleanly by other runtimes. Also read the Agent Skills spec at agentskills.io, which was not read during design.
+11. **ADK skills (X8, 3.11):** `SkillToolset` and `run_skill_script` are marked experimental in the installed version, so confirm they are stable enough to pin, that frontmatter fields such as `allowed-tools` load without error, and what changes in 2.x.
+12. **Script runner (3.5, X8):** the internal Docker network blocks all internet access from the runner while `mc-admin-agent` can still reach it, and the isolation limits hold on WSL2.
+13. **Mod-side tool bridge (3.11):** a service tool can hand a request to the mod and resume with the result (for example with `LongRunningFunctionTool`) within the P2 timeouts.
+14. **ADK sessions and grounding (K10, K14):** a session can be rebuilt from a verified transcript with `append_event`, and the grounding metadata exposes the search queries and not only the sources.
 
 ---
 
@@ -307,6 +397,8 @@ These assumptions could not be confirmed during design and must be checked on th
 Nothing in this section is part of v1 or phase 2, and none of it is scheduled.
 
 ### 7.1 Code Execution Sandbox ("Code Mode")
+
+**Relation to X8.** Reviewed skill scripts from `.mcai/` plugins run in the script runner from v1. What this section defers is **model-written, ephemeral code**. If it is ever built, it must not reuse the skill executor, which is attached to the skill toolset only and never to the agent.
 
 Instead of calling many separate tools, the agent writes a small program that runs in an isolated sandbox and calls a narrow, typed API:
 
@@ -325,7 +417,7 @@ plan -> mod: parse, classify, preview, confirm -> executes as the invoking admin
 2. Code is ephemeral: it runs for one request and is discarded. Code that is persisted or deployed stays PR-gated (T2 is unchanged for tools).
 3. Real isolation is required: a separate locked-down runtime or process with no network, no filesystem, no secrets, and CPU, memory, and time limits. In-process interpreter sandboxes are not acceptable.
 4. The sandbox API is the same set of typed tool functions with JSON schemas that v1 uses. Reads are callable during a run, and changes are only collected. There is no web grounding inside the sandbox.
-5. The generated code and its outputs are stored in the audit log (A1) with the same scrubbing and retention.
+5. The generated code and its outputs are stored in the mutation log (A1) with the same scrubbing and retention.
 6. Model usage counts against the P4 budgets, and sandbox runs have step and time caps.
 7. Adding it requires revisiting the container hardening in 3.5 (no code execution in the container), the wording of T2, and the tests in O3 (sandbox-escape and adversarial cases).
 
@@ -334,11 +426,13 @@ plan -> mod: parse, classify, preview, confirm -> executes as the invoking admin
 * define tools as typed functions with JSON schemas, separate from their ADK binding
 * keep the mod's plan validation independent of who produced the plan
 * keep the read/write split between Tier 1 and Tier 2/3
-* keep the audit log able to store generated artifacts
+* keep the mutation log able to store generated artifacts
 
 ### 7.2 Other Deferred Items
 
-* The phase 2 tool curator and PR-based tool delivery (3.7), and a declarative spec format only if its revisit conditions are met.
+* The phase 2 plugin curator and PR-based delivery (3.7, X7), plugin-defined sub-agents (X10), and a declarative spec format only if its revisit conditions are met.
+* MCP servers and hooks from the agent-plugins-spec (X1), if a safe use is found.
+* Moving the service to ADK 2.x (3.11).
 * IP bans on offline players, which need stored last-known IPs (decision 30).
 * An egress restriction for the admin container (decision 32).
 * Tainting conversations by player-written text (decision 29).
