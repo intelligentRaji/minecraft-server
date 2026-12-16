@@ -10,6 +10,45 @@ Copy-pasteable Markdown templates for every issue level and type in `intelligent
 
 ---
 
+## 0. Initiative (Level 0 — Top-Level Umbrella)
+
+```markdown
+## Overview
+<2–4 sentences describing what this initiative is about, the problem it solves, and who benefits from it.>
+
+## Goals & Non-Goals
+- **Goals:**
+  - <High-level outcome 1>
+  - <High-level outcome 2>
+- **Non-Goals / Out of Scope:**
+  - <Explicit boundary or deferred capability>
+
+## Key Documents & Specs
+- **Plan / Roadmap:** `docs/dev/<feature>_plan.md`
+- **High-Level Design (HLD):** `docs/dev/<feature>_hld.md`
+- **Non-Functional Requirements (NFR):** `docs/dev/<feature>_nfr.md`
+- **Functional Requirements (FRD):** `docs/dev/<feature>_frd.md` *(if applicable)*
+- **Technical Design Docs (TDD):** `docs/dev/<component>_tdd.md` *(if applicable)*
+- **Spike Findings:** `docs/dev/<feature>_spikes.md` *(if applicable)*
+- **User Guide / Runbook:** `docs/<path>.md` *(if applicable)*
+
+## Tracking & Integration
+- **Integration Branch:** `initiative/<short-slug>` *(branched from `develop`)*
+- **Feature Label:** `<feature-label>`
+- **Related Initiatives / Dependencies:** <Links to related `#<N>` issues or companion systems, if any>
+
+## Milestones
+1. `#<N>` — **[M0]** <Milestone 0 summary>
+2. `#<N>` — **[M1]** <Milestone 1 summary>
+3. `#<N>` — **[M2]** <Milestone 2 summary>
+
+## Success Criteria (Definition of Done)
+- [ ] All planned milestones are completed, merged, and verified
+- [ ] <Initiative-level quality, security, or operational exit criterion>
+```
+
+---
+
 ## 1. Milestone / Standalone Epic (Level 1)
 
 ```markdown

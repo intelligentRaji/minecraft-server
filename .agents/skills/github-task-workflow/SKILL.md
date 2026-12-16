@@ -9,30 +9,13 @@ description: >-
 
 # GitHub Task & Branching Workflow
 
-Standard conventions for branching across **Epics → Sub-Epics → Tasks** and keeping GitHub issues and the Kanban board in sync. *(For issue naming, 3-level hierarchy, labels, and body templates, see `project-issue-conventions`.)*
+Standard conventions for keeping GitHub issues and the Kanban board in sync across **Initiatives → Epics → Sub-Epics → Tasks**. *(For issue naming and templates, see `project-issue-conventions`; for branch hierarchy, naming prefixes, and PR targeting, see `project-branch-conventions`.)*
 
 ---
 
-## 1. Branching Rules (Epics, Sub-Epics & Tasks)
+## 1. Branching Rules
 
-```text
-main (production releases only)
- └── develop (default integration branch)
-      ├── epic/<short-slug> (e.g., epic/ai-admin-helper)  <-- Level 1 Epic branch
-      │    ├── feat/<issue>-<short-slug>                  <-- Level 3 Task branch
-      │    ├── fix/<issue>-<short-slug>                   <-- Level 3 Task branch
-      │    └── docs/<issue>-<short-slug>                  <-- Level 3 Task branch
-      └── chore/<issue>-<short-slug>                      <-- Standalone task (no epic)
-```
-
-- **Epic branch (Level 1):** Branch once from `develop` using **`epic/<short-slug>`** (e.g., `epic/ai-admin-helper`). All tasks under that epic integrate here first.
-- **Sub-Epic (Level 2):** Tracking container only — does **not** get its own separate branch unless explicitly requested.
-- **Task branch (Level 3):** Always branch from the **parent epic branch** (or from `develop` if the task is standalone with no parent epic). Use a clear prefix:
-  - `feat/<issue>-<short-slug>` — new feature or enhancement
-  - `fix/<issue>-<short-slug>` — bug fix
-  - `docs/<issue>-<short-slug>` — documentation, FRD, HLD, or TDD
-  - `chore/<issue>-<short-slug>` — tooling, CI, or agent config
-- **Never commit directly to `main`** (and avoid committing task work directly to `develop` or the epic branch without a task branch).
+Follow **`project-branch-conventions`** for the full branch hierarchy (`main` → `develop` → `epic/*` → `sub-epic/*` → task branch), naming prefixes, PR targeting, and branch-protection rules.
 
 ---
 
@@ -55,7 +38,7 @@ Additional state rules:
 ## 3. Task Execution & Completion Flow
 
 ### Starting a Task
-1. Read the issue (`issue_read`), its `- [ ]` checklist, and its parent epic to identify the correct base branch.
+1. Read the issue (`issue_read`), its `- [ ]` checklist, and its parent sub-epic / epic to identify the correct base branch.
 2. Create the dedicated task branch from that base branch.
 3. Move the task card — and its parent sub-epic / epic card if still in `Todo` — to **`In Progress`** on the Kanban board (`projects_write` → `update_project_items`).
 
@@ -65,7 +48,7 @@ Additional state rules:
 3. If a task surfaces a new default or follow-up decision for a later issue, log it as a comment on that target issue rather than scattering unrelated edits across the current task.
 
 ### Completing & Rolling Up
-1. Open a Pull Request targeting the **parent epic branch** (or `develop` for standalone tasks) with `Closes #<issue>` — do **not** push or merge without explicit user confirmation.
+1. Open a Pull Request targeting the **parent sub-epic branch** (or the **parent epic branch** if directly under an epic, or `develop` for standalone tasks) with `Closes #<issue>` — do **not** push or merge without explicit user confirmation.
 2. Post a concise summary comment on the issue (`add_issue_comment`) covering what was done and any follow-up notes.
 3. Once merged or accepted, **first** close the issue (`issue_write` with `state: "closed"`, `state_reason: "completed"`), and **then** move its Kanban card to **`Done`** (`projects_write`).
 4. **Parent Epic roll-up:** If this was the last open sub-issue under a sub-epic or epic and its Definition of Done is met, inform the user (and close the parent issue + move it to **`Done`** once confirmed).
