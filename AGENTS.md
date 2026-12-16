@@ -1,5 +1,8 @@
 # Repository Agent Guidelines
 
+## Production & Secrets Guardrail
+- **Never Touch Production or Secrets Unprompted:** Never read or commit `.env` secret files (`deploy/prod/.env`, `deploy/local/.env`, `.env`), never hand-edit `deploy/prod/` runtime/config files, never push unreviewed changes to `prod`, and never run commands against `prod` (`mc-forge-server`, `--env prod`, `make prod-*`, `cd deploy/prod && make ...`) unless **explicitly requested by the user** (or after asking and receiving explicit user approval; see `minecraft-server-operations.md`).
+
 ## Pre-Completion Verification
 - **Always run linters at the end of the turn** after creating or modifying files before presenting your final response.
 

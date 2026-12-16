@@ -1,0 +1,153 @@
+# Issue Body Templates (`minecraft-server`)
+
+Copy-pasteable Markdown templates for every issue level and type in `intelligentRaji/minecraft-server`.
+
+## Usage Tips
+- **Replace all `<...>` placeholders** with concrete paths, check IDs, or verifiable outcomes.
+- **Omit sections that don't apply** (e.g., `Out of Scope` or `Affected Areas` when obvious) rather than leaving empty headings or `N/A` filler.
+- **Keep `- [ ]` items atomic and verifiable** — each item should map to an observable behavior, test, command output, or doc section.
+- **Link context directly** — reference companion docs (`docs/dev/...`), parent/related issues (`#<N>`), and check numbers so agents and reviewers have full context without hunting.
+
+---
+
+## 1. Milestone / Standalone Epic (Level 1)
+
+```markdown
+## Goal
+<1–2 sentences describing the concrete milestone or epic outcome.>
+
+## Scope
+- **In Scope:** <Key deliverables, components, or capabilities included>
+- **Out of Scope:** <Explicit deferrals to later milestones, if any>
+
+## Reference Docs
+- `docs/dev/<relevant_doc>.md`
+
+## Workstreams / Execution Order
+1. <Sub-epic or phase 1 — e.g., `#<N>` Technical Spikes>
+2. <Sub-epic or phase 2 — e.g., `#<N>` FRD / Design>
+3. <Sub-epic or phase 3 — e.g., `#<N>` Implementation & E2E>
+
+## Definition of Done
+- [ ] <Verifiable milestone-level exit criterion 1>
+- [ ] <Verifiable milestone-level exit criterion 2>
+```
+
+---
+
+## 2. Sub-Epic (Level 2)
+
+```markdown
+## Goal
+<1–2 sentences describing the concrete outcome of this workstream under parent epic `#<epic>`.>
+
+## Reference Docs
+- `docs/dev/<relevant_doc>.md` (<relevant sections>)
+
+## Execution Order / Dependencies
+- <Ordering constraint, dependency on another sub-epic `#<N>`, or note if child tasks are parallelizable>
+
+## Definition of Done
+- [ ] <All child tasks completed and verified>
+- [ ] <Workstream-level artifact or exit criterion>
+```
+
+---
+
+## 3. Feature / Enhancement Task (Level 3)
+
+```markdown
+## Summary
+<1–2 sentences describing the behavior or capability to add, plus FRD/TDD/HLD section references if applicable.>
+
+## Requirements / Checklist
+- [ ] <Concrete behavioral or interface requirement 1>
+- [ ] <Concrete behavioral or interface requirement 2>
+- [ ] <Unit / integration tests covering happy path and key edge cases>
+
+## Affected Areas
+- `<path/or/module>` *(omit if already obvious from Summary)*
+
+## Deliverable
+<Exact PR, module/command behavior, or verified output expected.>
+```
+
+---
+
+## 4. Bug Fix (Level 3)
+
+```markdown
+## Symptom
+<1–2 sentences describing the broken behavior and where it occurs (env, component, command, or log excerpt).>
+
+## Reproduction
+1. <Step 1>
+2. <Step 2>
+- **Observed:** <Actual result or error>
+- **Expected:** <Correct behavior>
+
+## Acceptance Criteria
+- [ ] <Root cause fixed without regressing related behavior>
+- [ ] <Regression test added covering the failure case>
+- [ ] <Verified locally via `<command or test>`>
+```
+
+---
+
+## 5. Technical Spike (Level 3)
+
+```markdown
+## Context & Check Refs
+<1–2 sentences on the technical assumption or risk being verified. Cite NFR/HLD check IDs (e.g., NFR Section 6 `#12`, HLD Section 4.2).>
+
+## Questions / Hypotheses to Prove
+- <Question or hypothesis 1 that must be empirically answered>
+- <Question or hypothesis 2>
+
+## Verification Checklist
+- [ ] <Concrete experiment / check 1 with measurable pass/fail criterion>
+- [ ] <Concrete experiment / check 2 with measurable pass/fail criterion>
+- [ ] <Empirical findings (pass/fail, observed outputs, gotchas, decisions) recorded>
+
+## POC & Deliverable
+- **POC Location:** <Existing tracked module on throwaway spike branch, or `spikes/spike<N>-<short-slug>/`>
+- **Findings Target:** `docs/dev/<feature>_spikes.md` *(plus follow-up defaults logged on target FRD/TDD issues)*
+```
+
+---
+
+## 6. Design / Doc Task (Level 3)
+
+```markdown
+## Scope
+<1–2 sentences stating which spec, design doc, or guide is being authored or updated (FRD, TDD, HLD, runbook) and which decisions/sections it owns.>
+
+## Inputs & References
+- `docs/dev/<upstream_doc>.md` *(e.g., NFR, HLD, or spike findings)*
+- <Related issues `#<N>` whose findings or open questions feed into this doc>
+
+## Checklist
+- [ ] <Required section or decision 1>
+- [ ] <Required section or decision 2>
+- [ ] <Open questions resolved or explicitly tracked as follow-ups>
+
+## Deliverable
+- New or updated doc at `<docs/.../file.md>`, consistent with companion specs.
+```
+
+---
+
+## 7. Chore / Infra Task (Level 3)
+
+```markdown
+## Scope
+<1–2 sentences explaining the tooling, CI, build, packaging, or maintenance change and why it is needed.>
+
+## Checklist
+- [ ] <Concrete change 1>
+- [ ] <Concrete change 2>
+- [ ] <Verification check — e.g., lint/build/CI command passes>
+
+## Verification / Deliverable
+<Exact command(s), workflow check, or artifact confirming the change works without breaking existing flows.>
+```

@@ -1,35 +1,19 @@
 ---
 name: github-task-workflow
 description: >-
-  Standard guidelines for structuring and executing GitHub epics, sub-epics,
-  and tasks on the Kanban project board: 3-level issue hierarchy, labeling,
-  branching rules for epics vs. tasks, Kanban status transitions (Todo ->
-  In Progress -> Done), PR targeting, and parent-epic rollups. Activate when
-  structuring or working on tracked GitHub issues or project-board tasks.
+  Standard guidelines for working on GitHub epics, sub-epics, and tasks on the
+  Kanban project board: branching rules for epics vs. tasks, Kanban status
+  invariants (Todo -> In Progress -> Done), PR targeting, and parent-epic
+  rollups. Activate when working on tracked GitHub issues or project-board tasks.
 ---
 
-# GitHub Task, Epic & Branching Workflow
+# GitHub Task & Branching Workflow
 
-Standard conventions for organizing **Epics → Sub-Epics → Tasks**, branching for each level, and keeping GitHub issues and the Kanban board in sync.
-
----
-
-## 1. Issue Hierarchy Guidelines (3 Levels)
-
-Keep work structured in **at most 3 levels** using GitHub sub-issues (`parent_issue_number`) so parent cards show clean progress bars without drowning the Kanban board in micro-cards:
-
-| Level | Role | Labels | Contents |
-| :--- | :--- | :--- | :--- |
-| **1. Epic** | Milestone or major feature (e.g., `[M0] ...`) | `epic`, feature label (e.g. `ai-admin`), milestone label | High-level Goal, links to design docs, sub-epic list, overall Definition of Done. |
-| **2. Sub-Epic** | Cohesive workstream inside an Epic (e.g., `[M0 / FRD] ...`) | `epic`, feature label, milestone label, domain label | Workstream scope, execution order, Definition of Done. |
-| **3. Leaf Task** | Concrete, single-PR deliverable | Feature label, milestone label, type label (`enhancement`, `bug`, `documentation`, etc.) | Specific scope, `- [ ]` acceptance checklist, and concrete deliverable. |
-
-- Add created issues to the GitHub Project Kanban board in **`Todo`** (with `Labels`, `Parent issue`, and `Sub-issues progress` visible on cards).
-- Use `- [ ]` checklists inside leaf tasks rather than adding a 4th level of sub-issues unless the user explicitly asks for deeper nesting.
+Standard conventions for branching across **Epics → Sub-Epics → Tasks** and keeping GitHub issues and the Kanban board in sync. *(For issue naming, 3-level hierarchy, labels, and body templates, see `project-issue-conventions`.)*
 
 ---
 
-## 2. Branching Rules (Epics, Sub-Epics & Tasks)
+## 1. Branching Rules (Epics, Sub-Epics & Tasks)
 
 ```text
 main (production releases only)
@@ -52,7 +36,7 @@ main (production releases only)
 
 ---
 
-## 3. Kanban Board & Issue State Invariants (Hard Rules)
+## 2. Kanban Board & Issue State Invariants (Hard Rules)
 
 Keep every GitHub issue and its Kanban card strictly in sync:
 
@@ -68,7 +52,7 @@ Additional state rules:
 
 ---
 
-## 4. Task Execution & Completion Flow
+## 3. Task Execution & Completion Flow
 
 ### Starting a Task
 1. Read the issue (`issue_read`), its `- [ ]` checklist, and its parent epic to identify the correct base branch.
