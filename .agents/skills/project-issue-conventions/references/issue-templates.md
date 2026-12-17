@@ -157,8 +157,9 @@ Copy-pasteable Markdown templates for every issue level and type in `intelligent
 - [ ] <Empirical findings (pass/fail, observed outputs, gotchas, decisions) recorded>
 
 ## POC & Deliverable
-- **POC Location:** <Existing tracked module on throwaway spike branch, or `spikes/spike<N>-<short-slug>/`>
-- **Findings Target:** `docs/dev/<feature>_spikes.md` *(plus follow-up defaults logged on target FRD/TDD issues)*
+- **Goal:** Learn and de-risk (never ship throwaway POC code).
+- **POC Location:** <Existing tracked module on throwaway `spike/<issue>-<short-slug>` branch (never merged), or `spikes/spike<N>-<short-slug>/`>
+- **Deliverable:** Structured Findings & Decisions comment on this issue *(plus follow-up defaults logged on target FRD/TDD issues; open a `docs/<issue>-<short-slug>` PR into `docs/dev/<feature>_spikes.md` when consolidating, standalone, or adding an intentional repo artifact)*
 ```
 
 ---

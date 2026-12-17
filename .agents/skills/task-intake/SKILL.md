@@ -22,7 +22,7 @@ Before editing any file for a user request, walk through these five decisions in
 | Request Type | Signals | Default Action |
 | :--- | :--- | :--- |
 | **Tracked GitHub Issue (non-spike)** | User cites `#<N>`, a Kanban card, or an active milestone/epic task (not labeled `spike`). | Read the issue, follow `github-task-workflow` + `project-branch-conventions`, and branch from its parent branch. |
-| **Tracked Spike Issue** | GitHub issue explicitly labeled `spike`. | Follow `spike-execution` (`spike/<issue>-<slug>`, never merged) + `github-task-workflow` for Kanban sync. |
+| **Tracked Spike Issue** | GitHub issue explicitly labeled `spike`. | Follow `spike-execution` (goal: learn & de-risk; `spike/<issue>-<slug>` is never merged — record findings in the issue comment, and use `docs/<issue>-<slug>` PR when consolidating, standalone, or adding an artifact) + `github-task-workflow` for Kanban sync. |
 | **Ad-Hoc Small Change** | Casual file edit with no issue (e.g., *"add a mod config"*, *"fix this typo"*). | Do **not** create a GitHub issue unprompted; branch cleanly off `develop` using `feat|fix|docs|chore/<short-slug>`. |
 | **Large / Multi-Step Effort** | Spans multiple components or milestones with no issue yet (including untracked experiments worth tracking). | Clarify scope and ask whether the user wants it tracked via `project-issue-conventions` before coding. |
 

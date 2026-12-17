@@ -16,6 +16,13 @@ Use this skill **only** when the user or project board assigns a **tracked spike
 
 > **Strict Scope Boundary:** Do **not** activate this skill for internal agent reasoning, ad-hoc codebase research, or quick one-off checks during a normal coding task. It applies strictly to explicit tracked spike issues (labeled `spike`).
 
+## Main Goal of a Spike
+
+A spike's goal is **learning and de-risking — not shipping production code**:
+- Empirically prove or disprove technical assumptions against the real stack, surface hidden gotchas, and measure concrete numbers (latency, cost, limits).
+- Lock in clear engineering decisions so downstream design (FRD/TDD) and implementation have zero guesswork.
+- **Only findings & decisions are kept (never throwaway POC code):** The throwaway POC on `spike/*` is **never** merged. By default, record findings and decisions in a structured comment on the spike issue (plus follow-up defaults on target FRD/TDD issues) — no PR is needed per spike when a consolidation task exists and no repo file is produced. Open a clean `docs/<issue>-<short-slug>` PR only when consolidating into `docs/dev/<feature>_spikes.md`, for standalone spikes, or when delivering an intentional repo artifact (e.g., a command-tree snapshot).
+
 ---
 
 ## 1. Branching & Board Setup (Before Writing Any Code)
@@ -45,8 +52,9 @@ Build the POC **directly inside the workspace** so the owner can inspect, edit, 
 ## 3. Recording Findings & Closing the Spike
 
 1. **Commit the POC on the `spike/*` branch** so the owner can inspect or re-run it anytime (leaving the `spike/*` branch unmerged).
-2. **Deliver empirical findings via a clean `docs/*` branch + PR:** Never merge the throwaway `spike/*` branch and never commit findings directly to `develop` or a parent integration branch. Instead, branch `docs/<issue>-<short-slug>` from the parent integration branch, record the empirical findings (pass/fail per checklist item, observed outputs/numbers, gotchas, and engineering decisions) in `docs/dev/<feature>_spikes.md` (plus any intentional artifacts like a command-tree snapshot), and open a PR targeting the parent integration branch per **`project-branch-conventions`**.
+2. **Record empirical findings & decisions:**
+   - **Default (issue comment):** Post a structured Findings & Decisions comment directly on the spike's GitHub issue (pass/fail per checklist item, observed outputs/numbers, gotchas, engineering decisions, and the unmerged `spike/*` branch name). No PR is required for individual spikes when a consolidation task exists and no repo file is produced.
+   - **When committing repo docs/artifacts (`docs/*` PR):** Never merge `spike/*` and never commit findings directly to `develop` or a parent integration branch. Instead, branch `docs/<issue>-<short-slug>` from the parent integration branch to update `docs/dev/<feature>_spikes.md` (when consolidating or for standalone spikes) or add an intentional data artifact (e.g., `brigadier-commands.json`), and open a PR per **`project-branch-conventions`**.
 3. **Update GitHub tracking** per **`github-task-workflow`**:
-   - Post a concise summary comment on the spike's GitHub issue (referencing the unmerged `spike/*` branch and findings PR).
-   - Once the findings PR is merged/accepted, close the issue as `completed`, move its Project #2 Kanban card to **`Done`**, and check parent `Sub-Epic` / `Epic` / `Initiative` rollup.
-   - If the spike surfaces a new default or follow-up decision for an FRD/TDD issue, log it on that issue so doc updates are batched cleanly rather than churning NFR/HLD on every spike.
+   - If the spike surfaces a new default or follow-up decision for an FRD/TDD issue, log it on that target issue so doc updates are batched cleanly rather than churning NFR/HLD on every spike.
+   - Once the findings comment is posted (and any `docs/*` PR is merged/accepted), close the issue as `completed`, move its Project #2 Kanban card to **`Done`**, and check parent `Sub-Epic` / `Epic` / `Initiative` rollup.
