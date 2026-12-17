@@ -6,7 +6,7 @@ Copy-pasteable Markdown templates for every issue level and type in `intelligent
 - **Replace all `<...>` placeholders** with concrete paths, check IDs, or verifiable outcomes.
 - **Omit sections that don't apply** (e.g., `Out of Scope` or `Affected Areas` when obvious) rather than leaving empty headings or `N/A` filler.
 - **Keep `- [ ]` items atomic and verifiable** — each item should map to an observable behavior, test, command output, or doc section.
-- **Link context directly** — reference companion docs (`docs/dev/...`), parent/related issues (`#<N>`), and check numbers so agents and reviewers have full context without hunting.
+- **Link context directly** — reference companion docs (`docs/dev/...`) and parent/related GitHub issues (`#<N>`). Never use bare `#<N>` for non-GitHub numbers (like NFR checks or open decisions) — write `Check 12` / `Decisions 1–12` so GitHub does not auto-link unrelated issues.
 
 ---
 
@@ -145,7 +145,7 @@ Copy-pasteable Markdown templates for every issue level and type in `intelligent
 
 ```markdown
 ## Context & Check Refs
-<1–2 sentences on the technical assumption or risk being verified. Cite NFR/HLD check IDs (e.g., NFR Section 6 `#12`, HLD Section 4.2).>
+<1–2 sentences on the technical assumption or risk being verified. Cite NFR/HLD check IDs (e.g., NFR Section 6 Check 12, HLD Section 4.2).>
 
 ## Questions / Hypotheses to Prove
 - <Question or hypothesis 1 that must be empirically answered>
