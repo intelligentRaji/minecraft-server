@@ -21,8 +21,8 @@ Before editing any file for a user request, walk through these five decisions in
 
 | Request Type | Signals | Default Action |
 | :--- | :--- | :--- |
-| **Tracked GitHub Issue (non-spike)** | User cites `#<N>`, a Kanban card, or an active milestone/epic task (not labeled `spike`). | Read the issue, follow `github-task-workflow` + `project-branch-conventions`, and branch from its parent branch. |
-| **Tracked Spike Issue** | GitHub issue explicitly labeled `spike`. | Follow `spike-execution` (goal: learn & de-risk; `spike/<issue>-<slug>` is never merged — record findings in the issue comment, and use `docs/<issue>-<slug>` PR when consolidating, standalone, or adding an artifact) + `github-task-workflow` for Kanban sync. |
+| **Tracked GitHub Issue (non-spike)** | User cites `#<N>`, a Kanban card, or an active milestone/epic task (not labeled `spike`, including `documentation` consolidation tasks). | Read the issue, follow `github-task-workflow` + `project-branch-conventions`, and branch from its parent branch. |
+| **Tracked Spike Issue** | GitHub issue labeled `spike` (never combined with `documentation` or other Type labels). | Follow `spike-execution` (goal: learn & de-risk; `spike/<issue>-<slug>` is never merged and skipped for read-only spikes — record findings in the issue, and use `docs/<issue>-<slug>` PR when standalone or adding an artifact) + `github-task-workflow` for Kanban sync. |
 | **Ad-Hoc Small Change** | Casual file edit with no issue (e.g., *"add a mod config"*, *"fix this typo"*). | Do **not** create a GitHub issue unprompted; branch cleanly off `develop` using `feat|fix|docs|chore/<short-slug>`. |
 | **Large / Multi-Step Effort** | Spans multiple components or milestones with no issue yet (including untracked experiments worth tracking). | Clarify scope and ask whether the user wants it tracked via `project-issue-conventions` before coding. |
 
@@ -32,7 +32,7 @@ Before editing any file for a user request, walk through these five decisions in
 
 Check the current branch (`git branch --show-current`) before touching files:
 
-- **On `main`, `develop`, or an unrelated branch?** → Create a new branch from the proper base (`develop`, `initiative/*`, `epic/*`, or `sub-epic/*`) per **`project-branch-conventions`**.
+- **On `main`, `develop`, or an unrelated branch?** → Create a new branch from the proper base (`develop`, `initiative/*`, or `epic/*`) per **`project-branch-conventions`**.
 - **Already on the matching task branch?** → Continue on it without creating a duplicate branch.
 - **Dirty working tree from unrelated work?** → Stop and ask the user before switching branches or mixing changes.
 

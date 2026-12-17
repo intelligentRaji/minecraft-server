@@ -89,7 +89,7 @@ Copy-pasteable Markdown templates for every issue level and type in `intelligent
 
 ## Tracking & Integration
 - **Parent Epic:** `#<epic>`
-- **Integration Branch:** `sub-epic/<issue>-<short-slug>` *(branched from parent `epic/*`)*
+- **Integration Branch:** `epic/<issue>-<short-slug>` *(branched from parent `epic/*`)*
 
 ## Execution Order / Dependencies
 - <Ordering constraint, dependency on another sub-epic `#<N>`, or note if child tasks are parallelizable>
