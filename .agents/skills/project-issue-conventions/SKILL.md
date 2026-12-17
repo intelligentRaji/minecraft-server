@@ -38,13 +38,13 @@ Use a consistent bracketed prefix so every issue is immediately scannable on the
 
 ```text
 [Initiative] <Feature / Effort>                      <-- Level 0 (labels: initiative, <feature>)
- └── [M<N>] Milestone <N>: <Feature> — <Summary>     <-- Level 1 Epic (labels: epic, <feature>, milestone-<N>)
-      └── [M<N> / <Area>] <Workstream Title>         <-- Level 2 Sub-Epic (labels: epic, <feature>, milestone-<N>, <type>)
-           ├── [Spike <N>] <Topic> (<Check #s>)      <-- Level 3 Leaf Task (labels: <feature>, milestone-<N>, spike)
-           ├── [FRD-<N>] / [TDD-<N>] <Topic>         <-- Level 3 Leaf Task (labels: <feature>, milestone-<N>, documentation)
-           ├── [Feature]: <Short imperative title>   <-- Level 3 Leaf Task (labels: <feature>, milestone-<N>, enhancement)
-           ├── [Bug]: <Concise symptom or scope>     <-- Level 3 Leaf Task (labels: <feature>, milestone-<N>, bug)
-           └── [Chore]: <Concise scope>              <-- Level 3 Leaf Task (labels: <feature>, milestone-<N>, ...)
+ └── [M<N>] Milestone <N>: <Feature> — <Summary>     <-- Level 1 Epic (labels: epic, <feature>, m<N>-<slug>)
+      └── [M<N> / <Area>] <Workstream Title>         <-- Level 2 Sub-Epic (labels: epic, <feature>, m<N>-<slug>, <type>)
+           ├── [Spike <N>] <Topic> (Check <IDs>)     <-- Level 3 Leaf Task (labels: <feature>, m<N>-<slug>, spike)
+           ├── [FRD-<N>] / [TDD-<N>] <Topic>         <-- Level 3 Leaf Task (labels: <feature>, m<N>-<slug>, documentation)
+           ├── [Feature]: <Short imperative title>   <-- Level 3 Leaf Task (labels: <feature>, m<N>-<slug>, enhancement)
+           ├── [Bug]: <Concise symptom or scope>     <-- Level 3 Leaf Task (labels: <feature>, m<N>-<slug>, bug)
+           └── [Chore]: <Concise scope>              <-- Level 3 Leaf Task (labels: <feature>, m<N>-<slug>, ...)
 
 Standalone (no Initiative):
  [Epic] <Feature>: <Summary>                         <-- Level 1 Standalone Epic
@@ -66,14 +66,14 @@ Apply labels from each relevant category:
 | :--- | :--- | :--- |
 | **Hierarchy** | `initiative`, `epic` | `initiative` for Level 0 Initiatives; `epic` for Level 1 Epics and Level 2 Sub-Epics |
 | **Feature** | `ai-admin` *(add new feature labels as needed, e.g., `ai-guide`, `modsync`)* | Every issue belonging to that feature |
-| **Milestone** | `milestone-0`, `milestone-1`, ... | Every issue belonging to a tracked milestone |
+| **Milestone** | `m<N>-<short-slug>` *(e.g., `m0-spikes-and-frd`, `m1-shared-foundation`)* | Every issue belonging to a tracked milestone |
 | **Type** | `spike`, `enhancement`, `bug`, `documentation`, `technical-debt`, `player-report` | Matches the primary nature of the issue |
 
 Examples:
-- Milestone 0 Epic → `ai-admin`, `milestone-0`, `epic`
-- Spike Sub-Epic → `ai-admin`, `milestone-0`, `spike`, `epic`
-- Spike Leaf Task → `ai-admin`, `milestone-0`, `spike`
-- FRD Leaf Task → `ai-admin`, `milestone-0`, `documentation`
+- Milestone 0 Epic → `ai-admin`, `m0-spikes-and-frd`, `epic`
+- Spike Sub-Epic → `ai-admin`, `m0-spikes-and-frd`, `spike`, `epic`
+- Spike Leaf Task → `ai-admin`, `m0-spikes-and-frd`, `spike`
+- FRD Leaf Task → `ai-admin`, `m0-spikes-and-frd`, `documentation`
 
 ---
 
