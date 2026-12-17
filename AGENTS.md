@@ -1,5 +1,12 @@
 # Repository Agent Guidelines
 
+## Git Branching Discipline
+- **Never commit directly to `main` or `develop`:** Always work on a dedicated branch following `project-branch-conventions` and integrate changes via Pull Request.
+- **Respect parent integration branches:** Avoid committing task work directly to an `initiative/*`, `epic/*`, or `sub-epic/*` branch without a dedicated task branch.
+
+## Production & Secrets Guardrail
+- **Never Touch Production or Secrets Unprompted:** Never read or commit `.env` secret files (`deploy/prod/.env`, `deploy/local/.env`, `.env`), never hand-edit `deploy/prod/` runtime/config files, never push unreviewed changes to `prod`, and never run commands against `prod` (`mc-forge-server`, `--env prod`, `make prod-*`, `cd deploy/prod && make ...`) unless **explicitly requested by the user** (or after asking and receiving explicit user approval; see `minecraft-server-operations.md`).
+
 ## Pre-Completion Verification
 - **Always run linters at the end of the turn** after creating or modifying files before presenting your final response.
 
