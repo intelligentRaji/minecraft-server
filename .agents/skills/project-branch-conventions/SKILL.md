@@ -3,11 +3,10 @@ name: project-branch-conventions
 description: >-
   Project-specific Git branching conventions for intelligentRaji/minecraft-server:
   branch hierarchy (main -> develop -> initiative -> epic -> sub-epic -> task),
-  naming prefixes, PR targeting, and branch-protection rules. When to use:
-  whenever creating branches, opening PRs, or checking base/target branches.
-  Don't use when: authoring GitHub issue titles/templates (use
-  project-issue-conventions) or updating Kanban board status (use
-  github-task-workflow).
+  naming prefixes and kebab-case rules, parent-branch bootstrap, PR targeting,
+  commit format, and branch-protection rules. When to use: whenever creating
+  branches, opening PRs, or checking base/target branches. Don't use when:
+  authoring GitHub issue titles/templates or updating Kanban board status.
 ---
 
 # Project Branch Conventions (`minecraft-server`)
@@ -30,23 +29,28 @@ main (production releases only — protected)
       │              ├── chore/<issue>-<short-slug>                        <-- Level 3 Task branch
       │              └── spike/<issue>-<short-slug>                        <-- Throwaway spike (never merged)
       ├── epic/<short-slug> (e.g., epic/modsync-linux)                     <-- Standalone Epic (no initiative)
-      └── chore/<issue>-<short-slug>                                       <-- Standalone task (no epic)
+      └── feat|fix|docs|chore/[<issue>-]<short-slug>                       <-- Standalone or ad-hoc task
 ```
 
 ---
 
 ## 2. Branch Naming & PR Targeting
 
+All `<short-slug>` segments must be **lowercase kebab-case** (`[a-z0-9-]+`, enforced by `.github/workflows/conventions.yml`). Include `<issue>-` for all tracked GitHub issues; omit it for ad-hoc untracked changes branched off `develop`.
+
 | Level / Type | Branch Pattern | Branched From | PR Target |
 | :--- | :--- | :--- | :--- |
+| **Release** | `develop` | — | `main` |
 | **Initiative (Level 0)** | `initiative/<short-slug>` | `develop` | `develop` |
 | **Epic (Level 1)** | `epic/<short-slug>` | Parent `initiative/*` *(or `develop` if standalone)* | Same parent branch |
 | **Sub-Epic (Level 2)** | `sub-epic/<issue>-<short-slug>` | Parent `epic/*` | Parent `epic/*` |
-| **Feature Task (Level 3)** | `feat/<issue>-<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone)* | Same parent branch |
-| **Bug Fix (Level 3)** | `fix/<issue>-<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone)* | Same parent branch |
-| **Docs / Spec (Level 3)** | `docs/<issue>-<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone)* | Same parent branch |
-| **Chore / Infra (Level 3)** | `chore/<issue>-<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone)* | Same parent branch |
-| **Technical Spike (Level 3)** | `spike/<issue>-<short-slug>` | Active integration branch | **Never merged** *(see `spike-execution`)* |
+| **Feature Task (Level 3)** | `feat/[<issue>-]<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone/ad-hoc)* | Same parent branch |
+| **Bug Fix (Level 3)** | `fix/[<issue>-]<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone/ad-hoc)* | Same parent branch |
+| **Docs / Spec (Level 3)** | `docs/[<issue>-]<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone/ad-hoc)* | Same parent branch |
+| **Chore / Infra (Level 3)** | `chore/[<issue>-]<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone/ad-hoc)* | Same parent branch |
+| **Technical Spike (Level 3)** | `spike/<issue>-<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, `initiative/*`, or `develop`)* | **Never merged** *(findings go via `docs/<issue>-<short-slug>` PR; see `spike-execution`)* |
+
+- **Bootstrapping missing parent branches:** When starting the first task under a new Initiative, Epic, or Sub-Epic whose integration branch does not exist yet, create the missing parent branch(es) from their parent first (`develop` → `initiative/*` → `epic/*` → `sub-epic/*`), then create the task branch from it (ask before pushing).
 
 ---
 
@@ -54,5 +58,5 @@ main (production releases only — protected)
 
 - **Never commit directly to `main` or `develop`:** Both branches are protected by GitHub repository rulesets (`develop` enforces Pull Requests and blocks direct pushes).
 - **Respect parent integration branches:** Avoid committing task work directly to an `initiative/*`, `epic/*`, or `sub-epic/*` branch without a dedicated task branch.
-- **Conventional commits:** Reference the tracked issue in commit messages (e.g., `feat(ai-admin): add command classifier (#74)`).
-- **PR confirmation:** Always include `Closes #<issue>` in task PRs, and do **not** push or merge without explicit user confirmation.
+- **Conventional commits:** Follow `.commitlintrc.json` (`<type>(<scope>): <summary>`). For tracked issues, reference the issue number (e.g., `feat(ai-admin): add command classifier (#74)`).
+- **PR confirmation:** For tracked issues, include `Closes #<issue>` in the task PR description. Do **not** push or merge without explicit user confirmation.

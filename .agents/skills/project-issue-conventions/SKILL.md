@@ -7,8 +7,7 @@ description: >-
   rules; repository label combinations; concise body templates; and Project #2
   board defaults. When to use: whenever drafting, structuring, or creating
   GitHub issues for this repository. Don't use when: choosing Git branch names
-  or PR targets (use project-branch-conventions) or updating Kanban board
-  statuses during task execution (use github-task-workflow).
+  or PR targets, or updating Kanban board statuses during task execution.
 ---
 
 # Project Issue Conventions (`minecraft-server`)

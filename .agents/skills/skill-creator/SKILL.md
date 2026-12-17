@@ -4,10 +4,9 @@ description: >-
   Project-specific rules for creating, updating, and removing workspace skills
   in intelligentRaji/minecraft-server, including .claude/skills/ symlinking and
   metadata description standards. When to use: whenever authoring, renaming,
-  splitting, or deleting a skill under .agents/skills/ or
+  splitting, or deleting a workspace or plugin skill under .agents/skills/ or
   .agents/plugins/*/skills/. Don't use when: managing global user-level skills
-  (use global-skills-manager instead) or mod/datapack harnesses (use
-  minecraft-mod-harness-manager or minecraft-datapack-harness-manager).
+  outside this repo, or onboarding/editing per-mod or per-datapack harnesses.
 ---
 
 # Project Skill Creator (`minecraft-server`)
@@ -35,7 +34,7 @@ Project-specific rules for skills in `intelligentRaji/minecraft-server` (in addi
 
 ## 2. Frontmatter `description` Standard (Mandatory)
 
-Every skill's YAML frontmatter `description` **must** include both **`When to use:`** and **`Don't use when:`** clauses:
+Every skill's YAML frontmatter `description` **must** include both **`When to use:`** and **`Don't use when:`** clauses, and **must not reference other skills by name** (describe boundaries by task or domain so descriptions stay decoupled):
 
 ```yaml
 ---
@@ -43,7 +42,7 @@ name: <kebab-case-name>
 description: >-
   <1-sentence summary of what the skill covers.>
   When to use: <concrete triggers and scenarios>.
-  Don't use when: <explicit exclusions and redirects to sibling skills>.
+  Don't use when: <explicit task/domain exclusions without naming other skills>.
 ---
 ```
 

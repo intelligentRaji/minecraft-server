@@ -1,7 +1,7 @@
 # Repository Agent Guidelines
 
 ## Git Branching Discipline
-- **Never commit directly to `main` or `develop`:** Always create or work on a dedicated branch (e.g., `initiative/<slug>`, `epic/<slug>`, `sub-epic/<issue>-<slug>`, `feat/<issue>-<slug>`, `fix/<issue>-<slug>`, `docs/<issue>-<slug>`, or `chore/<issue>-<slug>`) and integrate changes via Pull Request.
+- **Never commit directly to `main` or `develop`:** Always work on a dedicated branch following `project-branch-conventions` and integrate changes via Pull Request.
 - **Respect parent integration branches:** Avoid committing task work directly to an `initiative/*`, `epic/*`, or `sub-epic/*` branch without a dedicated task branch.
 
 ## Production & Secrets Guardrail

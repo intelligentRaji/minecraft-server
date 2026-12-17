@@ -26,10 +26,14 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
-          PATTERN='^(main|develop|initiative/[a-z0-9-]+|epic/[a-z0-9-]+|sub-epic/([0-9]+-)?[a-z0-9-]+|(feat|fix|docs|chore|spike)/([0-9]+-)?[a-z0-9-]+)$'
+          if [[ "$HEAD_REF" == spike/* ]]; then
+            echo "::error::Spike branch '$HEAD_REF' must never be merged. Deliver findings via a clean docs/<issue>-<short-slug> PR instead (see spike-execution)."
+            exit 1
+          fi
+          PATTERN='^(main|develop|initiative/[a-z0-9-]+|epic/[a-z0-9-]+|sub-epic/[0-9]+-[a-z0-9-]+|(feat|fix|docs|chore)/([0-9]+-)?[a-z0-9-]+)$'
           if [[ ! "$HEAD_REF" =~ $PATTERN ]]; then
             echo "::error::Branch '$HEAD_REF' does not match project-branch-conventions."
-            echo "Expected one of: main, develop, initiative/<slug>, epic/<slug>, sub-epic/[<issue>-]<slug>, feat|fix|docs|chore|spike/[<issue>-]<slug>"
+            echo "Expected one of: main, develop, initiative/<slug>, epic/<slug>, sub-epic/<issue>-<slug>, feat|fix|docs|chore/[<issue>-]<slug>"
             exit 1
           fi
           echo "Branch name '$HEAD_REF' is valid."

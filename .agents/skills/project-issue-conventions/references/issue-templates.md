@@ -62,6 +62,10 @@ Copy-pasteable Markdown templates for every issue level and type in `intelligent
 ## Reference Docs
 - `docs/dev/<relevant_doc>.md`
 
+## Tracking & Integration
+- **Parent Initiative:** `#<N>` *(omit if standalone epic)*
+- **Integration Branch:** `epic/<short-slug>` *(branched from parent `initiative/*`, or `develop` if standalone)*
+
 ## Workstreams / Execution Order
 1. <Sub-epic or phase 1 — e.g., `#<N>` Technical Spikes>
 2. <Sub-epic or phase 2 — e.g., `#<N>` FRD / Design>
@@ -82,6 +86,10 @@ Copy-pasteable Markdown templates for every issue level and type in `intelligent
 
 ## Reference Docs
 - `docs/dev/<relevant_doc>.md` (<relevant sections>)
+
+## Tracking & Integration
+- **Parent Epic:** `#<epic>`
+- **Integration Branch:** `sub-epic/<issue>-<short-slug>` *(branched from parent `epic/*`)*
 
 ## Execution Order / Dependencies
 - <Ordering constraint, dependency on another sub-epic `#<N>`, or note if child tasks are parallelizable>
