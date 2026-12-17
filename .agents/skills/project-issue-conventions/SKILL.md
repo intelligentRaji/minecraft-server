@@ -67,13 +67,15 @@ Apply labels from each relevant category:
 | **Hierarchy** | `initiative`, `epic` | `initiative` for Level 0 Initiatives; `epic` for Level 1 Epics and Level 2 Sub-Epics |
 | **Feature** | `ai-admin` *(add new feature labels as needed, e.g., `ai-guide`, `modsync`)* | Every issue belonging to that feature |
 | **Milestone** | `m<N>-<short-slug>` *(e.g., `m0-spikes-and-frd`, `m1-shared-foundation`)* | Every issue belonging to a tracked milestone |
-| **Type** | `spike`, `enhancement`, `bug`, `documentation`, `technical-debt`, `player-report` | Matches the primary nature of the issue |
+| **Type** | `spike`, `enhancement`, `bug`, `documentation`, `technical-debt`, `player-report` | Matches the primary nature of the issue (**exactly one** per issue) |
+
+- **One Type (branch-determining) label per issue:** Never combine `spike` with `documentation`, `enhancement`, `bug`, or other Type labels on the same issue. Throwaway spike experiments carry `spike` only; spike-consolidation / findings doc tasks carry `documentation` only.
 
 Examples:
 - Milestone 0 Epic → `ai-admin`, `m0-spikes-and-frd`, `epic`
 - Spike Sub-Epic → `ai-admin`, `m0-spikes-and-frd`, `spike`, `epic`
 - Spike Leaf Task → `ai-admin`, `m0-spikes-and-frd`, `spike`
-- FRD Leaf Task → `ai-admin`, `m0-spikes-and-frd`, `documentation`
+- Spike Consolidation / FRD Leaf Task → `ai-admin`, `m0-spikes-and-frd`, `documentation`
 
 ---
 

@@ -49,8 +49,9 @@ Additional state rules:
 
 ### Completing & Rolling Up
 1. Open a Pull Request targeting the parent branch per **`project-branch-conventions`** (do **not** push or merge without explicit user confirmation). For individual `spike`-labeled issues, no PR is needed when findings are posted in the issue comment and batched into a consolidation task; if standalone or delivering a repo doc/artifact, open a clean `docs/<issue>-<short-slug>` PR and never merge `spike/*`.
-2. Post a concise summary comment on the issue (`add_issue_comment`) covering what was done and any follow-up notes.
+2. Update the issue body to check off completed `- [x]` checklist items (and post a concise summary comment via `add_issue_comment` if findings/notes are not already captured in the body).
 3. Once merged or accepted, **first** close the issue (`issue_write` with `state: "closed"`, `state_reason: "completed"`), and **then** move its Project #2 Kanban card to **`Done`** (`projects_write`).
+   - *Note:* GitHub only auto-closes `Closes #<N>` on merges into the default branch (`main`/`develop`), so PRs merged into `epic/*` or `initiative/*` always require closing the issue explicitly here.
 4. **Parent branch & issue roll-up:** When the last open child under a `Sub-Epic`, `Epic`, or `Initiative` closes and its Definition of Done is met:
-   - First open and merge the parent rollup PR (`sub-epic/* → epic/*`, `epic/* → initiative/*`, or `initiative/* → develop`) once confirmed by the user.
+   - First open and merge the parent rollup PR (`epic/<issue>-<slug> → epic/<slug>`, `epic/* → initiative/*`, or `initiative/* → develop`) once confirmed by the user.
    - **Only after that rollup PR is merged**, close the parent issue and move its Project #2 card to **`Done`**.
