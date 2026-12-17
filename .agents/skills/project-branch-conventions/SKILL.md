@@ -48,7 +48,7 @@ All `<short-slug>` segments must be **lowercase kebab-case** (`[a-z0-9-]+`, enfo
 | **Bug Fix (Level 3)** | `fix/[<issue>-]<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone/ad-hoc)* | Same parent branch |
 | **Docs / Spec (Level 3)** | `docs/[<issue>-]<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone/ad-hoc)* | Same parent branch |
 | **Chore / Infra (Level 3)** | `chore/[<issue>-]<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, or `develop` if standalone/ad-hoc)* | Same parent branch |
-| **Technical Spike (Level 3)** | `spike/<issue>-<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, `initiative/*`, or `develop`)* | **Never merged** *(findings go via `docs/<issue>-<short-slug>` PR; see `spike-execution`)* |
+| **Technical Spike (Level 3)** | `spike/<issue>-<short-slug>` | Parent `sub-epic/*` *(or `epic/*`, `initiative/*`, or `develop`)* | **Never merged** *(findings go in the spike issue comment, and via `docs/<issue>-<short-slug>` PR when consolidating, standalone, or adding an artifact; see `spike-execution`)* |
 
 - **Bootstrapping missing parent branches:** When starting the first task under a new Initiative, Epic, or Sub-Epic whose integration branch does not exist yet, create the missing parent branch(es) from their parent first (`develop` → `initiative/*` → `epic/*` → `sub-epic/*`), then create the task branch from it (ask before pushing).
 
@@ -58,5 +58,6 @@ All `<short-slug>` segments must be **lowercase kebab-case** (`[a-z0-9-]+`, enfo
 
 - **Never commit directly to `main` or `develop`:** Both branches are protected by GitHub repository rulesets (`develop` enforces Pull Requests and blocks direct pushes).
 - **Respect parent integration branches:** Avoid committing task work directly to an `initiative/*`, `epic/*`, or `sub-epic/*` branch without a dedicated task branch.
+- **Spike branches are never merged:** `spike/<issue>-<short-slug>` holds throwaway POC code only (PRs from `spike/*` are rejected by `.github/workflows/conventions.yml`). Record findings in the spike issue comment, and merge repo docs/artifacts only via a clean `docs/<issue>-<short-slug>` PR.
 - **Conventional commits:** Follow `.commitlintrc.json` (`<type>(<scope>): <summary>`). For tracked issues, reference the issue number (e.g., `feat(ai-admin): add command classifier (#74)`).
 - **PR confirmation:** For tracked issues, include `Closes #<issue>` in the task PR description. Do **not** push or merge without explicit user confirmation.

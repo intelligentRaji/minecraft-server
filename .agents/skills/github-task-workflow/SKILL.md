@@ -48,7 +48,7 @@ Additional state rules:
 2. If a task surfaces a new default or follow-up decision for a later issue, log it as a comment on that target issue rather than scattering unrelated edits across the current task.
 
 ### Completing & Rolling Up
-1. Open a Pull Request targeting the parent branch per **`project-branch-conventions`** (do **not** push or merge without explicit user confirmation).
+1. Open a Pull Request targeting the parent branch per **`project-branch-conventions`** (do **not** push or merge without explicit user confirmation). For individual `spike`-labeled issues, no PR is needed when findings are posted in the issue comment and batched into a consolidation task; if standalone or delivering a repo doc/artifact, open a clean `docs/<issue>-<short-slug>` PR and never merge `spike/*`.
 2. Post a concise summary comment on the issue (`add_issue_comment`) covering what was done and any follow-up notes.
 3. Once merged or accepted, **first** close the issue (`issue_write` with `state: "closed"`, `state_reason: "completed"`), and **then** move its Project #2 Kanban card to **`Done`** (`projects_write`).
 4. **Parent branch & issue roll-up:** When the last open child under a `Sub-Epic`, `Epic`, or `Initiative` closes and its Definition of Done is met:
