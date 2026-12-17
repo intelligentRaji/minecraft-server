@@ -25,8 +25,8 @@ Use a consistent bracketed prefix so every issue is immediately scannable on the
 | **Level 0 — Initiative** | `[Initiative] <Feature / Effort Name>` | `[Initiative] AI Admin Helper` |
 | **Level 1 — Milestone Epic** | `[M<N>] Milestone <N>: <Feature> — <Summary>` | `[M0] Milestone 0: AI Admin Helper — Technical Spikes & FRD` |
 | **Level 1 — Standalone Epic** | `[Epic] <Feature>: <Summary>` | `[Epic] ModSync: Linux Cross-Distro Packaging` |
-| **Level 2 — Sub-Epic** | `[M<N> / <Area>] <Workstream Title>` | `[M0 / Spikes] Technical Verification Spikes (NFR Section 6 #1–#17)` |
-| **Level 3 — Technical Spike** | `[Spike <N>] <Topic> (<Check #s>)` | `[Spike 3] Docker Script-Runner Air-Gap Isolation on WSL2 (#12)` |
+| **Level 2 — Sub-Epic** | `[M<N> / <Area>] <Workstream Title>` | `[M0 / Spikes] Technical Verification Spikes (NFR Section 6 Checks 1–17)` |
+| **Level 3 — Technical Spike** | `[Spike <N>] <Topic> (Check <IDs>)` | `[Spike 3] Docker Script-Runner Air-Gap Isolation on WSL2 (Check 12)` |
 | **Level 3 — Design / Spec Task** | `[FRD-<N>] <Topic>` / `[TDD-<N>] <Topic>` | `[FRD-1] Define /ai CLI Command Surface, Screens & Confirmation Copy` |
 | **Level 3 — Feature Task** | `[Feature]: <Short imperative title>` *(or `[M<N>] <Title>`)* | `[Feature]: Add Brigadier command canonicalizer` |
 | **Level 3 — Bug Fix** | `[Bug]: <Concise symptom or scope>` | `[Bug]: Prevent IP handle substitution in ban-ip reason` |
@@ -54,6 +54,7 @@ Standalone (no Initiative):
 - **Hierarchy:** **Initiative (Level 0, optional umbrella) → Epic (Level 1) → Sub-Epic (Level 2) → Leaf Task (Level 3)**. Use an Initiative issue for large multi-milestone efforts; keep execution nesting to **3 levels** below it (Epic → Sub-Epic → Task).
 - **Prefer `- [ ]` checklists inside leaf tasks** over creating a 4th level of micro-issues, unless the user explicitly requests deeper nesting.
 - **One deliverable per leaf task:** Each leaf task should represent one coherent PR, spike experiment, or spec deliverable.
+- **Reserve `#<N>` for GitHub issues/PRs only:** Never write bare `#1`, `#12`, etc. for NFR checks, decisions, or numbered doc items — GitHub auto-links them to unrelated issues/PRs. Write `Check 12`, `Checks 1–17`, or `Decisions 1–12` instead (or wrap in backticks).
 
 ---
 
