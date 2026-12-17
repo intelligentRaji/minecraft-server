@@ -1,6 +1,6 @@
 # Milestone 0 Spike Findings: In-Game AI Admin Helper (`/ai`)
 
-> **Tracks:** NFR Section 6 Verification Checklist (#1–#17) & Milestone 0 Spikes ([Epic #68](https://github.com/intelligentRaji/minecraft-server/issues/68))  
+> **Tracks:** NFR Section 6 Verification Checklist (Checks 1–17 + HLD Client Boot Check) & Milestone 0 Spikes ([Sub-Epic #68](https://github.com/intelligentRaji/minecraft-server/issues/68))  
 > **Companion Documents:**
 > - [minecraft_ai_admin_helper_nfr.md](./minecraft_ai_admin_helper_nfr.md)
 > - [minecraft_ai_admin_helper_hld.md](./minecraft_ai_admin_helper_hld.md)
@@ -8,16 +8,39 @@
 
 ---
 
-## Status Summary (All 17 NFR Section 6 Checks)
+## Status Summary (All 17 NFR Section 6 Checks + HLD Client Boot Check)
 
 | Spike | NFR §6 Checks | Status | Key Outcome / Decision |
 | :--- | :--- | :---: | :--- |
-| **Spike 1** ([#70](https://github.com/intelligentRaji/minecraft-server/issues/70)) | #4, #10, #16 | **Done** | Paid billing = no training; Search Suggestions HTML caveat noted; `plugin.schema.json` verified & vendor-ready; **reject Modern UI → build custom lightweight Markdown parser in `mc-terminal-ui`**. |
-| **Spike 2** ([#71](https://github.com/intelligentRaji/minecraft-server/issues/71)) | #3, #11, #13, #14, #15 | **Done** | All 5 ADK `1.39.1` checks passed (offline + live `gemini-3.5-flash-lite`): `SkillToolset` subclass works; `LongRunningFunctionTool` must return `None`; `append_event` works; `web_search_queries` exposed; source URLs are `grounding-api-redirect` (use `chunk.web.title` + redirect label); `google-adk[eval]` in optional `[eval]` extra; eval cost ~$0.16/full run. |
-| **Spike 3** ([#72](https://github.com/intelligentRaji/minecraft-server/issues/72)) | #12 | Pending | — |
-| **Spike 4** ([#73](https://github.com/intelligentRaji/minecraft-server/issues/73)) | #5, #6 | Pending | — |
-| **Spike 5** ([#74](https://github.com/intelligentRaji/minecraft-server/issues/74)) | #7, #9 + snapshot | Pending | — |
-| **Spike 6** ([#75](https://github.com/intelligentRaji/minecraft-server/issues/75)) | #1, #2, #8, #17 | Pending | — |
+| **Spike 1** ([#70](https://github.com/intelligentRaji/minecraft-server/issues/70)) | Checks 4, 10, 16 | **PASS** | Paid billing = no training; 100/day global & 40/day per-admin web-query caps; Search Suggestions HTML caveat noted; `plugin.schema.json` verified & vendor-ready; **reject Modern UI → build custom lightweight Markdown parser in `mc-terminal-ui`**. |
+| **Spike 2** ([#71](https://github.com/intelligentRaji/minecraft-server/issues/71)) | Checks 3, 11, 13, 14, 15 | **PASS** | All 5 ADK `1.39.1` checks passed (offline + live `gemini-3.5-flash-lite`): `SkillToolset` subclass works; `LongRunningFunctionTool` must return `None`; `append_event` works after `delete_session()`; `web_search_queries` exposed; source URLs are `grounding-api-redirect`; `google-adk[eval]` in optional `[eval]` extra; eval cost ~$0.16/full run. |
+| **Spike 3** ([#72](https://github.com/intelligentRaji/minecraft-server/issues/72)) | Check 12 | **PASS** | 14/14 WSL2 Docker isolation checks passed: `internal: true` air-gap blocks DNS/TCP/HTTPS; RO rootfs + `tmpfs /tmp` (`noexec`) + `cap_drop: ALL` + `NoNewPrivs=1` + `uid=10001` + `pids_limit: 64` + 2 s timeout + 4096 B stdout cap + concurrency semaphore. Always set `PYTHONDONTWRITEBYTECODE=1` and `init: true`. |
+| **Spike 4** ([#73](https://github.com/intelligentRaji/minecraft-server/issues/73)) | Checks 5, 6 | **PASS (Action)** | **Critical catch:** Minecraft sees only the shared gateway IP on both `local` (`172.19.0.1`/`172.20.0.1`) and `prod` (`10.100.0.1`, 32/32 joins across 4 players). **Deny `/ban-ip` (and Paradigm IP-ban aliases) by default in v1.** Whitelist is disabled (`false`, 0 entries) on both environments. |
+| **Spike 5** ([#74](https://github.com/intelligentRaji/minecraft-server/issues/74)) | Checks 7, 9 | **PASS** | 48/48 live Brigadier pytest cases passed on `mc-forge-local` (210 roots, 39 greedy-string roots, 5 true redirects). Combine Brigadier redirects + `minecraft:` stripping + static alias map; inspect `EntitySelector` + `GameProfileArgument` + `ScoreHolderArgument`; escalate greedy-string selectors to Tier 3; deny `sudo`/`restart` and Tier 3 `ccl killall`; keep policy server-owned. |
+| **Spike 6** ([#75](https://github.com/intelligentRaji/minecraft-server/issues/75)) | Checks 1, 2, 8, 17 + Client Boot | **PASS** | 7/7 JUnit 5 + live server + live Windows client passed: **`transitive = false` required on `jarJar(project(':mc-terminal-ui'))`** (53 KB vs 88 MB); dedicated-server no-op; client boots with `mc-core.jar` absent (`side="SERVER"`); ModSync delivery & missing-mod rejection work; key capture clean; `90,812 B` raw (`29,373 B` gzip, 2 chunks `<= 24 KB`, 162 turns, `~10,019` est. tokens) verified with zero disconnects on all error paths. |
+
+### Per-Check Coverage Matrix (NFR Section 6)
+
+| Check | Topic | Spike | Result |
+| :---: | :--- | :---: | :---: |
+| **1** | Required client mod rejection & ModSync `server-client` delivery | Spike 6 ([#75](https://github.com/intelligentRaji/minecraft-server/issues/75)) | **PASS** |
+| **2** | CLI keyboard handling (`Shift+Tab`, arrows, `Enter`, digits `1`–`5`) | Spike 6 ([#75](https://github.com/intelligentRaji/minecraft-server/issues/75)) | **PASS** |
+| **3** | ADK 1.39.1 `groundingMetadata` shape (non-search vs. search turn) | Spike 2 ([#71](https://github.com/intelligentRaji/minecraft-server/issues/71)) | **PASS** |
+| **4** | Gemini paid-tier terms & Google Search grounding pricing | Spike 1 ([#70](https://github.com/intelligentRaji/minecraft-server/issues/70)) | **PASS** |
+| **5** | Observed player IP under WSL2/Docker & WireGuard (`/ban-ip`) | Spike 4 ([#73](https://github.com/intelligentRaji/minecraft-server/issues/73)) | **PASS (Deny `/ban-ip` in v1)** |
+| **6** | Whitelist enabled & enforcement state (`local` & `prod`) | Spike 4 ([#73](https://github.com/intelligentRaji/minecraft-server/issues/73)) | **PASS (Disabled on both)** |
+| **7** | Live Brigadier `describe_command` coverage & per-source perms | Spike 5 ([#74](https://github.com/intelligentRaji/minecraft-server/issues/74)) | **PASS** |
+| **8** | HMAC transcript signing, >32 KB chunked upload, error handling & token size | Spike 6 ([#75](https://github.com/intelligentRaji/minecraft-server/issues/75)) | **PASS** |
+| **9** | Brigadier canonicalization, read-only selector resolution & `/execute` chains | Spike 5 ([#74](https://github.com/intelligentRaji/minecraft-server/issues/74)) | **PASS** |
+| **10** | `agent-plugins-spec` `plugin.schema.json` & `agentskills.io` spec | Spike 1 ([#70](https://github.com/intelligentRaji/minecraft-server/issues/70)) | **PASS** |
+| **11** | ADK 1.39.1 `SkillToolset` subclassing, `allowed-tools` & ADK 2.x notes | Spike 2 ([#71](https://github.com/intelligentRaji/minecraft-server/issues/71)) | **PASS** |
+| **12** | `mc-script-runner` Docker air-gap isolation & resource caps on WSL2 | Spike 3 ([#72](https://github.com/intelligentRaji/minecraft-server/issues/72)) | **PASS** |
+| **13** | Mod-side tool bridge (`LongRunningFunctionTool` pause/resume) | Spike 2 ([#71](https://github.com/intelligentRaji/minecraft-server/issues/71)) | **PASS** |
+| **14** | ADK `InMemorySessionService.append_event` resume & `web_search_queries` | Spike 2 ([#71](https://github.com/intelligentRaji/minecraft-server/issues/71)) | **PASS** |
+| **15** | ADK `AgentEvaluator` custom metrics, packaging & eval cost estimate | Spike 2 ([#71](https://github.com/intelligentRaji/minecraft-server/issues/71)) | **PASS** |
+| **16** | Markdown rendering on Forge 1.20.1 (Modern UI vs. bundled parser) | Spike 1 ([#70](https://github.com/intelligentRaji/minecraft-server/issues/70)) | **PASS (Bundled parser)** |
+| **17** | Forge 1.20.1 `jarJar` embedding of `mc-terminal-ui` & server no-op | Spike 6 ([#75](https://github.com/intelligentRaji/minecraft-server/issues/75)) | **PASS** |
+| **HLD** | Client boot with `mc-ai-admin-cli.jar` present and `mc-core.jar` absent (`side="SERVER"`) | Spike 6 ([#75](https://github.com/intelligentRaji/minecraft-server/issues/75)) | **PASS** |
 
 ---
 
@@ -115,13 +138,119 @@
     2. `google_search_agent` runs an internal sub-agent Gemini call whose tokens are not automatically summed into the parent event's `usage_metadata` — `WebGroundingAdapter` / plugin callbacks must aggregate sub-agent token usage toward P4 budgets.
 
 ## Spike 3: Docker Script-Runner Air-Gap Isolation on WSL2 ([#72](https://github.com/intelligentRaji/minecraft-server/issues/72))
-*Pending.*
+
+*Completed: 2026-12-17 against WSL2 Docker (`python:3.12-slim`). Throwaway POC preserved locally on unmerged branch `spike/72-script-runner-isolation` (`41fb1e7`).*
+
+### Check 12 — Air-Gapped `mc-script-runner` Hardening & Allowlist Enforcement (14/14 PASS)
+- **Network Air-Gap (`script-runner-net`, `internal: true`) — PASS:**
+  - Simulated `mc-ai-admin-sidecar` (attached to both `script-runner-net` and `external-net`) reached `http://mc-script-runner:8080/health` (`HTTP 200`, `uid: 10001`).
+  - Inside `mc-script-runner`, all outbound internet attempts failed immediately:
+    - DNS (`example.com`): `gaierror: [Errno -3] Temporary failure in name resolution`
+    - Raw TCP (`1.1.1.1:443`, `8.8.8.8:53`): `OSError: [Errno 101] Network is unreachable`
+    - HTTPS (`https://1.1.1.1`): `URLError: [Errno 101] Network is unreachable`
+- **Baked Read-Only `.mcai/` Allowlist & Input Validation — PASS:**
+  - Unknown `(plugin, skill, script)` ID → `HTTP 403`
+  - Path traversal (`../../runner.py`) → `HTTP 403`
+  - Symlink escaping skill root (`escape_link.py -> /etc/passwd`) → `HTTP 403`
+  - Non-Python shell script (`evil.sh`) → `HTTP 403`
+  - Raw code payload (`{"code": "..."}`) → `HTTP 400`
+  - Verified SHA-256 hash matches build-time manifest and is returned with output.
+- **Sibling Helper Imports, RO Rootfs & `tmpfs /tmp` — PASS:**
+  - `greet.py` imported sibling `helper.py` cleanly with `cwd` scoped to the skill scripts directory and `PYTHONDONTWRITEBYTECODE=1` / `python3 -B`.
+  - Writing to `/app/should_fail.txt` failed with `OSError: [Errno 30] Read-only file system`.
+  - Writing to `/tmp` (`tmpfs: /tmp:rw,noexec,nosuid,nodev,size=16m`) succeeded, while executing a script in `/tmp` failed with `PermissionError: [Errno 13] Permission denied`.
+- **Kernel Hardening & Resource Caps on WSL2 — PASS:**
+  - `cap_drop: [ALL]` + `security_opt: [no-new-privileges:true]` + non-root `uid=10001` verified via `/proc/self/status`: `CapEff=0000000000000000`, `CapPrm=0000000000000000`, `NoNewPrivs=1`.
+  - Zero secret env passthrough: container-level `RUNNER_INTERNAL_SECRET` did **not** leak into child scripts (`env_keys` limited to `LC_CTYPE`, `PATH`, `PYTHONDONTWRITEBYTECODE`, `TMPDIR`).
+  - Per-call timeout (`2.0s`): 10 s sleep terminated cleanly at `2.0s` (`HTTP 408`).
+  - Hard stdout cap (`4096 B`): 50 KB output truncated cleanly at `4096` bytes (`stdout_truncated: true`).
+  - Concurrency semaphore (`2`): 4 concurrent requests returned `[200, 200, 429, 429]`.
+  - `pids_limit: 64` (with `cpus: 0.5`, `mem_limit: 128m`): fork storm blocked cleanly at 59 child processes (`BlockingIOError: [Errno 11] Resource temporarily unavailable`) without crashing the runner.
+- **Gotchas Caught for Milestone 6 Implementation:**
+  1. Always set `PYTHONDONTWRITEBYTECODE=1` / `python3 -B` on both runner and child subprocesses so Python never attempts `__pycache__` writes on the read-only rootfs.
+  2. Set `init: true` (or register an explicit `SIGTERM` handler) on `mc-script-runner` in Compose so container stop does not stall for Docker's 10 s `SIGKILL` timeout.
+
+---
 
 ## Spike 4: Live Server IP & Whitelist Reality Check ([#73](https://github.com/intelligentRaji/minecraft-server/issues/73))
-*Pending.*
+
+*Completed: 2026-12-17 via read-only inspection of `deploy/local/data/` and operator-approved read-only inspection of `deploy/prod/data/`.*
+
+### Check 5 — Observed Player IP for `/ban-ip` (CRITICAL CATCH)
+- **`local` (`mc-forge-local`, WSL2 Docker):** All observed joins appear as Docker bridge gateway IPs (`172.19.0.1`, `172.20.0.1`).
+- **`prod` (`mc-forge-server`, WireGuard + Docker):** Across the last 20 log archives plus `latest.log`, **32 / 32 joins across 4 unique players** appeared as the single shared tunnel gateway IP **`10.100.0.1`**.
+- **Impact:** Executing `/ban-ip <player>` on either environment would ban the shared gateway IP (`172.x.0.1` or `10.100.0.1`) and **lock out every player on the server**.
+- **Decision:** **Disable `/ban-ip` in `/ai` v1** by placing `ban-ip` (and Paradigm aliases `ipban`, `tempipban`, `unipban`, `pardon-ip`) in the mod-side `deny` list by default. Use player-level `/ban` instead until real client IP forwarding (e.g., PROXY protocol or non-SNAT WireGuard routing) is deployed.
+
+### Check 6 — Whitelist State (`local` & `prod`)
+- **`local`:** `white-list=false`, `enforce-whitelist=false`, `online-mode=false`, `whitelist.json` has `0` entries.
+- **`prod`:** `white-list=false`, `enforce-whitelist=false`, `online-mode=false`, `whitelist.json` has `0` entries.
+- **Decision:** Treat whitelist as disabled by default on both environments; `/ai` tools must inspect live whitelist state rather than assuming enforcement is active.
+
+---
 
 ## Spike 5: Forge Server — Brigadier Canonicalization, Selectors & Snapshot ([#74](https://github.com/intelligentRaji/minecraft-server/issues/74))
-*Pending.*
+
+*Completed: 2026-12-17 against live `mc-forge-local`. Throwaway POC and 48-case pytest suite preserved locally on unmerged branch `spike/74-brigadier-canonicalization-snapshot` (`9769c66`, **48/48 passed**); untruncated 210-command sample snapshot (22,369 lines) preserved locally on `docs/74-brigadier-command-snapshot` (`c1f7eae`, deferred from repo until M1/M4).*
+
+### Check 7 — Live Brigadier Tree & `describe_command` (PASS)
+- **210 root commands** registered on `mc-forge-local`: `perm0=73`, `perm2_only=61`, `perm4_only=16`, plus **60 player-only / LuckPerms-gated commands** (e.g., Paradigm `/home` and overridden `/gamemode`) that return `canUse=false` for non-player console sources — confirming in-process Brigadier execution via the invoking admin's `CommandSourceStack` (No-RCON) is essential.
+- Vanilla (`teleport`), `chunky` (71 usages), and `create` (44 usages) expose rich Brigadier usage trees, while **39 mod roots** — including all 6 LuckPerms roots (`lp`, `luckperms`, `perm`, `permission`, `permissions`, `perms`) and Paradigm Essentials (`tp`, `ban`, `ban-ip`, `ipban`, `tempipban`, `unipban`, `gamemode`, `enchant`, etc.) — register only a single greedy `StringArgumentType` (`[<args>]` / `<arguments>`), confirming baked `.mcai/` `SKILL.md` + `references/` docs are required for greedy-string mods.
+
+### Check 9 — Canonicalization, Selector Resolution & `/execute` Chains (PASS)
+- **Redirects & Namespaces:** Only **5 true Brigadier redirects** exist on the live server (`dynamictrees->dt`, `tf->twilightforest`, `tffeature->twilightforest`, `tm->teammsg`, `xp->experience`). Forge 1.20.1 does not register mod-namespaced roots (`/forge:tps`, `/paradigm:ipban` fail closed with `parse_ok=false`).
+  - **Decision (Static Alias Map):** Production `CommandCanonicalizer` combines `node.getRedirect()` + `minecraft:` namespace stripping + a static alias map (`tp`/`tphere` → `teleport`; `lp`/`perm`/`perms`/`permission`/`permissions` → `luckperms`; `ipban`/`tempipban`/`unipban`/`pardon-ip` → `ban-ip` family; `gmc`/`gms`/`gma`/`gmsp`/`creative`/`survival`/`adventure`/`spectator` → `gamemode`; `gl` → `grieflogger`; `c` → `create`).
+- **Additional Dangerous Mod Commands Caught:**
+  - **Deny by default:** `ban-ip`, `ipban`, `tempipban`, `unipban`, `pardon-ip` (per Spike 4), **`sudo`** (Paradigm — executes commands as another player, S1 escalation risk), and **`restart`** (Paradigm — equivalent to `stop`).
+  - **Tier 3 confirmation:** **`ccl killall`** (CodeChickenLib — selector-less mass entity kill).
+- **Read-Only Selector Resolution:** Side-effect-free `EntitySelector.findEntities()` works cleanly on the live server thread (`kill @e[type=minecraft:item]` resolved 133 items without killing any; `teleport @e[distance=..100]` resolved 16 entities including Create `super_glue`; multi-selector `teleport @a @p` and 4-selector `/execute` chains parsed cleanly; malformed `@e[invalid=1]` failed closed).
+  - **Decision (Multi-Type Selector Resolver):** Also inspect **`GameProfileArgument.Result`** (`op @a`, `deop @p`, `whitelist add @a`) and **`ScoreHolderArgument.Result`** (`scoreboard`) alongside `EntitySelector`.
+  - **Decision (Universal Greedy-String Selector Rule):** In Java, if a command has a greedy `StringArgumentType` child and its raw arguments contain `@a`, `@e`, `@p`, `@r`, or `@s`, automatically escalate to **Tier 3** (no per-plugin `greedy_arg_hints` needed).
+- **`/execute` Chain Safety:** Inspect `depth == 0` (1-modifier chains) as well as deeper nodes; treat `summon`, `store`, `as`, `at`, `positioned`, `in`, `if`, `unless`, `on`, `rotated`, `facing`, `anchored`, and `align` as Tier 3 triggers; strip inner `minecraft:` after `run`; propagate `deny` across nested `execute ... run execute ...` hops.
+- **S7 Syntax Caveat:** `/teleport @a not_a_coord` parses as valid syntax (`<destination>` accepts player-name strings); syntax validation does not replace target-existence checks.
+- **`.mcai/` Plugin Contract Decision:** Keep **all** `deny` / Tier 1–3 policy strictly in server-owned config (never in plugins). Third-party `.mcai/` plugins provide only `SKILL.md` + `references/` + optional `aliases` (and optional eval cases).
+
+---
 
 ## Spike 6: Forge Client — Jar-in-Jar, Key Capture & Chunked `/resume` ([#75](https://github.com/intelligentRaji/minecraft-server/issues/75))
-*Pending.*
+
+*Completed: 2026-12-17 via JUnit 5 (`7/7` passed), live `mc-forge-local` boot, and live Windows Modrinth Forge 1.20.1 client session. Throwaway POC preserved locally on unmerged branch `spike/75-forge-client-jarjar-resume` (`e40749d`).*
+
+### Checks 1 & 17 + HLD Client Boot Check — Jar-in-Jar, Dist Isolation & ModSync (PASS)
+- **Critical Gradle `jarJar` Gotcha Caught:** `jarJar(project(':mc-terminal-ui'))` defaults to `transitive = true`, which embeds 100+ transitive Forge/LWJGL/Netty jars (producing an **88 MB** fat jar). Setting **`transitive = false`** produces a clean **53 KB** `mc-ai-admin-cli-0.1.0.jar` containing only `META-INF/jarjar/mc-terminal-ui-0.1.0.jar` (7.5 KB) and `META-INF/jarjar/metadata.json` (`"isObfuscated": true`, `"range": "[0.1.0,)"`).
+- **SRG Reobfuscation:** Wiring `tasks.named('jarJar') { dependsOn ':mc-terminal-ui:reobfJar'; finalizedBy 'reobfJarJar' }` SRG-reobfuscates both outer and embedded jars (verified via `javap`: `m_7856_`, `m_7933_`, `m_88315_`).
+- **Dedicated-Server No-Op & `mc-core` Linkage:** `mc-forge-local` booted cleanly (`Done (2.174s)!`), loaded both `mcterminalui` and `mcaiadmincli` from the single jar, ran `mcterminalui` as a dedicated-server no-op without loading any client classes, and verified `mc-core` linkage (`verified mc-core modId=mccore`).
+- **Client Boot with `mc-core.jar` Absent:** Declaring `mccore` with `mandatory=true`, `side="SERVER"` in `META-INF/mods.toml` and isolating all `com.intelligentraji.mccore.*` calls inside `ServerBootstrap` behind `if (FMLEnvironment.dist == Dist.DEDICATED_SERVER)` allowed the Windows client to boot cleanly with `mc-core.jar` absent.
+- **ModSync Delivery & Missing/Mismatched Client Rejection:**
+  - Before syncing, Forge 1.20.1 rejected the client on join (`Channels [mcaiadmincli:spike6] rejected their client side version number` → `Connection closed - mismatched mod channel list`).
+  - After syncing against local `modsync-api`, ModSync delivered `mc-ai-admin-cli-0.1.0.jar` automatically from `server-client` (without `mc-core.jar`), both mods appeared in the Forge Mods list, and joining succeeded.
+
+### Check 2 — CLI Keyboard Capture (PASS)
+- Overriding `Screen.keyPressed()` in `mc-terminal-ui` to intercept `Shift+Tab` (`GLFW_KEY_TAB && Screen.hasShiftDown()`), `Up`/`Down` arrows, `Enter`/`KP_ENTER`, and digits `1`–`5` (when the prompt `EditBox` is empty) before delegating to `EditBox` — plus consuming empty-input digits `1`–`5` in `charTyped()` — captured all keys cleanly with zero leakage to gameplay or other installed client mods.
+
+### Check 8 — Chunked >32 KB Upload, HMAC Signing & Token Budget (PASS)
+- **Validated Transport Constants:**
+  - `MAX_CHUNK_BYTES = 24 * 1024` (24 KB — safely under MC 1.20.1's 32,767 B C→S custom payload limit).
+  - `MAX_UNCOMPRESSED_BYTES = 1024 * 1024` (1 MB hard cap enforced both on `declaredUncompressedSize` and during streaming `boundedGunzip` to stop zip bombs).
+  - `MAX_CHUNKS = 64`, single in-flight upload per admin, bounded assembly timeout (`10–15 s` in prod; tested at `5 s` in spike) with `ServerTickEvent` sweep and `PlayerLoggedOutEvent` cleanup.
+  - All error paths return typed `AssemblyResult.error(...)` and send an S→C in-CLI error packet without throwing into Netty (**never disconnects** the player).
+- **Live End-to-End Measurement (`mc-forge-local` ↔ Windows Client):**
+  - Valid server-signed transcript: **`raw=90,812 B`** (~88.7 KB, nearly 3× MC's 32,767 B limit) → **`gzip=29,373 B`** across **2 chunks** (≤24 KB each), **162 turns**, **`estTokens=10,019`** (~1% of Gemini's 1M context window — well within P4 daily budget).
+  - All 5 live tests passed with zero disconnects: valid ~90 KB HMAC-signed upload, oversized (>1 MB), corrupted gzip, tampered HMAC (`webTainted` flipped), and 5 s incomplete-upload timeout.
+  - Deterministic JUnit 5 suite (`ResumeAssemblyManagerTest`, 7/7 passed) additionally verified zip-bomb abortion (1.2 MB repeated bytes compressed to <2 KB), wrong owner UUID, wrong environment, and logout buffer cleanup.
+
+---
+
+## Summary of FRD Inputs & HLD/NFR Adjustments (for Sub-Epic #69)
+
+The following spike-proven adjustments feed directly into the Milestone 0 FRD (`#77`–`#80`):
+
+| Area | Adjustment / Contract Locked by Spikes | Source | Target FRD |
+| :--- | :--- | :---: | :---: |
+| **Web Grounding Budget & UX** | Starting caps: **100 queries/day global**, **40 queries/day per admin** (counting individual `webSearchQueries`). Auto-disable web search for rest of day when hit. Display `chunk.web.title` + `vertexaisearch.cloud.google.com` redirect label; aggregate sub-agent token usage into P4; keep `web_enabled` kill switch for Search Suggestions terms caveat. | Spikes 1 & 2 | `#79` |
+| **Markdown Renderer** | Reject Modern UI (~24.6 MB). Bundle lightweight parser (`~250` LOC custom or `commonmark`) inside `mc-terminal-ui` rendered with native `Font` / `GuiGraphics`. | Spike 1 | `#78` |
+| **ADK Tool Bridge & Evals** | `LongRunningFunctionTool` stub **must return `None`**. Call `delete_session()` before `create_session()` + `append_event()` on `/resume`. Put `google-adk[eval]` in optional `[eval]` extra. | Spike 2 | `#79`, `#80` |
+| **Script Runner Hardening** | Set `PYTHONDONTWRITEBYTECODE=1` / `python3 -B` and `init: true` on `mc-script-runner` in Compose alongside `internal: true` network, RO rootfs, `tmpfs /tmp` (`noexec`), `cap_drop: ALL`, `NoNewPrivs=1`, `pids_limit: 64`. | Spike 3 | `#79`, `#80` |
+| **`/ban-ip` Policy** | **Deny `ban-ip` (and Paradigm aliases `ipban`, `tempipban`, `unipban`, `pardon-ip`) by default in v1** due to shared NAT/WireGuard gateway IPs (`172.x.0.1` / `10.100.0.1`). | Spike 4 | `#78` |
+| **Brigadier & `.mcai/` Contract** | Static alias map + multi-type selector resolver (`EntitySelector` + `GameProfileArgument` + `ScoreHolderArgument`) + universal greedy-string selector escalation to Tier 3 + deny `sudo`/`restart` + Tier 3 `ccl killall` + inspect `/execute` `depth == 0`. Keep all `deny`/tier policy server-owned; `.mcai/` plugins supply only `SKILL.md` + `references/` + optional `aliases`. | Spike 5 | `#78`, `#79` |
+| **Forge `jarJar` & Chunked Net** | Require `transitive = false` on `jarJar(project(':mc-terminal-ui'))` + `reobfJarJar`; strict `SimpleChannel` `PROTOCOL_VERSION::equals`; `mccore` `side="SERVER"`; chunked resume constants `24 KB` chunks / `1 MB` uncompressed cap / `64` max chunks / `10–15 s` timeout / streaming `boundedGunzip`. | Spike 6 | `#78` |
